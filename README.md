@@ -3,7 +3,7 @@
 <img src="./assets/superfission-banner.svg" alt="Superfission — browse the web, unrestricted" width="900" />
   <br />
   <img alt="repo size" src="https://img.shields.io/github/repo-size/3mpr/Superfission?style=for-the-badge" />
-  <img alt="website status" src="https://img.shields.io/website?url=https%3A%2F%2Fnebulaproxy.io&style=for-the-badge" />
+  <img alt="website status" src="https://img.shields.io/website?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2F3mpr%2FSuperfission%40latest%2Fdist%2Findex.xml&style=for-the-badge" />
   <img alt="commit a week" src="https://img.shields.io/github/commit-activity/w/3mpr/Superfission?style=for-the-badge" />
 </div>
 
@@ -42,7 +42,7 @@ A full web browser in the browser: virtual tabs, split view, bookmarks and histo
 ## Contact
 
 -   You can E-Mail us at:
-    -   Legal concerns: legal@nebulaservices.org
+    -   Legal concerns: legal@unstreaming.cv
     -   Contact: contact@nebulaservices.org
 ---
 
