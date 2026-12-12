@@ -3232,6 +3232,30 @@ test("devtools: hooks the frame console, evaluates JavaScript, inspects elements
         assert.match(netText, /200/);
         assert.match(app.query("[data-devtools-network-summary]").textContent, /1 requests/);
 
+        // Self-XSS paste gate: paste is blocked (warning shown) until
+        // the user types "allow pasting" and presses Enter.
+        app.query('[data-action="devtools-tab"][data-devtools-tab-btn="console"]').click();
+        await settle();
+        const pasteEvent = new app.window.Event("paste", { bubbles: true, cancelable: true });
+        input.dispatchEvent(pasteEvent);
+        assert.equal(pasteEvent.defaultPrevented, true, "paste blocked before allow-pasting");
+        assert.match(app.query("[data-devtools-logs]").textContent, /allow pasting/, "self-XSS warning shown");
+        input.value = "allow pasting";
+        app.query("[data-devtools-console-form]").dispatchEvent(new app.window.Event("submit", { bubbles: true, cancelable: true }));
+        await settle();
+        assert.match(app.query("[data-devtools-logs]").textContent, /Pasting allowed/);
+        const pasteAfter = new app.window.Event("paste", { bubbles: true, cancelable: true });
+        input.dispatchEvent(pasteAfter);
+        assert.equal(pasteAfter.defaultPrevented, false, "paste allowed after typing the phrase");
+
+        // Browser-menu entries open the right DevTools tabs.
+        app.query('[data-action="open-devtools-elements"]').click();
+        await settle();
+        assert.equal(app.query('[data-devtools-pane="elements"]').hidden, false, "Inspect element menu opens Elements");
+        app.query('[data-action="open-devtools-console"]').click();
+        await settle();
+        assert.equal(app.query('[data-devtools-pane="console"]').hidden, false, "JavaScript console menu opens Console");
+
         // Esc closes the panel (global keydown on the workspace window).
         app.window.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         await settle();

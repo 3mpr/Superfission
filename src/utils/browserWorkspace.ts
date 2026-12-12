@@ -400,6 +400,7 @@ const TOOLKIT_GESTURES_KEY = "superfission-toolkit-gestures";
 const TOOLKIT_GESTURES_ENABLED_KEY = "superfission-toolkit-gestures-enabled";
 const TOOLKIT_NATIVE_HOSTS_KEY = "superfission-toolkit-native-hosts";
 const STORAGE_ACCESS_GRANTS_KEY = "superfission-storage-access-grants";
+const DEVTOOLS_ALLOW_PASTING_KEY = "superfission-devtools-allow-pasting";
 const READING_LIST_KEY = "superfission-reading-list";
 const AUTO_DISCARD_KEY = "superfission-auto-discard";
 const CLOSED_TABS_KEY = "superfission-closed-tabs";
@@ -522,7 +523,7 @@ export function defineBrowserWorkspace(): void {
         private faviconPending = new Map<string, Promise<string | null>>();
         private faviconFailed = new Set<string>();
         private thumbnailPending = new Set<string>();
-        private pageMenuTarget?: { tabId: string; linkUrl: string | null; imageUrl: string | null; linkProxyUrl: string | null; imageProxyUrl: string | null; downloadName?: string; selectionText?: string };
+        private pageMenuTarget?: { tabId: string; linkUrl: string | null; imageUrl: string | null; linkProxyUrl: string | null; imageProxyUrl: string | null; downloadName?: string; selectionText?: string; inspectElement?: Element | null };
         private tabMenuTargetId = "";
         private draggingTabId = "";
         private extensionHost?: ExtensionHostLike;
@@ -581,6 +582,8 @@ export function defineBrowserWorkspace(): void {
         private devtoolsSelectedElement: Element | null = null;
         private devtoolsSelectedIndex = -1;
         private devtoolsSelectedNetworkIndex = -1;
+        private devtoolsPasteAllowed = false;
+        private devtoolsPasteWarned = false;
         private pendingTabMessages = new Map<string, { resolve: (value: unknown) => void; reject: (err: Error) => void; sourceWin: Window; timer: ReturnType<typeof setTimeout> }>();
         private tabMessageCounter = 0;
         private extensionNames = new Map<string, string>();
@@ -945,6 +948,11 @@ export function defineBrowserWorkspace(): void {
                     devtoolsConsoleInput.value = next >= 0 ? (this.devtoolsConsoleHistory[next] ?? "") : "";
                 }
             }, { signal });
+            // Chrome-style self-XSS protection: pasting (or dropping)
+            // text into the console is blocked until the user types
+            // "allow pasting" and presses Enter.
+            devtoolsConsoleInput?.addEventListener("paste", (event) => this.gateDevtoolsPaste(event), { signal });
+            devtoolsConsoleInput?.addEventListener("drop", (event) => this.gateDevtoolsPaste(event), { signal });
             this.querySelector<HTMLInputElement>("[data-devtools-element-search]")?.addEventListener("input", () => {
                 this.renderDevtoolsElements();
             }, { signal });
@@ -2326,6 +2334,8 @@ export function defineBrowserWorkspace(): void {
                 savePage: ["Save page as…", "ページを保存…"],
                 print: ["Print…", "印刷…"],
                 viewSource: ["View page source", "ページのソースを表示"],
+                inspectElement: ["Inspect element", "要素を調べる"],
+                javaScriptConsole: ["JavaScript console", "JavaScriptコンソール"],
                 shareTab: ["Share external tab", "外部タブを共有"],
                 aiChat: ["AI chat", "AIチャット"],
                 games: ["Games", "ゲーム"],
@@ -3412,7 +3422,7 @@ export function defineBrowserWorkspace(): void {
             tab: BrowserTab,
             clientX: number,
             clientY: number,
-            target: { linkUrl: string | null; imageUrl: string | null; linkProxyUrl: string | null; imageProxyUrl: string | null; downloadName?: string; selectionText?: string },
+            target: { linkUrl: string | null; imageUrl: string | null; linkProxyUrl: string | null; imageProxyUrl: string | null; downloadName?: string; selectionText?: string; inspectElement?: Element | null },
         ): boolean {
             const menu = this.querySelector<HTMLElement>("[data-page-menu]");
             if (!menu || !this.tabs.includes(tab)) return false;
@@ -3432,6 +3442,7 @@ export function defineBrowserWorkspace(): void {
             setLabel("[data-page-copy-image]", "Copy image address", "画像のアドレスをコピー");
             setLabel("[data-page-save-image]", "Save image as…", "画像を名前を付けて保存…");
             setLabel("[data-page-copy-selection]", "Copy", "コピー");
+            setLabel("[data-page-inspect]", "Inspect element", "要素を調べる");
             const toggle = (selector: string, show: boolean) => {
                 const el = menu.querySelector<HTMLElement>(selector);
                 if (el) el.hidden = !show;
@@ -5955,6 +5966,7 @@ export function defineBrowserWorkspace(): void {
                         imageProxyUrl: imageUrl ? imageProxyUrl : null,
                         downloadName,
                         selectionText,
+                        inspectElement: el,
                     });
                     if (opened) {
                         ev.preventDefault();
@@ -9908,6 +9920,7 @@ export function defineBrowserWorkspace(): void {
             this.gesturesEnabled = this.toolkitRead(TOOLKIT_GESTURES_ENABLED_KEY) === "1";
             this.toolkitNativeHosts = parseNativeHostRegistry(this.toolkitReadJson(TOOLKIT_NATIVE_HOSTS_KEY));
             this.storageAccessGrants = StorageAccessGrants.deserialize(this.toolkitReadJson(STORAGE_ACCESS_GRANTS_KEY));
+            this.devtoolsPasteAllowed = this.toolkitRead(DEVTOOLS_ALLOW_PASTING_KEY) === "1";
         }
 
         private saveToolkitStores(): void {
@@ -11166,6 +11179,7 @@ export function defineBrowserWorkspace(): void {
             const tab = this.active();
             if (tab) this.hookDevtoolsFrame(tab);
             this.refreshDevtoolsElements();
+            this.warnDevtoolsPasteOnce();
             this.renderDevTools();
             if (this.devtoolsTabKind === "console") {
                 this.querySelector<HTMLInputElement>("[data-devtools-console-input]")?.focus();
@@ -11247,9 +11261,40 @@ export function defineBrowserWorkspace(): void {
             list.scrollTop = list.scrollHeight;
         }
 
+        private devtoolsPasteWarningText(): string {
+            return this.isJapanese()
+                ? "警告: 理解していないコードや自分で書いていないコードをDevToolsコンソールに貼り付けないでください。攻撃者に情報を盗まれたり、アカウントを乗っ取られたりする可能性があります。\n下に「allow pasting」と入力してEnterキーを押すと、貼り付けが許可されます。"
+                : "Warning: Don't paste code into the DevTools Console that you don't understand or haven't written yourself. This could allow attackers to steal your information and take control of your account.\nType \"allow pasting\" below and press Enter to allow pasting.";
+        }
+
+        private warnDevtoolsPasteOnce(): void {
+            if (this.devtoolsPasteAllowed || this.devtoolsPasteWarned) return;
+            this.devtoolsPasteWarned = true;
+            this.pushDevtoolsLocal("warn", this.devtoolsPasteWarningText());
+        }
+
+        private gateDevtoolsPaste(event: Event): void {
+            if (this.devtoolsPasteAllowed) return;
+            event.preventDefault();
+            this.warnDevtoolsPasteOnce();
+            this.renderDevtoolsConsole();
+        }
+
         private async executeDevtoolsConsole(code: string, world?: string): Promise<void> {
             const jp = this.isJapanese();
             this.pushDevtoolsLocal("command", `> ${code}`);
+            if (code.trim().toLowerCase() === "allow pasting") {
+                this.devtoolsPasteAllowed = true;
+                try { localStorage.setItem(DEVTOOLS_ALLOW_PASTING_KEY, "1"); } catch {}
+                this.pushDevtoolsLocal(
+                    "system",
+                    jp
+                        ? "貼り付けを許可しました。このコンソールにコードを貼り付けられます。"
+                        : "Pasting allowed. You can now paste code into this console.",
+                );
+                this.renderDevtoolsConsole();
+                return;
+            }
             const tab = this.active();
             if (world === "isolated") {
                 const doc = tab?.iframe?.contentDocument;
@@ -11799,6 +11844,20 @@ export function defineBrowserWorkspace(): void {
                 this.handleToolkitAction(action, target);
                 return;
             }
+            if (action === "open-devtools-console") {
+                this.openDevTools();
+                this.setDevtoolsTab("console");
+                return;
+            }
+            if (action === "open-devtools-elements") {
+                this.openDevTools();
+                const doc = this.active()?.iframe?.contentDocument;
+                let targetEl: Element | null = null;
+                try { targetEl = doc?.body ?? doc?.documentElement ?? null; } catch {}
+                if (targetEl) this.selectDevtoolsElement(targetEl);
+                else this.setDevtoolsTab("elements");
+                return;
+            }
             if (action === "toggle-devtools") {
                 this.toggleDevTools();
                 return;
@@ -11854,6 +11913,20 @@ export function defineBrowserWorkspace(): void {
                 else if (action === "page-ctx-save-link" && ctx.linkUrl) void this.savePageMenuTarget(ctx.linkUrl, ctx.linkProxyUrl, ctx.downloadName);
                 else if (action === "page-ctx-save-image" && ctx.imageUrl) void this.savePageMenuTarget(ctx.imageUrl, ctx.imageProxyUrl, undefined);
                 else if (action === "page-ctx-copy-selection" && ctx.selectionText) void this.copyTextToClipboard(ctx.selectionText, "Selected text");
+                else if (action === "page-ctx-inspect") {
+                    this.openDevTools();
+                    const doc = ctxTab?.iframe?.contentDocument;
+                    let targetEl: Element | null = null;
+                    try {
+                        const candidate = ctx.inspectElement ?? null;
+                        targetEl = candidate && doc?.contains(candidate) ? candidate : null;
+                    } catch {}
+                    if (!targetEl) {
+                        try { targetEl = doc?.body ?? doc?.documentElement ?? null; } catch {}
+                    }
+                    if (targetEl) this.selectDevtoolsElement(targetEl);
+                    else this.setDevtoolsTab("elements");
+                }
                 else if (action === "page-ctx-reload" && ctxTab) this.reloadTab(ctxTab);
                 else if ((action === "page-ctx-back" || action === "page-ctx-forward") && ctxTab) {
                     this.traverseNav(ctxTab, action === "page-ctx-back" ? "back" : "forward");

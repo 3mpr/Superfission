@@ -209,7 +209,8 @@ const tips = locale === "jp"
         <button type="button" data-action="save-page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" /></svg><span data-i18n="savePage">Save page as…</span></button>
         <button type="button" data-action="print-page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v6H6z" /></svg><span data-i18n="print">Print…</span></button>
         <button type="button" data-action="screenshot" aria-label={tips.screenshot} title={tips.screenshot}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h2l2-2h8l2 2h2v10H4z" /><circle cx="12" cy="13" r="3.5" /></svg><span data-screenshot-label>Screenshot</span></button>
-        <button type="button" data-action="view-source"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16" /></svg><span data-i18n="viewSource">View page source</span></button>
+        <button type="button" data-action="open-devtools-elements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" /><circle cx="12" cy="12" r="3" /></svg><span data-i18n="inspectElement">Inspect element</span></button>
+        <button type="button" data-action="open-devtools-console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M12 19h7" /></svg><span data-i18n="javaScriptConsole">JavaScript console</span></button>
         <button type="button" data-action="open-shortcuts-pop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg><span data-shortcuts-label>Keyboard shortcuts</span></button>
         <button type="button" data-action="translate-page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 0 3-3m-3 3L9 3M5 12h14M7 12l3 9 2-4 2 4 3-9" /></svg><span data-translate-label>Translate page</span></button>
         <button type="button" data-action="toggle-cloak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z" /></svg><span data-cloak-label>Cloak tab</span></button>
@@ -579,6 +580,7 @@ const tips = locale === "jp"
         </select>
         <button type="submit">Run</button>
       </form>
+      <p class="workspace-devtools-note">Self-XSS protection: pasting into this console is blocked until you type “allow pasting” and press Enter — just like Chrome.</p>
     </section>
     <section data-devtools-pane="elements" class="workspace-devtools-pane" hidden>
       <div class="workspace-devtools-subbar">
@@ -689,6 +691,8 @@ const tips = locale === "jp"
     <button type="button" role="menuitem" data-action="page-ctx-save-image" data-page-save-image hidden>Save image as…</button>
     <hr class="workspace-tab-menu-sep" data-page-selection-sep hidden />
     <button type="button" role="menuitem" data-action="page-ctx-copy-selection" data-page-copy-selection hidden>Copy</button>
+    <hr class="workspace-tab-menu-sep" />
+    <button type="button" role="menuitem" data-action="page-ctx-inspect" data-page-inspect>Inspect element</button>
   </div>
 
   <div class="workspace-status-row">
