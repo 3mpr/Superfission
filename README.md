@@ -32,18 +32,11 @@ A full web browser in the browser: virtual tabs, split view, bookmarks and histo
 - `pnpm build:static` produces a frontend-only deployment. It emits the normal HTML tree plus SVGZ/SVG.GZ mirrors and XML, SVG, XHTML, and XSL route variants for every static SVG route. Set `STATIC_FORMATS` to a space- or comma-separated subset when validating one format, for example `STATIC_FORMATS="xml xhtml" pnpm build:static`. By default, the browser uses the public Wisp relay at `wss://wisp.freewisp.org/`, so a static host does not need to run its own relay. A static host still does **not** provide a marketplace backend; configure an external service for that feature. Browser service workers require HTTPS, except on localhost.
 ---
 
-## How to get links
-
-[![Superfission Discord](https://invidget.switchblade.xyz/webproxy?theme=darl)](https://discord.gg/webproxy)
-[![Titanium Network Discord](https://invidget.switchblade.xyz/unblock?theme=dark)](https://discord.gg/unblock)
-
----
-
 ## Contact
 
 -   You can E-Mail us at:
     -   Legal concerns: legal@unstreaming.cv
-    -   Contact: contact@nebulaservices.org
+    -   Contact: me@unstreaming.cv
 ---
 
 ## Features
@@ -161,7 +154,7 @@ To set it up, push this workflow to GitHub and ensure **Actions** are enabled fo
 - Themes allow you to customize Superfission's *look*.
 
 #### Prerequisites:
-  - Make sure you have our [Discord server](https://discord.gg/webproxy) so you can submit your theme
+  - Have the finished theme ready to share with the maintainers
 
 ##### Making the themes:
 
@@ -203,7 +196,7 @@ To set it up, push this workflow to GitHub and ensure **Actions** are enabled fo
 
 2. Add your colors and test! (Either with a self-hosted version of Superfission OR via a live preview (no clue when this will happen)
 
-3. Once you're satisfied with the colors, submit your theme to the [Discord Server](https://discord.gg/webproxy)!
+3. Once you're satisfied with the colors, share your theme with the maintainers!
 
 ---
 ### How to make a plugin
@@ -212,7 +205,7 @@ To set it up, push this workflow to GitHub and ensure **Actions** are enabled fo
 - This guide provides an incredibly basic example of how to make either.
 
 #### Prerequisites:
-  - Make sure you have joined our [Discord server](https://discord.gg/webproxy) so you can submit your plugin.
+  - Have the finished plugin ready to share with the maintainers.
   - Some knowledge of JS/TS
 
 ##### Serviceworker plugin:
@@ -265,7 +258,7 @@ touch index.js
 >
 > If a named function is used where it shouldn't be, your plugin will not be approved, nor will it work properly.
 
-3. Submit your plugin in the [Discord](https://discord.gg/webproxy)!
+3. Share your plugin with the maintainers!
 
 ##### Proxied page plugins
 
@@ -292,7 +285,7 @@ function example() {
 self.entryFunc = example; //DO NOT run the function here. That will cause errors. Only assign the reference to the function here.
 ```
 
-3. Submit it in our [Discord](https://discord.gg/webproxy)!
+3. Share it with the maintainers!
 
 ---
 
