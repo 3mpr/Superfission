@@ -76,7 +76,7 @@ jobs:
       - name: Upload static site artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nebula-static-${{ github.sha }}
+          name: superfission-static-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           include-hidden-files: true
@@ -120,13 +120,13 @@ jobs:
         if: steps.current.outputs.publish == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: nebula-static-${{ github.sha }}
-          path: ${{ runner.temp }}/nebula-static
+          name: superfission-static-${{ github.sha }}
+          path: ${{ runner.temp }}/superfission-static
 
       - name: Validate and replace generated dist directory
         if: steps.current.outputs.publish == 'true'
         run: |
-          artifact="$RUNNER_TEMP/nebula-static"
+          artifact="$RUNNER_TEMP/superfission-static"
           for required in index.html index.svg en_US/browser/index.html jp/browser/index.html; do
             if [ ! -s "$artifact/$required" ]; then
               echo "::error::Static artifact is missing $required"

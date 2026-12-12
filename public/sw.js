@@ -2,6 +2,24 @@ importScripts('./scram-controller/controller.sw.js');
 importScripts('./dnr-sw.js');
 importScripts('./marketplace-config.js');
 
+// The upstream controller logs "service worker activated, notifying
+// clients to revive" on every activation (visible after hard reloads).
+// Filter just that line; everything else passes through untouched.
+if (typeof console !== 'undefined' && typeof console.log === 'function') {
+	const sfNativeConsoleLog = console.log.bind(console);
+	console.log = (...args) => {
+		try {
+			if (
+				typeof args[0] === 'string' &&
+				args[0].startsWith('service worker activated')
+			) {
+				return;
+			}
+		} catch {}
+		sfNativeConsoleLog(...args);
+	};
+}
+
 const workerScope = self.registration?.scope
 	? new URL(self.registration.scope)
 	: null;

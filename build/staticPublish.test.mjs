@@ -49,7 +49,7 @@ async function fixture(t) {
 	t.after(() => rm(root, { recursive: true, force: true }));
 	const checkout = join(root, 'checkout');
 	const runnerTemp = join(root, 'runner');
-	const artifact = join(runnerTemp, 'nebula-static');
+	const artifact = join(runnerTemp, 'superfission-static');
 	await mkdir(checkout);
 	await mkdir(artifact, { recursive: true });
 	await write(checkout, 'source/keep.txt', 'user source\n');
@@ -84,7 +84,7 @@ const commit = script('Commit generated dist directory');
 
 test('publication downloads separately, serializes writers, and stages only generated dist', () => {
 	assert.match(step('Upload static site artifact'), /include-hidden-files: true/);
-	assert.match(step('Download built static site'), /path: \$\{\{ runner\.temp \}\}\/nebula-static/);
+	assert.match(step('Download built static site'), /path: \$\{\{ runner\.temp \}\}\/superfission-static/);
 	assert.match(step('Checkout built revision'), /ref: \$\{\{ github\.sha \}\}/);
 	assert.match(workflow, /concurrency:\n      group: static-dist-\$\{\{ github\.ref \}\}\n      cancel-in-progress: false/);
 	for (const name of ['Download built static site', 'Validate and replace generated dist directory', 'Commit generated dist directory']) {

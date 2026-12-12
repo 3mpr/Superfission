@@ -4264,7 +4264,6 @@ export function defineBrowserWorkspace(): void {
                     const iframe = document.createElement("iframe");
                     iframe.title = "Proxied web page";
                     iframe.referrerPolicy = "no-referrer";
-                    iframe.allowFullscreen = true;
                     iframe.allow = VIRTUAL_TAB_ALLOW;
                     target.iframe = iframe;
                     target.frame = controller.createFrame(iframe);
@@ -4821,14 +4820,12 @@ export function defineBrowserWorkspace(): void {
                 iframe.title = title;
                 iframe.name = "superfission-embed";
                 iframe.referrerPolicy = "same-origin";
-                iframe.allowFullscreen = true;
                 iframe.allow = VIRTUAL_TAB_ALLOW;
                 target.iframe = iframe;
                 this.element("[data-stage]").append(iframe);
             } else {
                 target.iframe.name = "superfission-embed";
                 target.iframe.referrerPolicy = "same-origin";
-                target.iframe.allowFullscreen = true;
                 target.iframe.allow = VIRTUAL_TAB_ALLOW;
             }
             target.url = url;
@@ -6938,7 +6935,6 @@ export function defineBrowserWorkspace(): void {
                     const iframe = document.createElement("iframe");
                     iframe.title = title;
                     iframe.referrerPolicy = "same-origin";
-                    iframe.allowFullscreen = true;
                     iframe.allow = VIRTUAL_TAB_ALLOW;
                     tab.iframe = iframe;
                     iframe.addEventListener("load", () => {

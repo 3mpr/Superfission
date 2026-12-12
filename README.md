@@ -1,12 +1,15 @@
 <div align="center">
          
-<img src="https://socialify.git.ci/nebulaservices/nebula/image?description=1&font=Inter&forks=1&issues=1&language=1&name=1&owner=1&pattern=Circuit%20Board&pulls=1&stargazers=1&theme=Dark" alt="ruby" width="640" height="320" />
-
-<img alt="repo size" src="https://img.shields.io/github/repo-size/nebulaservices/nebula?style=for-the-badge"></img>
-<img alt="website status" src="https://img.shields.io/website?url=https%3A%2F%2Fnebulaproxy.io&style=for-the-badge"></img>
-<img alt="commit a week" src="https://img.shields.io/github/commit-activity/w/nebulaservices/nebula?style=for-the-badge"></img>
-
+<img src="./assets/superfission-banner.svg" alt="Superfission — browse the web, unrestricted" width="900" />
+  <br />
+  <img alt="repo size" src="https://img.shields.io/github/repo-size/3mpr/Superfission?style=for-the-badge" />
+  <img alt="website status" src="https://img.shields.io/website?url=https%3A%2F%2Fnebulaproxy.io&style=for-the-badge" />
+  <img alt="commit a week" src="https://img.shields.io/github/commit-activity/w/3mpr/Superfission?style=for-the-badge" />
 </div>
+
+# Superfission
+
+A full web browser in the browser: virtual tabs, split view, bookmarks and history, an extension runtime (install from the Chrome, Edge, or Firefox stores; DevTools; network-level blocking), tab-capture streaming, native-messaging emulation, and bring-your-own-key AI chat — all proxied through Scramjet over Wisp.
 
 <div align="center">
     <h2>Get Started</h2>
@@ -121,7 +124,7 @@ After an SSR build, run `pnpm test:smoke` to start a temporary local server, che
 
 ### GitHub Actions static artifact
 
-`.github/workflows/static-build.yml` builds all six static route formats on pushes to `main`, pull requests, and manual workflow runs. It installs Node.js 22.23.4 and pnpm 10.28.2, creates a build-only configuration from `config.example.toml`, runs `pnpm build:static`, validates every generated route, and uploads the complete `dist/` directory as the `nebula-static-<commit-sha>` artifact. Successful `main` builds also commit the generated `dist/` directory back to `main`; pull requests only validate and upload the artifact.
+`.github/workflows/static-build.yml` builds all six static route formats on pushes to `main`, pull requests, and manual workflow runs. It installs Node.js 22.23.4 and pnpm 10.28.2, creates a build-only configuration from `config.example.toml`, runs `pnpm build:static`, validates every generated route, and uploads the complete `dist/` directory as the `superfission-static-<commit-sha>` artifact. Successful `main` builds also commit the generated `dist/` directory back to `main`; pull requests only validate and upload the artifact.
 
 To set it up, push this workflow to GitHub and ensure **Actions** are enabled for the repository. In **Settings → Actions → General**, the workflow must be allowed to use the repository `GITHUB_TOKEN` with read/write contents permission so the publish job can commit `dist/`. No other repository secrets are required. After a successful `main` run, `dist/` appears in the repository tree and can be deployed directly; the artifact is also available from the workflow run. The workflow does not publish to a hosting provider automatically, so configure that provider separately if you want continuous deployment.
 ---
@@ -308,7 +311,7 @@ npm i -g pnpm
 
 1. Clone the repo:
 ```bash
-git clone https://github.com/nebulaservices/nebula --recursive && cd nebula
+git clone https://github.com/3mpr/Superfission --recursive && cd Superfission
 ```
 
 2. Install all of the dependencies:
@@ -364,7 +367,7 @@ Prerequisites:
 
 1. Clone the repo (skip if using a prebuilt image):
 ```bash
-git clone https://github.com/nebulaservices/nebula --recursive && cd nebula
+git clone https://github.com/3mpr/Superfission --recursive && cd Superfission
 ```
 
 2. Create an `config.toml` file (if using prebuilt image, copy the example from the repo):
@@ -379,17 +382,17 @@ nano config.toml
 
 4. Build the docker image (skip if using prebuilt):
 ```bash
-docker build -t nebula:latest .
+docker build -t superfission:latest .
 ```
 5. Run the docker images:
 
     - Prebuilt:
     ```bash
-    docker run -v ./config.toml:/app/config.toml ghcr.io/nebulaservices/nebula:latest
+    docker run -v ./config.toml:/app/config.toml ghcr.io/3mpr/superfission:latest
     ```
     - Image you built yourself:
     ```bash
-    docker run -v ./config.toml:/app/config.toml nebula:latest
+    docker run -v ./config.toml:/app/config.toml superfission:latest
     ```
 
 #### Docker Compose
@@ -400,7 +403,7 @@ Prerequisites:
 
 1. Clone the repo (skip if using a prebuilt image):
 ```bash
-git clone https://github.com/nebulaservices/nebula --recursive
+git clone https://github.com/3mpr/Superfission --recursive
 ```
 
 2. Create an `config.toml` file (if using prebuilt image, copy the example from the repo):
