@@ -83,6 +83,34 @@ export function webUrl(value: unknown): string | null {
     }
 }
 
+/** Return a shareable alternative only when a known tracking field can be removed. */
+export function cleanShareUrl(value: unknown): string | null {
+    const url = webUrl(value);
+    if (!url) return null;
+    const hash = url.indexOf("#");
+    const end = hash < 0 ? url.length : hash;
+    const start = url.indexOf("?");
+    if (start < 0 || start >= end) return null;
+
+    // URLSearchParams would re-encode unrelated fields (e.g. %20 as +).
+    // Decode only keys; preserve duplicate keys, raw values and the fragment.
+    const kept: string[] = [];
+    let changed = false;
+    for (const field of url.slice(start + 1, end).split("&")) {
+        let key = field.split("=", 1)[0];
+        try { key = decodeURIComponent(key); } catch { /* Keep malformed fields verbatim. */ }
+        if (/^(?:sig|signature|hmac|x-amz-signature|x-goog-signature|oauth_signature)$/i.test(key)) return null;
+        if (/^(?:utm_[a-z0-9_]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|gbraid|wbraid)$/i.test(key)) {
+            changed = true;
+        } else {
+            kept.push(field);
+        }
+    }
+    if (!changed) return null;
+    const query = kept.join("&");
+    return url.slice(0, start) + (query ? `?${query}` : "") + url.slice(end);
+}
+
 export function resolveAddress(input: string, template: string): string {
     const value = input.trim();
     if (!value) throw new Error("Enter a web address or search query.");

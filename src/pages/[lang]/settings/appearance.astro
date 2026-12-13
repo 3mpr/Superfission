@@ -178,7 +178,7 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
     </SettingsSection>
     <SettingsSection
       title="New tab page"
-      subtitle="Greeting and clock shown above the search box.">
+      subtitle="Choose what appears around the search box.">
       <div class="grid max-w-2xl grid-cols-1 gap-4 font-roboto sm:grid-cols-2">
         <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
           Your name (for the greeting)
@@ -190,6 +190,14 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
           <label class="flex items-center gap-2"><input id="sf-showdate" type="checkbox" class="h-4 w-4" /> Show date</label>
           <label class="flex items-center gap-2"><input id="sf-hour12" type="checkbox" class="h-4 w-4" /> 12-hour clock</label>
         </div>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          {lang === "jp" ? "サイトのショートカット" : "Site shortcuts"}
+          <select id="sf-shortcut-source" class="sf-input">
+            <option value="auto">{lang === "jp" ? "自動（ショートカットとブックマーク）" : "Automatic (shortcuts and bookmarks)"}</option>
+            <option value="custom">{lang === "jp" ? "自分のショートカットのみ" : "My shortcuts only"}</option>
+            <option value="hidden">{lang === "jp" ? "非表示" : "Hidden"}</option>
+          </select>
+        </label>
       </div>
     </SettingsSection>
     <SettingsSection
@@ -302,6 +310,7 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
     setChecked("sf-showclock", newtab.showClock !== false);
     setChecked("sf-showdate", newtab.showDate !== false);
     setChecked("sf-hour12", newtab.hour12 !== false);
+    setVal("sf-shortcut-source", newtab.showQuickLinks === false ? "hidden" : newtab.showBookmarks === false ? "custom" : "auto");
     const scale = $("sf-uiscale") as HTMLInputElement | null;
     const scaleValue = $("sf-uiscale-value");
     if (scale) {
@@ -346,6 +355,8 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
       write(SF_KEYS.wallpaper, customUrl ? { kind: "custom", url: customUrl } : preset === "none" ? { kind: "none" } : { kind: "preset", id: preset });
       write(SF_KEYS.newtab, {
         ...newtab,
+        showQuickLinks: $("sf-shortcut-source")?.value !== "hidden",
+        showBookmarks: $("sf-shortcut-source")?.value !== "custom",
         greetingName: (($("sf-greetingname") as HTMLInputElement | null)?.value ?? "").slice(0, 40),
         showGreeting: ($("sf-showgreeting") as HTMLInputElement | null)?.checked !== false,
         showClock: ($("sf-showclock") as HTMLInputElement | null)?.checked !== false,
@@ -368,7 +379,7 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
         save();
       });
     }
-    for (const id of ["sf-density", "sf-radius", "sf-tabstyle", "sf-fontsel", "sf-bgkind", "sf-wallpaper", "sf-reducemotion", "sf-easing", "sf-showgreeting", "sf-showclock", "sf-showdate", "sf-hour12"]) {
+    for (const id of ["sf-density", "sf-radius", "sf-tabstyle", "sf-fontsel", "sf-bgkind", "sf-wallpaper", "sf-reducemotion", "sf-easing", "sf-showgreeting", "sf-showclock", "sf-showdate", "sf-hour12", "sf-shortcut-source"]) {
       $(id)?.addEventListener("change", save);
     }
     $("sf-wallpaper-url")?.addEventListener("change", save);

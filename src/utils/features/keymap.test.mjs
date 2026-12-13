@@ -16,8 +16,8 @@ import {
 
 test("defaults are unique, valid, and conflict-free on both platforms", () => {
     const map = resolveKeymap(null);
-    assert.equal(Object.keys(map).length, 14);
-    assert.equal(DEFAULT_SHORTCUTS.length, 14);
+    assert.equal(Object.keys(map).length, DEFAULT_SHORTCUTS.length);
+    assert.equal(map["last-active-tab"], "Mod+Backslash");
     for (const platform of ["mac", "other"]) {
         assert.deepEqual(detectConflicts(map, platform), []);
         for (const { id, label, combo } of DEFAULT_SHORTCUTS) {

@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bookmarkFolder, readBrowserData, readingPages, resolveAddress, sanitizeBookmarkFolder, savedPages, webUrl } from "./browserData.ts";
+import { bookmarkFolder, cleanShareUrl, readBrowserData, readingPages, resolveAddress, sanitizeBookmarkFolder, savedPages, webUrl } from "./browserData.ts";
+
+test("clean share links preserve functional parameter bytes, duplicates and fragments", () => {
+    assert.equal(cleanShareUrl("https://shop.example/item?id=42&UTM_medium=email&q=a%20b&id=23&%66bclid=abc&flag&ref=a+b#reviews?gclid=x"),
+        "https://shop.example/item?id=42&q=a%20b&id=23&flag&ref=a+b#reviews?gclid=x");
+    assert.equal(cleanShareUrl("http://example.org/?gclid=123&utm_source=mail#intro"), "http://example.org/#intro");
+    assert.equal(cleanShareUrl("https://example.org/?%zz=1&msclkid=z"), "https://example.org/?%zz=1");
+    for (const url of ["https://example.org/#?utm_source=a", "https://example.org/?id=42", "https://example.org/?gclid=x&X-Amz-Signature=xx",
+        "https://example.org/?sig=s&utm_source=x", "https://user@example.org/?gclid=x", "sf://settings?gclid=x", null]) {
+        assert.equal(cleanShareUrl(url), null);
+    }
+});
 
 test("addresses default to HTTPS and searches are encoded", () => {
     const template = "https://duckduckgo.com/?q=%s";

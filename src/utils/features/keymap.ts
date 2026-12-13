@@ -43,6 +43,8 @@ export type SetKeyBindingResult =
           conflicts?: string[];
       };
 
+export const LAST_ACTIVE_TAB_COMBO = "Mod+Backslash";
+
 /** Stable ids double as keys in the persisted overrides object. */
 export const DEFAULT_SHORTCUTS: readonly ShortcutDefinition[] = [
     { id: "command-palette", label: "Command palette", combo: "Mod+Shift+P" },
@@ -50,6 +52,7 @@ export const DEFAULT_SHORTCUTS: readonly ShortcutDefinition[] = [
     { id: "new-tab", label: "New tab", combo: "Mod+T" },
     { id: "close-tab", label: "Close tab", combo: "Mod+W" },
     { id: "reopen-tab", label: "Reopen closed tab", combo: "Mod+Shift+T" },
+    { id: "last-active-tab", label: "Switch to last active tab", combo: LAST_ACTIVE_TAB_COMBO },
     { id: "find", label: "Find in page", combo: "Mod+F" },
     { id: "downloads", label: "Downloads", combo: "Mod+J" },
     { id: "vertical-tabs", label: "Toggle vertical tabs", combo: "Mod+Shift+E" },

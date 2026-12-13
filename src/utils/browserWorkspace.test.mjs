@@ -283,6 +283,41 @@ test("new-tab shortcuts remain local until clicked, then open through the proxy"
     } finally { app.close(); }
 });
 
+test("shortcut visibility applies live and on startup without requesting icons for hidden tiles", async () => {
+    const requests = [];
+    const bookmark = { url: "https://saved.example/", title: "Saved" };
+    const custom = { url: "https://wiki.example/", title: "Team Wiki" };
+    const app = await fixture(JSON.stringify({ version: 1, bookmarks: [bookmark] }), {
+        localStorage: {
+            "superfission-newtab-settings": JSON.stringify({ showQuickLinks: false }),
+            "superfission-custom-shortcuts": JSON.stringify([custom]),
+        },
+        clientFetch: async (url) => { requests.push(url); return new Response(null, { status: 404 }); },
+    });
+    try {
+        const update = (value) => {
+            app.window.localStorage.setItem("superfission-newtab-settings", JSON.stringify(value));
+            app.window.dispatchEvent(new app.window.MessageEvent("message", {
+                origin: app.window.location.origin, data: { type: "superfission-appearance-updated" },
+            }));
+        };
+        const tiles = () => Array.from(app.root.querySelectorAll('[data-action="open-shortcut"]'), (el) => el.dataset.url);
+        assert.deepEqual(tiles(), []);
+        assert.deepEqual(requests, []);
+        assert.equal(app.query("[data-shortcut-form]").hidden, true);
+        assert.equal(app.query('[data-action="open-bookmark"]').dataset.url, bookmark.url);
+        update({ showBookmarks: false });
+        assert.equal(app.query("[data-shortcut-form]").hidden, false);
+        assert.deepEqual(tiles(), [custom.url]);
+        update({});
+        assert.deepEqual(tiles(), [custom.url, bookmark.url]);
+        update({ showBookmarks: false });
+        await app.click("remove-shortcut");
+        assert.deepEqual(tiles(), [], "custom-only mode does not insert default sites");
+        assert.equal(app.query("[data-shortcut-form]").hidden, false);
+    } finally { app.close(); }
+});
+
 test("the bookmarks bar and new-tab shortcuts reflect bounded local bookmarks", async () => {
     const bookmarks = Array.from({ length: 10 }, (_, index) => ({
         url: `https://saved${index}.example/`, title: index ? `Saved ${index}` : '<img src=x onerror="alert(1)">', visitedAt: index,
@@ -719,6 +754,7 @@ test("page context menu resolves proxied links and images inside the frame", asy
         assert.equal(menu.hidden, false);
         assert.equal(app.query("[data-page-open-link]").hidden, false);
         assert.equal(app.query("[data-page-copy-link]").hidden, false);
+        assert.equal(app.query("[data-page-copy-clean]").hidden, true);
         assert.equal(app.query("[data-page-open-image]").hidden, true);
 
         let copied = null;
@@ -729,6 +765,18 @@ test("page context menu resolves proxied links and images inside the frame", asy
         await app.click("page-ctx-copy-link");
         assert.equal(copied, "https://target.example/page", "copies the decoded target, not the proxy URL");
         assert.equal(menu.hidden, true);
+
+        const link = doc.querySelector("a");
+        const tracked = "https://shop.example/item?id=42&utm_source=email&fbclid=abc#reviews";
+        link.href = proxied(tracked);
+        trustedContext(doc.getElementById("linktext"));
+        assert.equal(app.query("[data-page-copy-clean]").hidden, false);
+        await app.click("page-ctx-copy-clean");
+        assert.equal(copied, "https://shop.example/item?id=42#reviews");
+        trustedContext(link);
+        await app.click("page-ctx-copy-link");
+        assert.equal(copied, tracked);
+        link.href = proxied("https://target.example/page");
 
         // Image right-click shows image actions.
         trustedContext(doc.getElementById("pic"));
@@ -856,6 +904,51 @@ test("tabs keep glyph icons when no favicon can be fetched", async () => {
         await settle();
         assert.equal(app.query(".workspace-tab-favicon"), null);
         assert.ok(app.query(".workspace-tab-icon"), "glyph fallback remains");
+    } finally { app.close(); }
+});
+
+test("site info offers clean copying only when possible and handles an unavailable clipboard", async () => {
+    const app = await fixture();
+    try {
+        const url = "https://shop.example/product?id=42&utm_medium=social#reviews";
+        await app.go(url);
+        await app.click("toggle-site-info");
+        assert.equal(app.query('[data-action="site-copy-clean"]').hidden, false);
+        await app.click("site-copy-clean");
+        assert.match(app.query("[data-status]").textContent, /Could not copy/);
+        const copies = [];
+        Object.defineProperty(app.window.navigator, "clipboard", { value: { writeText: async (text) => copies.push(text) } });
+        await app.click("toggle-site-info");
+        await app.click("site-copy-clean");
+        await app.click("toggle-site-info");
+        await app.click("site-copy-url");
+        assert.deepEqual(copies, ["https://shop.example/product?id=42#reviews", url]);
+        assert.deepEqual(app.state.navigations, [url]);
+        assert.equal(app.query("[data-address]").value, url);
+        await app.click("new-tab");
+        await app.click("toggle-site-info");
+        assert.equal(app.query('[data-action="site-copy-clean"]').hidden, true);
+    } finally { app.close(); }
+});
+
+test("omnibox finds saved shortcuts even beyond the visible tiles, with history off", async () => {
+    const shortcuts = Array.from({ length: 8 }, (_, i) => ({ title: `Site ${i}`, url: `https://site${i}.example/` }));
+    shortcuts.push({ title: "Team Wiki", url: "https://docs.example/guide" });
+    const app = await fixture(null, { localStorage: { "superfission-custom-shortcuts": JSON.stringify(shortcuts) } });
+    try {
+        const address = app.query("[data-address]");
+        address.focus();
+        assert.match(app.query("[data-omnibox-list]").textContent, /Site 0/);
+        assert.equal(app.root.querySelectorAll("[data-omnibox-index]").length, 7);
+        assert.doesNotMatch(app.query("[data-shortcuts]").textContent, /Team Wiki/);
+        address.value = "TEAM";
+        address.dispatchEvent(new app.window.Event("input", { bubbles: true }));
+        assert.match(app.query("[data-omnibox-list]").textContent, /Team Wiki/);
+        address.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+        app.query("[data-address-form]").requestSubmit();
+        await settle();
+        assert.deepEqual(app.state.navigations, [shortcuts[8].url]);
+        assert.deepEqual(JSON.parse(app.state.raw).history, []);
     } finally { app.close(); }
 });
 
@@ -1189,6 +1282,52 @@ test("reader mode button appears on article pages and opens a clean reader tab",
     } finally { app.close(); }
 });
 
+test("reading position resumes across Reader mode and a resized article without rewinding furthest read", async () => {
+    const app = await fixture();
+    const key = "superfission-toolkit-reading-progress";
+    try {
+        await app.go("https://journal.example/story#part-1");
+        const article = app.query("iframe").contentDocument;
+        article.body.innerHTML = `<article><p>${"A paragraph in the original article. ".repeat(18)}</p></article>`;
+        const resize = (doc, height, viewport) => {
+            Object.defineProperty(doc.documentElement, "scrollHeight", { value: height, configurable: true });
+            doc.defaultView.innerHeight = viewport;
+        };
+        resize(article, 1600, 600);
+        article.documentElement.scrollTop = 700;
+        await app.click("open-toolkit");
+        await app.click("tk-reading-save");
+        await app.click("close-toolkit");
+        await app.click("reader");
+        const reader = app.query("iframe[title^='Reader:']").contentDocument;
+        resize(reader, 2600, 600);
+        reader.documentElement.scrollTop = 800;
+        await app.click("open-toolkit");
+        await app.click("tk-reading-save");
+        const entries = JSON.parse(app.window.localStorage.getItem(key));
+        assert.equal(entries.length, 1);
+        assert.equal(entries[0].url, "https://journal.example/story");
+        assert.equal(entries[0].progress, 0.7);
+        assert.equal(entries[0].scrollRatio, 0.4);
+        await app.click("select-tab");
+        resize(article, 3600, 600);
+        await app.click("open-toolkit");
+        assert.match(app.query('[data-action="tk-reading-resume"]').textContent, /40%/);
+        assert.equal(article.documentElement.scrollTop, 700, "no automatic scroll");
+        await app.click("tk-reading-resume");
+        assert.equal(article.documentElement.scrollTop, 1200);
+        assert.equal(app.query("[data-toolkit]").hidden, true);
+        assert.match(app.query("[data-status]").textContent, /Resumed reading at 40%/);
+        article.documentElement.scrollTop = 2999;
+        await app.click("open-toolkit");
+        await app.click("tk-reading-save");
+        assert.equal(app.query('[data-action="tk-reading-resume"]'), null, "finished articles don't offer resume");
+        await app.click("tk-reading-clear");
+        assert.deepEqual(JSON.parse(app.window.localStorage.getItem(key)), []);
+        assert.equal(app.query('[data-action="tk-reading-save"]').disabled, false);
+    } finally { app.close(); }
+});
+
 test("bookmark folders: bar shows only bar bookmarks, popover creates folders, library filters", async () => {
     const bookmarks = [
         { url: "https://bar1.example/", title: "Bar One", visitedAt: 1 },
@@ -1499,6 +1638,122 @@ test("bookmarks are explicit, local, removable, and rendered as text", async () 
             await restored.click("remove-page");
             assert.equal(JSON.parse(restored.state.raw).bookmarks.length, 0);
         } finally { restored.close(); }
+    } finally { app.close(); }
+});
+
+test("move selected bookmarks respects filters, existing folder names and the bar's storage format", async () => {
+    const bookmarks = [
+        { title: "Paper one", url: "https://one.example/", visitedAt: 11 },
+        { title: "Paper two", url: "https://two.example/", visitedAt: 22, folder: "Other bookmarks" },
+        { title: "Notes", url: "https://notes.example/", visitedAt: 33, folder: "Research" },
+    ];
+    const app = await fixture(JSON.stringify({ version: 1, bookmarks }));
+    try {
+        await app.click("show-bookmarks");
+        await app.click("select-bookmarks");
+        await app.click("select-visible");
+        const filter = app.query("[data-filter]");
+        filter.value = "paper";
+        filter.dispatchEvent(new app.window.Event("input", { bubbles: true }));
+        assert.equal(app.query("[data-move-submit]").disabled, true, "search clears stale selection");
+        assert.equal(app.root.querySelectorAll("[data-bookmark-choice]").length, 2);
+        app.query("[data-bookmark-choice]").click();
+        assert.equal(app.query("[data-selection-count]").textContent, "1 selected");
+        await app.click("select-visible");
+        assert.equal(app.query("[data-selection-count]").textContent, "2 selected");
+        const destination = app.query("[data-move-folder]");
+        destination.value = "";
+        destination.dispatchEvent(new app.window.Event("change", { bubbles: true }));
+        const input = app.query("[data-move-new]");
+        input.value = "  ";
+        app.query("[data-move-submit]").click();
+        assert.equal(app.state.writes.length, 0);
+        input.value = "  research  ";
+        app.query("[data-move-submit]").click();
+        await settle();
+        assert.equal(app.state.writes.length, 1, "one write covers the whole batch");
+        assert.deepEqual(JSON.parse(app.state.raw).bookmarks, bookmarks.map((item) => ({ ...item, folder: "Research" })));
+        assert.equal(app.query('[data-action="open-bookmark"]'), null);
+        assert.equal(app.query("[data-bookmark-move]").hidden, true);
+        assert.deepEqual(app.state.navigations, []);
+
+        const restored = await fixture(app.state.raw);
+        try {
+            await restored.click("show-bookmarks");
+            await restored.click("select-bookmarks");
+            restored.query("[data-bookmark-choice]").click();
+            restored.query("[data-move-folder]").value = "Bookmarks bar";
+            restored.query("[data-move-submit]").click();
+            await settle();
+            assert.deepEqual(JSON.parse(restored.state.raw).bookmarks[0], bookmarks[0]);
+            assert.equal(restored.query('[data-action="open-bookmark"]').dataset.url, bookmarks[0].url);
+            await restored.click("select-bookmarks");
+            await restored.click("select-visible");
+            await restored.click("show-history");
+            assert.equal(restored.query("[data-bookmark-move]").hidden, true);
+            assert.equal(restored.query("[data-bookmark-choice]"), null);
+        } finally { restored.close(); }
+    } finally { app.close(); }
+});
+
+test("History queues tabs without changing the search, split view or visits until selection", async () => {
+    const history = ["alpha", "beta", "gamma"].map((name, i) => ({ title: `Report ${name}`, url: `https://${name}.example/`, visitedAt: i }));
+    const app = await fixture(JSON.stringify({ version: 1, saveVisits: true, history }));
+    try {
+        await app.go("one.example");
+        await app.click("new-tab");
+        await app.go("two.example");
+        app.query(".workspace-tab").dispatchEvent(new app.window.MouseEvent("contextmenu", { bubbles: true }));
+        await app.click("tab-ctx-split");
+        await app.click("show-history");
+        const filter = app.query("[data-filter]");
+        filter.value = "report";
+        filter.dispatchEvent(new app.window.Event("input", { bubbles: true }));
+        const before = JSON.parse(app.state.raw).history;
+        const rows = app.root.querySelectorAll('[data-action="open-page"]');
+        rows[0].dispatchEvent(new app.window.MouseEvent("click", { bubbles: true, ctrlKey: true }));
+        rows[1].querySelector("span").dispatchEvent(new app.window.MouseEvent("auxclick", { bubbles: true, button: 1 }));
+        app.root.querySelectorAll('[data-action="open-history-background"]')[2].click();
+        await settle();
+        assert.equal(app.window.document.activeElement, filter);
+        assert.equal(filter.value, "report");
+        assert.equal(app.query("[data-library]").hidden, false);
+        assert.equal(app.query("[data-split-divider]").hidden, false);
+        assert.equal(app.query("[data-address]").value, "https://two.example/");
+        assert.equal(app.state.navigations.length, 2);
+        assert.deepEqual(JSON.parse(app.state.raw).history, before);
+        assert.equal(app.root.querySelectorAll(".workspace-tab").length, 5);
+        for (const [index, page] of history.entries()) {
+            app.root.querySelectorAll('[data-action="select-tab"]')[index + 2].click();
+            await settle();
+            assert.equal(app.state.navigations.at(-1), page.url);
+        }
+        for (let i = 5; i < browserData.MAX_TABS; i++) await app.click("new-tab");
+        await app.click("show-history");
+        await app.click("open-history-background");
+        assert.match(app.query("[data-status]").textContent, /Up to 12 tabs/);
+        assert.equal(app.state.navigations.length, 5);
+        assert.equal(app.query("[data-address]").value, "");
+    } finally { app.close(); }
+});
+
+test("a queued internal History result loads its saved query, inherits ephemeral mode and stays out of recent tabs until selected", async () => {
+    const page = { url: "https://nebula.example/en_US/catalog/?page=4", title: "Catalog", visitedAt: 10 };
+    const app = await fixture(JSON.stringify({ version: 1, saveVisits: true, history: [page] }));
+    try {
+        app.query(".workspace-tab").dispatchEvent(new app.window.MouseEvent("contextmenu", { bubbles: true }));
+        await app.click("tab-ctx-ephemeral");
+        await app.click("show-history");
+        app.query('[data-action="open-page"]').dispatchEvent(new app.window.MouseEvent("click", { bubbles: true, metaKey: true }));
+        app.window.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "\\", ctrlKey: true }));
+        await settle();
+        assert.equal(app.query("iframe"), null);
+        assert.equal(app.root.querySelectorAll('.workspace-tab[data-ephemeral="true"]').length, 2);
+        app.root.querySelectorAll('[data-action="select-tab"]')[1].click();
+        await settle();
+        assert.equal(app.query("iframe").src, `${page.url}#nebula-embed`);
+        assert.deepEqual(JSON.parse(app.state.raw).session, []);
+        assert.deepEqual(JSON.parse(app.state.raw).history, [page]);
     } finally { app.close(); }
 });
 
@@ -3057,6 +3312,81 @@ test("named tab groups: rename propagates, chip collapses, activation expands, u
         assert.equal(wrappers().length, 1);
         assert.doesNotMatch(app.window.localStorage.getItem("superfission-collapsed-tab-groups") ?? "", /cyan\|work/, "stale collapse state is pruned");
     } finally { app.close(); }
+});
+
+test("close tabs to the left preserves pinned tabs and releases frames, including in vertical mode", async () => {
+    const app = await fixture();
+    try {
+        const tabs = () => app.root.querySelectorAll(".workspace-tab");
+        const context = (i) => tabs()[i].dispatchEvent(new app.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+        for (const name of ["pinned", "a", "b", "c", "d"]) {
+            if (name !== "pinned") await app.click("new-tab");
+            await app.go(`${name}.example`);
+        }
+        context(0);
+        await app.click("tab-ctx-pin");
+        app.root.querySelectorAll('[data-action="select-tab"]')[2].click();
+        context(3);
+        assert.equal(app.query("[data-ctx-close-left-label]").textContent, "Close tabs to the left");
+        await app.click("tab-ctx-close-left");
+        assert.equal(app.query("[data-address]").value, "https://c.example/");
+        assert.equal(app.state.frames.length, 3);
+        assert.equal(tabs().length, 3);
+        assert.ok(tabs()[0].classList.contains("is-pinned"));
+        await app.click("toggle-vertical-tabs");
+        context(1);
+        assert.equal(app.query("[data-ctx-close-left-label]").textContent, "Close tabs above");
+        assert.equal(app.query('[data-action="tab-ctx-close-left"]').disabled, true);
+        await app.click("tab-ctx-close-right");
+        assert.equal(tabs().length, 2);
+        assert.equal(app.query("[data-address]").value, "https://c.example/");
+        await app.click("reopen-tab");
+        assert.equal(app.query("[data-address]").value, "https://d.example/");
+    } finally { app.close(); }
+});
+
+test("last active tab toggles by activation order, skips closed tabs and supports rebinding", async () => {
+    const app = await fixture();
+    try {
+        for (const name of ["a", "b", "c", "d"]) {
+            if (name !== "a") await app.click("new-tab");
+            await app.go(`${name}.example`);
+        }
+        const select = (i) => app.root.querySelectorAll('[data-action="select-tab"]')[i].click();
+        const key = (key, repeat = false) => app.window.dispatchEvent(new app.window.KeyboardEvent("keydown", { key, repeat, ctrlKey: true, bubbles: true, cancelable: true }));
+        const current = () => app.query("[data-address]").value;
+        select(0);
+        select(2);
+        select(2);
+        key("\\");
+        assert.equal(current(), "https://a.example/");
+        key("\\", true);
+        assert.equal(current(), "https://a.example/");
+        key("\\");
+        assert.equal(current(), "https://c.example/");
+        await app.click("close-tab");
+        key("\\");
+        assert.equal(current(), "https://d.example/");
+        key("Tab");
+        assert.equal(current(), "https://b.example/", "Ctrl+Tab still follows strip order");
+    } finally { app.close(); }
+    const rebound = await fixture(null, { localStorage: { "superfission-keymap-overrides": JSON.stringify({ "last-active-tab": "Alt+N" }) } });
+    try {
+        await rebound.go("first.example");
+        await rebound.click("new-tab");
+        rebound.window.dispatchEvent(new rebound.window.KeyboardEvent("keydown", { key: "\\", ctrlKey: true }));
+        assert.equal(rebound.query("[data-address]").value, "");
+        rebound.window.dispatchEvent(new rebound.window.KeyboardEvent("keydown", { key: "n", altKey: true }));
+        assert.equal(rebound.query("[data-address]").value, "https://first.example/");
+        await rebound.click("open-command-palette");
+        const input = rebound.query("[data-command-input]");
+        input.value = "last active";
+        input.dispatchEvent(new rebound.window.Event("input"));
+        const item = rebound.query('[data-palette-id="cmd:last-active-tab"]');
+        assert.match(item.textContent, /Alt\+N/);
+        item.click();
+        assert.equal(rebound.query("[data-address]").value, "");
+    } finally { rebound.close(); }
 });
 
 test("Chrome tab features: pinning, real media muting, grouping, duplicating, closing others, and Ctrl+Shift+T reopen", async () => {

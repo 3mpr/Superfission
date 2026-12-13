@@ -43,8 +43,13 @@ A full web browser in the browser: virtual tabs, split view, bookmarks and histo
 
 - **Tabbed browser workspace** at `/en_US/browser/` or `/jp/browser/`: up to 12 tabs with back, forward, reload, and a persistent address bar. Closed tabs release their controller frames.
 - **Bring-your-own-key AI chat** at `/en_US/ai/` or `/jp/ai/`: OpenAI-compatible model discovery and conversations over your selected Wisp connection. Superfission partner [crax-gpt](https://gpt.crax.lol) offers free API keys with generous limits; the chat's partner link opens the site through Superfission's browser. The provider controls availability, limits, and account requirements.
-- **Local bookmarks** with filtering and validated JSON import/export (up to 200 bookmarks).
+- **Tab switching and cleanup**: press `Ctrl+\` (`Cmd+\` on macOS) to return to the last active tab. Rebind it in Toolkit → Keyboard shortcuts. Right-click a tab to close tabs on either side (above or below in vertical mode); pinned tabs stay open.
+- **Local bookmarks** with filtering and validated JSON import/export (up to 200 bookmarks). In Bookmarks, choose **Select** to move individual bookmarks or all visible results to an existing or new folder.
 - **Opt-in history and session saving**: history is limited to 500 entries; previous sessions are restored only after you choose to connect. Turning saving off removes stored history and session data, not bookmarks.
+- **Background tabs from History**: use the new-tab button on a result, Ctrl/Cmd-click, or middle-click. Your search stays open and queued pages load when selected.
+- **New Tab shortcuts**: Settings → Appearance lets you show shortcuts and bookmarks, just your own shortcuts, or no tiles. Search saved shortcuts by name or URL in the address bar, including those beyond the first eight tiles.
+- **Copy clean link** in Site information, the link context menu, or the command palette removes common tracking parameters such as `utm_source`, `gclid`, and `fbclid` from the copied URL. Ordinary copying keeps the full URL.
+- **Resume reading**: use Toolkit → Reading progress to save your position. Reopen the article or its Reader view and choose **Resume reading** in the Toolkit or command palette to return to the saved percentage.
 - **Accessible omnibox** with debounced suggestions, keyboard selection, IME support, stale-response protection, and useful failure states.
 - **HTTPS-first navigation**, explicit HTTP support, search operators, and rejection of non-web URL schemes and embedded URL credentials.
 - [Scramjet](https://github.com/mercuryworkshop/scramjet) rewriting with **Libcurl and Epoxy transports**. Only the selected transport is loaded; an Epoxy static marketplace can additionally load Libcurl for catalog requests.

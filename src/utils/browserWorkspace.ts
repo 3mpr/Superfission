@@ -4,7 +4,7 @@ import { SearchEngines, SettingsVals } from "./values";
 import { ensureControllerWorkerRouteReady, waitForProxyController } from "./proxyContext-ready";
 import {
     BOOKMARKS_BAR_FOLDER, MAX_BOOKMARKS, MAX_HISTORY, MAX_READING_LIST, MAX_TABS, OTHER_BOOKMARKS_FOLDER,
-    bookmarkFolder, bookmarkFolderNames, readBrowserData, readingPages, resolveAddress, sanitizeBookmarkFolder,
+    bookmarkFolder, bookmarkFolderNames, cleanShareUrl, readBrowserData, readingPages, resolveAddress, sanitizeBookmarkFolder,
     savedPages, webUrl,
     type BrowserData, type ReadingPage, type SavedPage,
 } from "./browserData";
@@ -61,8 +61,8 @@ import {
     PERMISSIONS, type PermissionName, type SitePermissionSet,
 } from "./features/sitePermissions";
 import {
-    countWords, parseReadingProgressList, recordProgress as recordReadingProgress, resumeEntryFor,
-    estimateReadingMinutes, minutesLeft, serializeReadingProgress, upsertProgress,
+    countWords, normalizeReadingUrl, parseReadingProgressList, recordProgress as recordReadingProgress, resumeEntryFor,
+    estimateReadingMinutes, minutesLeft, removeProgress, serializeReadingProgress, upsertProgress,
     type ReadingProgress,
 } from "./features/readingProgress";
 import { analyzePrivacy, summarizePrivacy } from "./features/privacyReport";
@@ -103,7 +103,7 @@ import {
 } from "./features/feedReader";
 import { DEFAULT_BACKUP_ITEMS, createBackup, parseBackup, planRestore, summarizeBackup } from "./features/browserBackup";
 import {
-    DEFAULT_SHORTCUTS as DEFAULT_KEYMAP_SHORTCUTS, detectConflicts, formatCombo, matchShortcut, parseKeymap, resetKeyBinding, resolveKeymap,
+    DEFAULT_SHORTCUTS as DEFAULT_KEYMAP_SHORTCUTS, LAST_ACTIVE_TAB_COMBO, detectConflicts, formatCombo, matchShortcut, parseKeymap, resetKeyBinding, resolveKeymap,
     serializeKeymap, setKeyBinding, type ResolvedKeymap,
 } from "./features/keymap";
 import { AI_PARTNER } from "./aiPartner";
@@ -464,8 +464,8 @@ const REQUIRED_ELEMENTS = [
     '[data-action="bookmarks"]', '[data-action="history"]', "[data-status]", "[data-network]",
     "[data-restore]", "[data-library]", "[data-library-title]", "[data-filter]",
     "[data-save-visits]", "[data-import]", "[data-library-items]", "[data-stage]", "[data-empty]", "[data-load-error]",
-    "[data-newtab-form]", "[data-newtab-address]", "[data-bookmarks-bar]", "[data-shortcuts]",
-    "[data-site-icon]", "[data-bookmark-folder]", "[data-library-folder]",
+    "[data-newtab-form]", "[data-newtab-address]", "[data-bookmarks-bar]", "[data-shortcuts]", "[data-shortcut-form]",
+    "[data-site-icon]", "[data-bookmark-folder]", "[data-library-folder]", "[data-bookmark-move]",
 ];
 
 // Agent navigation refuses private/loopback/link-local and .local hosts so
@@ -496,6 +496,7 @@ export function defineBrowserWorkspace(): void {
     class BrowserWorkspace extends HTMLElement {
         private tabs: BrowserTab[] = [];
         private activeId = "";
+        private recentTabIds: string[] = [];
         private data: BrowserData = readBrowserData(null);
         private restorable: SavedPage[] = [];
         private library: "bookmarks" | "history" | "downloads" | "reading" = "bookmarks";
@@ -515,6 +516,7 @@ export function defineBrowserWorkspace(): void {
         private tabSearchIndex = -1;
         private bookmarkPopUrl = "";
         private libraryFolder = "";
+        private selectingBookmarks = false;
         private tabPreviewTimer?: ReturnType<typeof setTimeout>;
         private tabPreviewTabId = "";
         private tabPreviewGroupKey = "";
@@ -821,7 +823,6 @@ export function defineBrowserWorkspace(): void {
             this.applyAppearanceCustomization();
             this.syncShieldsToServiceWorker();
             this.newTab();
-            this.renderSavedPages();
             this.addEventListener("click", (event) => this.handleClick(event), { signal });
             // Superfission is the browser: links anywhere inside the
             // workspace (AI panel partner CTA, extension popups, …) open a
@@ -1076,6 +1077,24 @@ export function defineBrowserWorkspace(): void {
             this.querySelector<HTMLSelectElement>("[data-library-folder]")?.addEventListener("change", (event) => {
                 this.libraryFolder = (event.target as HTMLSelectElement).value;
                 this.renderLibrary();
+            }, { signal });
+            this.element("[data-bookmark-move]").addEventListener("submit", (event) => {
+                event.preventDefault();
+                this.moveSelectedBookmarks();
+            }, { signal });
+            this.element("[data-move-folder]").addEventListener("change", () => {
+                const input = this.element<HTMLInputElement>("[data-move-new]");
+                input.hidden = this.element<HTMLSelectElement>("[data-move-folder]").value !== "";
+                if (!input.hidden) input.focus();
+            }, { signal });
+            const libraryItems = this.element("[data-library-items]");
+            libraryItems.addEventListener("change", () => this.syncBookmarkSelection(), { signal });
+            libraryItems.addEventListener("auxclick", (event) => {
+                if (event.button !== 1 || this.library !== "history") return;
+                const open = (event.target as Element).closest<HTMLElement>('[data-action="open-page"]');
+                if (!open) return;
+                event.preventDefault();
+                this.openHistoryInBackground(open.dataset.url);
             }, { signal });
             const tabSearchInput = this.querySelector<HTMLInputElement>("[data-tab-search-input]");
             tabSearchInput?.addEventListener("input", () => this.renderTabSearch(), { signal });
@@ -1593,7 +1612,10 @@ export function defineBrowserWorkspace(): void {
 
         private newTab(
             insertIndex?: number,
-            opts?: { pinned?: boolean; muted?: boolean; groupColor?: TabGroupColor; groupName?: string; discarded?: boolean; url?: string; zoom?: number; ephemeral?: boolean },
+            opts?: {
+                pinned?: boolean; muted?: boolean; groupColor?: TabGroupColor; groupName?: string;
+                discarded?: boolean; url?: string; title?: string; zoom?: number; ephemeral?: boolean; background?: boolean;
+            },
         ): BrowserTab | undefined {
             if (this.tabs.length >= MAX_TABS) {
                 this.status2(`Up to ${MAX_TABS} tabs can be open. Close a tab to add another.`, `開けるタブは${MAX_TABS}つまでです。タブを閉じてください。`);
@@ -1603,7 +1625,7 @@ export function defineBrowserWorkspace(): void {
             const tab: BrowserTab = {
                 id: crypto.randomUUID(),
                 extId: this.nextExtTabId++,
-                title: "New tab",
+                title: opts?.title || "New tab",
                 url: opts?.url ?? "",
                 attempt: 0,
                 pinned,
@@ -1636,6 +1658,10 @@ export function defineBrowserWorkspace(): void {
                 tab: this.extensionTabInfo(tab, index),
             });
             if (groupBefore) this.emitTabGroupDiff(groupBefore);
+            if (opts?.background && this.active()) {
+                this.renderTabs();
+                return tab;
+            }
             this.select(tab.id, opts?.discarded ? { suppressDiscardReload: true } : undefined);
             try {
                 this.element<HTMLInputElement>("[data-newtab-address]").value = "";
@@ -1660,6 +1686,12 @@ export function defineBrowserWorkspace(): void {
                 if (tab.right > strip.right) root.scrollLeft += tab.right - strip.right + 6;
                 else if (tab.left < strip.left) root.scrollLeft -= strip.left - tab.left + 6;
             }
+        }
+
+        private switchToLastActiveTab(): void {
+            const previous = this.recentTabIds.find((id) => id !== this.activeId);
+            if (previous) this.select(previous);
+            else this.status2("No previous tab to switch to.", "直前に使用したタブはありません。");
         }
 
         private select(id: string, opts?: { suppressDiscardReload?: boolean }): void {
@@ -1695,6 +1727,9 @@ export function defineBrowserWorkspace(): void {
             }
             this.activeId = id;
             const active = this.active();
+            if (active && this.recentTabIds[0] !== id) {
+                this.recentTabIds = [id, ...this.recentTabIds.filter((other) => other !== id)];
+            }
             if (active) active.lastActivatedAt = Date.now();
             // Activating a member of a collapsed group expands it (Chrome).
             if (active) {
@@ -1707,9 +1742,10 @@ export function defineBrowserWorkspace(): void {
                 }
             }
             if (!opts?.suppressDiscardReload && previousId !== id && active?.discarded) {
-                const dest = this.sfDisplay(active) ?? active.url;
+                // A saved internal URL can carry query parameters lost in its sf:// display label.
+                const dest = active.sfRoute ? this.sfDisplay(active) : active.url;
                 active.discarded = false;
-                if (dest) void this.navigate(dest, active, { skipOmnibox: true });
+                if (dest) void this.navigate(dest, active, { skipOmnibox: true, inPlace: true });
             }
             this.applySplitLayout();
             const visibleSecondary = this.splitSecondaryTab();
@@ -2268,6 +2304,14 @@ export function defineBrowserWorkspace(): void {
             }
             this.element("[data-bookmarks-bar]").replaceChildren(bar);
 
+            const settings = parseNewTabSettings(this.toolkitReadJson(NEWTAB_SETTINGS_KEY));
+            const tiles = this.element("[data-shortcuts]");
+            tiles.hidden = !settings.showQuickLinks;
+            this.element("[data-shortcut-form]").hidden = !settings.showQuickLinks;
+            if (!settings.showQuickLinks) {
+                tiles.replaceChildren();
+                return;
+            }
             const shortcuts = document.createDocumentFragment();
             const mergedShortcuts: Array<{ title: string; url: string; custom?: boolean }> = [];
             const seenShortcutUrls = new Set<string>();
@@ -2276,12 +2320,14 @@ export function defineBrowserWorkspace(): void {
                 seenShortcutUrls.add(item.url);
                 mergedShortcuts.push({ title: item.title, url: item.url, custom: true });
             }
-            for (const item of this.data.bookmarks) {
-                if (seenShortcutUrls.has(item.url)) continue;
-                seenShortcutUrls.add(item.url);
-                mergedShortcuts.push({ title: item.title, url: item.url });
+            if (settings.showBookmarks) {
+                for (const item of this.data.bookmarks) {
+                    if (seenShortcutUrls.has(item.url)) continue;
+                    seenShortcutUrls.add(item.url);
+                    mergedShortcuts.push({ title: item.title, url: item.url });
+                }
+                if (!mergedShortcuts.length) mergedShortcuts.push(...DEFAULT_SHORTCUTS);
             }
-            if (!mergedShortcuts.length) mergedShortcuts.push(...DEFAULT_SHORTCUTS);
             const pages = mergedShortcuts.slice(0, 8);
             for (const page of pages) {
                 const button = document.createElement("button");
@@ -2337,7 +2383,7 @@ export function defineBrowserWorkspace(): void {
                 }
                 shortcuts.append(wrap);
             }
-            this.element("[data-shortcuts]").replaceChildren(shortcuts);
+            tiles.replaceChildren(shortcuts);
         }
 
         private tabKeys(event: KeyboardEvent): void {
@@ -2444,6 +2490,7 @@ export function defineBrowserWorkspace(): void {
 
                 this.renderNewtabPersonalization();
             } catch {}
+            this.renderSavedPages();
         }
 
         private renderNewtabPersonalization(): void {
@@ -2475,8 +2522,6 @@ export function defineBrowserWorkspace(): void {
                         }
                     }
                 }
-                const shortcuts = this.querySelector<HTMLElement>("[data-shortcuts]");
-                if (shortcuts) shortcuts.hidden = !settings.showQuickLinks;
             } catch {}
         }
 
@@ -3164,39 +3209,24 @@ export function defineBrowserWorkspace(): void {
             this.persist();
         }
 
-        private closeOtherTabs(keepId: string): void {
-            if (!this.tabs.some((item) => item.id === keepId)) return;
-            let closed = 0;
-            for (let i = this.tabs.length - 1; i >= 0; i--) {
-                const candidate = this.tabs[i];
-                if (candidate.id === keepId || candidate.pinned) continue;
-                this.recordClosedTab(candidate);
-                this.dispose(candidate);
-                this.tabs.splice(i, 1);
-                closed++;
-            }
-            if (!this.tabs.length) this.newTab();
-            else this.select(this.active() ? this.activeId : keepId);
-            this.persist();
-            if (closed > 0) this.status2(`Closed ${closed} other ${closed === 1 ? "tab" : "tabs"}.`, `他のタブ${closed}件を閉じました。`);
-        }
-
-        private closeTabsAfter(id: string): void {
+        private closeOtherTabs(id: string, side?: "left" | "right"): void {
             const index = this.tabs.findIndex((item) => item.id === id);
             if (index < 0) return;
             let closed = 0;
-            for (let i = this.tabs.length - 1; i > index; i--) {
+            const start = side === "left" ? index - 1 : this.tabs.length - 1;
+            const end = side === "right" ? index + 1 : 0;
+            for (let i = start; i >= end; i--) {
                 const candidate = this.tabs[i];
-                if (candidate.pinned) continue;
+                if (i === index || candidate.pinned) continue;
                 this.recordClosedTab(candidate);
                 this.dispose(candidate);
                 this.tabs.splice(i, 1);
                 closed++;
             }
-            if (!this.tabs.length) this.newTab();
-            else this.select(this.active() ? this.activeId : id);
+            if (!closed) return;
+            this.select(this.active() ? this.activeId : id);
             this.persist();
-            if (closed > 0) this.status2(`Closed ${closed} ${closed === 1 ? "tab" : "tabs"}.`, `タブ${closed}件を閉じました。`);
+            this.status2(`Closed ${closed} ${side ? "" : "other "}${closed === 1 ? "tab" : "tabs"}.`, `タブ${closed}件を閉じました。`);
         }
 
         private reopenClosedTab(): void {
@@ -3298,6 +3328,12 @@ export function defineBrowserWorkspace(): void {
             if (translateBtn) {
                 translateBtn.disabled = !tabUrl || !!tab.panelKind || !!tab.sfRoute || !!tab.blobUrl;
             }
+            const closeLeftLabel = menu.querySelector<HTMLElement>("[data-ctx-close-left-label]");
+            if (closeLeftLabel) {
+                closeLeftLabel.textContent = this.verticalTabs
+                    ? (jp ? "上のタブを閉じる" : "Close tabs above")
+                    : (jp ? "左側のタブを閉じる" : "Close tabs to the left");
+            }
             const closeRightLabel = menu.querySelector<HTMLElement>("[data-ctx-close-right-label]");
             if (closeRightLabel) {
                 closeRightLabel.textContent = this.verticalTabs
@@ -3359,6 +3395,8 @@ export function defineBrowserWorkspace(): void {
                 ephemeralBtn.disabled = !!tab.panelKind;
                 ephemeralBtn.setAttribute("aria-pressed", String(!!tab.ephemeral));
             }
+            const closeLeftBtn = menu.querySelector<HTMLButtonElement>('[data-action="tab-ctx-close-left"]');
+            if (closeLeftBtn) closeLeftBtn.disabled = !this.tabs.slice(0, index).some((item) => !item.pinned);
             const closeRightBtn = menu.querySelector<HTMLButtonElement>('[data-action="tab-ctx-close-right"]');
             if (closeRightBtn) closeRightBtn.disabled = !this.tabs.slice(index + 1).some((item) => !item.pinned);
 
@@ -3621,6 +3659,7 @@ export function defineBrowserWorkspace(): void {
             setLabel("[data-page-forward]", "Forward", "進む");
             setLabel("[data-page-open-link]", "Open link in new tab", "リンクを新しいタブで開く");
             setLabel("[data-page-copy-link]", "Copy link address", "リンクのアドレスをコピー");
+            setLabel("[data-page-copy-clean]", "Copy clean link", "追跡情報を除いてリンクをコピー");
             setLabel("[data-page-save-link]", "Save link as…", "リンクを名前を付けて保存…");
             setLabel("[data-page-open-image]", "Open image in new tab", "画像を新しいタブで開く");
             setLabel("[data-page-copy-image]", "Copy image address", "画像のアドレスをコピー");
@@ -3637,6 +3676,7 @@ export function defineBrowserWorkspace(): void {
             toggle("[data-page-link-sep]", hasLink || hasImage);
             toggle("[data-page-open-link]", hasLink);
             toggle("[data-page-copy-link]", hasLink);
+            toggle("[data-page-copy-clean]", !!cleanShareUrl(target.linkUrl));
             toggle("[data-page-save-link]", hasLink);
             toggle("[data-page-open-image]", hasImage);
             toggle("[data-page-copy-image]", hasImage);
@@ -3664,9 +3704,14 @@ export function defineBrowserWorkspace(): void {
             if (menu) menu.hidden = true;
         }
 
+        private copyCleanLink(url: string | null | undefined): void {
+            const clean = cleanShareUrl(url);
+            if (clean) void this.copyTextToClipboard(clean, this.isJapanese() ? "追跡情報を除いたリンク" : "Clean link");
+        }
+
         private async copyTextToClipboard(text: string, label: string): Promise<void> {
             try {
-                await navigator.clipboard?.writeText?.(text);
+                await navigator.clipboard.writeText(text);
                 this.status2(`${label} copied to clipboard.`, `${label}をコピーしました。`);
             } catch {
                 this.status2(`Could not copy ${label.toLowerCase()} to the clipboard.`, `${label}をクリップボードにコピーできませんでした。`);
@@ -3971,6 +4016,10 @@ export function defineBrowserWorkspace(): void {
             return /mac/i.test(hint) ? "mac" : "other";
         }
 
+        private lastActiveTabHint(): string {
+            return formatCombo(this.keymapOverrides["last-active-tab"] ?? LAST_ACTIVE_TAB_COMBO, this.keymapPlatform());
+        }
+
         /** Capture the next key combination in a shortcut input and rebind it. */
         private captureKeymapShortcut(event: KeyboardEvent, input: HTMLInputElement): void {
             event.preventDefault();
@@ -4020,7 +4069,7 @@ export function defineBrowserWorkspace(): void {
             for (const [id, combo] of Object.entries(resolved)) {
                 if (!matchShortcut(input, combo, platform)) continue;
                 event.preventDefault();
-                this.runKeymapAction(id);
+                if (id !== "last-active-tab" || !event.repeat) this.runKeymapAction(id);
                 return true;
             }
             for (const def of DEFAULT_KEYMAP_SHORTCUTS) {
@@ -4046,6 +4095,7 @@ export function defineBrowserWorkspace(): void {
                     if (activeTab) this.closeTabById(activeTab.id);
                     break;
                 case "reopen-tab": this.reopenClosedTab(); break;
+                case "last-active-tab": this.switchToLastActiveTab(); break;
                 case "find": this.openFindBar(); break;
                 case "downloads": this.showLibrary("downloads"); break;
                 case "vertical-tabs": this.applyVerticalTabs(!this.verticalTabs, true); break;
@@ -4076,7 +4126,10 @@ export function defineBrowserWorkspace(): void {
                 }
             } catch {}
             if ((!inEditable || mod || event.altKey) && this.handleKeymapShortcut(event)) return;
-            if (mod && event.shiftKey && key === "l") {
+            if (mod && matchShortcut(event, LAST_ACTIVE_TAB_COMBO, this.keymapPlatform())) {
+                event.preventDefault();
+                if (!event.repeat) this.switchToLastActiveTab();
+            } else if (mod && event.shiftKey && key === "l") {
                 event.preventDefault();
                 if (this.lensActive) this.cancelLens();
                 else this.startLens();
@@ -5055,6 +5108,8 @@ export function defineBrowserWorkspace(): void {
         }
 
         private tabShowsRoute(tab: BrowserTab, route: string | null | undefined, url: string): boolean {
+            // A queued History result or discarded tab has an address but no document yet.
+            if (!tab.iframe && !tab.panel) return false;
             try {
                 if (route === "ai" && tab.panel && tab.panelKind === "ai") return true;
                 if (route === "settings/pr" && tab.panel && tab.panelKind === "connection") return true;
@@ -6701,8 +6756,8 @@ export function defineBrowserWorkspace(): void {
             const rawUrl = this.extensionValidateUrl(props?.url);
             const discarded = props?.discarded === true;
             const aboutBlank = rawUrl === "about:blank";
-            const previousId = this.activeId;
             const tab = this.newTab(props?.index, {
+                background: props?.active === false,
                 pinned: props?.pinned === true,
                 discarded,
                 url: discarded ? (rawUrl ?? "") : aboutBlank ? "about:blank" : "",
@@ -6710,9 +6765,6 @@ export function defineBrowserWorkspace(): void {
             if (!tab) throw new Error("Maximum tabs exceeded.");
             if (!discarded && !aboutBlank && rawUrl) {
                 await this.navigate(rawUrl, tab);
-            }
-            if (props?.active === false && previousId && this.tabs.some((item) => item.id === previousId)) {
-                this.select(previousId);
             }
             return this.extensionTabInfo(tab, this.tabs.indexOf(tab));
         }
@@ -8579,6 +8631,7 @@ export function defineBrowserWorkspace(): void {
         }
 
         private dispose(tab: BrowserTab): void {
+            this.recentTabIds = this.recentTabIds.filter((id) => id !== tab.id);
             // Capture the stable ext id and announce removal before any
             // caller splices the tab out of this.tabs.
             if (tab.id === this.splitSecondaryId) this.splitSecondaryId = "";
@@ -9132,14 +9185,14 @@ export function defineBrowserWorkspace(): void {
             };
             if (!q) {
                 // Empty query (e.g. on focus): Chrome offers recents first —
-                // bookmarks, history, default sites, then internal pages.
+                // bookmarks, history, saved and default sites, then internal pages.
                 for (const bm of this.data.bookmarks) {
                     push({ kind: "bookmark", label: bm.title || bm.url, sub: bm.url, value: bm.url });
                 }
                 for (const h of this.data.history) {
                     push({ kind: "history", label: h.title || h.url, sub: h.url, value: h.url });
                 }
-                for (const sc of DEFAULT_SHORTCUTS) {
+                for (const sc of [...this.customShortcuts, ...DEFAULT_SHORTCUTS]) {
                     push({ kind: "shortcut", label: sc.title, sub: sc.url, value: sc.url });
                 }
                 for (const sf of SF_OMNIBOX_PAGES) {
@@ -9172,8 +9225,8 @@ export function defineBrowserWorkspace(): void {
                     push({ kind: "history", label: h.title || h.url, sub: h.url, value: h.url });
                 }
             }
-            // 5. Default shortcuts
-            for (const sc of DEFAULT_SHORTCUTS) {
+            // 5. All saved shortcuts, including ones beyond the eight visible tiles.
+            for (const sc of [...this.customShortcuts, ...DEFAULT_SHORTCUTS]) {
                 if (`${sc.title} ${sc.url}`.toLocaleLowerCase().includes(q)) {
                     push({ kind: "shortcut", label: sc.title, sub: sc.url, value: sc.url });
                 }
@@ -9433,6 +9486,11 @@ export function defineBrowserWorkspace(): void {
                 muteBtn.textContent = tab?.muted ? "Unmute site" : "Mute site";
             }
             if (copyBtn) copyBtn.disabled = !tab?.url;
+            const cleanBtn = box.querySelector<HTMLButtonElement>('[data-action="site-copy-clean"]');
+            if (cleanBtn) {
+                cleanBtn.hidden = !cleanShareUrl(sf ?? tab?.url);
+                cleanBtn.textContent = this.isJapanese() ? "追跡情報を除いてリンクをコピー" : "Copy clean link";
+            }
             if (translateBtn) {
                 const jp = this.isJapanese();
                 translateBtn.textContent = jp ? "ページを翻訳" : "Translate page";
@@ -9474,6 +9532,7 @@ export function defineBrowserWorkspace(): void {
                 ["Ctrl+W", "現在のタブを閉じる"],
                 ["Ctrl+Tab / Ctrl+PageDown", "次のタブ"],
                 ["Ctrl+Shift+Tab / Ctrl+PageUp", "前のタブ"],
+                [this.lastActiveTabHint(), "直前に使用したタブに切り替え"],
                 ["Ctrl+Shift+PageDown / PageUp", "タブを移動"],
                 ["Ctrl+1–9", "タブ番号に移動"],
                 ["Ctrl+L / Ctrl+K", "アドレスバーにフォーカス"],
@@ -9500,6 +9559,7 @@ export function defineBrowserWorkspace(): void {
                 ["Ctrl+W", "Close current tab"],
                 ["Ctrl+Tab / Ctrl+PageDown", "Next tab"],
                 ["Ctrl+Shift+Tab / Ctrl+PageUp", "Previous tab"],
+                [this.lastActiveTabHint(), "Switch to last active tab"],
                 ["Ctrl+Shift+PageDown / PageUp", "Move tab"],
                 ["Ctrl+1–9", "Go to tab number"],
                 ["Ctrl+L / Ctrl+K", "Focus address bar"],
@@ -10191,9 +10251,68 @@ export function defineBrowserWorkspace(): void {
             }
         }
 
+        private openHistoryInBackground(url?: string): void {
+            const page = this.data.history.find((entry) => entry.url === url);
+            if (!page || this.library !== "history") return;
+            // Use the same lazy loading as restored tabs: no visit until selected.
+            const created = this.newTab(undefined, {
+                background: true, discarded: true, url: page.url, title: page.title || page.url,
+                ephemeral: this.active()?.ephemeral,
+            });
+            if (!created) return;
+            if (this.data.saveVisits && !created.ephemeral) this.persist();
+            this.status2("Opened in a background tab.", "バックグラウンドのタブで開きました。");
+        }
+
+        private setBookmarkSelectionMode(enabled: boolean): void {
+            this.selectingBookmarks = enabled;
+            this.renderLibrary();
+            this.element('[data-action="select-bookmarks"]').focus();
+        }
+
+        // The rendered checkboxes own the selection. Replacing the filtered list
+        // automatically drops stale selections, so hidden rows can never move.
+        private syncBookmarkSelection(): void {
+            const choices = Array.from(this.querySelectorAll<HTMLInputElement>("[data-bookmark-choice]"));
+            const count = choices.filter((choice) => choice.checked).length;
+            const jp = this.isJapanese();
+            this.element("[data-selection-count]").textContent = jp ? `${count}件選択中` : `${count} selected`;
+            this.element<HTMLButtonElement>("[data-move-submit]").disabled = !count;
+            const toggle = this.element<HTMLButtonElement>('[data-action="select-visible"]');
+            toggle.disabled = !choices.length;
+            toggle.textContent = count && count === choices.length
+                ? (jp ? "選択を解除" : "Deselect all") : (jp ? "表示中のすべてを選択" : "Select visible");
+        }
+
+        private moveSelectedBookmarks(): void {
+            if (!this.selectingBookmarks || this.library !== "bookmarks") return;
+            const urls = new Set(Array.from(this.querySelectorAll<HTMLInputElement>("[data-bookmark-choice]:checked"), (el) => el.value));
+            if (!urls.size) return;
+            const select = this.element<HTMLSelectElement>("[data-move-folder]");
+            const input = this.element<HTMLInputElement>("[data-move-new]");
+            const name = sanitizeBookmarkFolder(select.value || input.value);
+            if (!name) {
+                this.status2("Enter a folder name.", "フォルダ名を入力してください。");
+                input.focus();
+                return;
+            }
+            const folder = bookmarkFolderNames(this.data.bookmarks)
+                .find((item) => item.toLocaleLowerCase() === name.toLocaleLowerCase()) ?? name;
+            for (const page of this.data.bookmarks) {
+                if (!urls.has(page.url)) continue;
+                if (folder === BOOKMARKS_BAR_FOLDER) delete page.folder;
+                else page.folder = folder;
+            }
+            this.persist();
+            this.renderSavedPages();
+            this.setBookmarkSelectionMode(false);
+            this.status2(`Moved ${urls.size} ${urls.size === 1 ? "bookmark" : "bookmarks"} to ${folder}.`, `${urls.size}件を「${this.bookmarkFolderLabel(folder)}」に移動しました。`);
+        }
+
         private showLibrary(kind: "bookmarks" | "history" | "downloads" | "reading"): void {
             this.library = kind;
             this.libraryFolder = "";
+            this.selectingBookmarks = false;
             this.element("[data-library]").hidden = false;
             this.element<HTMLInputElement>("[data-filter]").value = "";
             this.renderLibrary();
@@ -10233,6 +10352,13 @@ export function defineBrowserWorkspace(): void {
                 btn.setAttribute("aria-selected", String(btn.dataset.libraryTab === this.library));
             }
             const query = this.element<HTMLInputElement>("[data-filter]").value.trim().toLocaleLowerCase();
+            const selecting = this.library === "bookmarks" && this.selectingBookmarks;
+            this.element("[data-library-folders]").hidden = this.library !== "bookmarks";
+            const toggleSelection = this.element<HTMLButtonElement>('[data-action="select-bookmarks"]');
+            toggleSelection.disabled = !this.data.bookmarks.length && !selecting;
+            toggleSelection.textContent = selecting ? (jpTitles ? "キャンセル" : "Cancel") : (jpTitles ? "選択" : "Select");
+            toggleSelection.setAttribute("aria-expanded", String(selecting));
+            this.element("[data-bookmark-move]").hidden = !selecting;
             const folderSelect = this.querySelector<HTMLSelectElement>("[data-library-folder]");
             if (folderSelect) {
                 const jp = this.isJapanese();
@@ -10242,20 +10368,33 @@ export function defineBrowserWorkspace(): void {
                 const all = document.createElement("option");
                 all.value = "";
                 all.textContent = jp ? "すべてのフォルダ" : "All folders";
-                options.append(all);
                 for (const folder of names) {
                     const option = document.createElement("option");
                     option.value = folder;
                     option.textContent = this.bookmarkFolderLabel(folder);
                     options.append(option);
                 }
-                folderSelect.replaceChildren(options);
+                if (selecting) {
+                    const destination = this.element<HTMLSelectElement>("[data-move-folder]");
+                    const newFolder = document.createElement("option");
+                    newFolder.value = "";
+                    newFolder.textContent = jp ? "新しいフォルダ…" : "New folder…";
+                    destination.replaceChildren(options.cloneNode(true), newFolder);
+                    destination.setAttribute("aria-label", jp ? "移動先フォルダ" : "Move to folder");
+                    const input = this.element<HTMLInputElement>("[data-move-new]");
+                    input.hidden = true;
+                    input.value = "";
+                    input.placeholder = jp ? "新しいフォルダ名" : "New folder name";
+                    input.setAttribute("aria-label", input.placeholder);
+                    this.element("[data-move-submit]").textContent = jp ? "移動" : "Move";
+                }
+                folderSelect.replaceChildren(all, options);
                 folderSelect.value = this.libraryFolder;
                 folderSelect.hidden = this.library !== "bookmarks";
             }
             const folderActions = this.querySelector<HTMLElement>("[data-folder-actions]");
             const folderForm = this.querySelector<HTMLElement>("[data-folder-form]");
-            const customFolder = this.library === "bookmarks" && !!this.libraryFolder
+            const customFolder = !selecting && this.library === "bookmarks" && !!this.libraryFolder
                 && this.libraryFolder !== BOOKMARKS_BAR_FOLDER && this.libraryFolder !== OTHER_BOOKMARKS_FOLDER;
             if (folderActions) folderActions.hidden = !customFolder;
             if (folderForm && !customFolder) folderForm.hidden = true;
@@ -10346,6 +10485,22 @@ export function defineBrowserWorkspace(): void {
             }
             for (const page of pages) {
                 const item = document.createElement("li");
+                const title = document.createElement("span");
+                title.textContent = page.title || new URL(page.url).hostname;
+                const url = document.createElement("small");
+                url.textContent = page.url;
+                if (selecting) {
+                    const label = document.createElement("label");
+                    label.className = "workspace-bookmark-choice";
+                    const choice = document.createElement("input");
+                    choice.type = "checkbox";
+                    choice.dataset.bookmarkChoice = "";
+                    choice.value = page.url;
+                    label.append(choice, title, url);
+                    item.append(label);
+                    fragment.append(item);
+                    continue;
+                }
                 const open = document.createElement("button");
                 open.type = "button";
                 open.dataset.action = "open-page";
@@ -10359,12 +10514,18 @@ export function defineBrowserWorkspace(): void {
                             : `${page.title} (unread)`);
                     }
                 }
-                const title = document.createElement("span");
-                title.textContent = page.title || new URL(page.url).hostname;
-                const url = document.createElement("small");
-                url.textContent = page.url;
                 open.append(title, url);
                 item.append(open);
+                if (this.library === "history") {
+                    const background = document.createElement("button");
+                    background.type = "button";
+                    background.dataset.action = "open-history-background";
+                    background.dataset.url = page.url;
+                    background.title = jpTitles ? "バックグラウンドのタブで開く" : "Open in background tab";
+                    background.setAttribute("aria-label", `${background.title}: ${title.textContent}`);
+                    background.append(this.icon("M14 4h6v6m0-6-9 9M10 5H5v14h14v-5"));
+                    item.append(background);
+                }
                 const remove = document.createElement("button");
                 remove.type = "button";
                 remove.dataset.action = "remove-page";
@@ -10413,6 +10574,7 @@ export function defineBrowserWorkspace(): void {
                 }
             }
             root.replaceChildren(fragment);
+            if (selecting) this.syncBookmarkSelection();
             if (focusInList && !root.contains(document.activeElement)) {
                 this.element<HTMLInputElement>("[data-filter]").focus();
             }
@@ -10597,6 +10759,7 @@ export function defineBrowserWorkspace(): void {
                 { id: "cmd:new-tab", kind: "command", title: jp ? "新しいタブ" : "New tab", hint: "Ctrl+T", keywords: ["tab", "add", "create", "blank"] },
                 { id: "cmd:close-tab", kind: "command", title: jp ? "現在のタブを閉じる" : "Close current tab", hint: "Ctrl+W", keywords: ["tab", "close"] },
                 { id: "cmd:reopen-tab", kind: "command", title: jp ? "閉じたタブを再度開く" : "Reopen closed tab", hint: "Ctrl+Shift+T", keywords: ["tab", "restore", "closed"] },
+                { id: "cmd:last-active-tab", kind: "command", title: jp ? "直前に使用したタブに切り替え" : "Switch to last active tab", hint: this.lastActiveTabHint(), keywords: ["previous", "recent", "toggle", "tab"] },
                 { id: "cmd:find", kind: "command", title: jp ? "ページ内検索" : "Find in page", hint: "Ctrl+F", keywords: ["find", "search", "page"] },
                 { id: "cmd:screenshot", kind: "command", title: "Screenshot", hint: "Ctrl+Shift+S", keywords: ["capture", "image", "png"] },
                 { id: "cmd:print", kind: "command", title: jp ? "印刷" : "Print", hint: "Ctrl+P", keywords: ["print"] },
@@ -10630,6 +10793,13 @@ export function defineBrowserWorkspace(): void {
                 { id: "cmd:sf-connection", kind: "command", title: jp ? "接続設定" : "Connection settings", keywords: ["connection", "wisp", "sf"] },
                 { id: "cmd:sf-settings", kind: "command", title: jp ? "外観設定" : "Appearance settings", keywords: ["settings", "appearance", "theme", "sf"] },
             ];
+            const active = this.active();
+            if (active && cleanShareUrl(this.sfDisplay(active) ?? active.url)) {
+                items.push({ id: "cmd:copy-clean", kind: "command", title: jp ? "追跡情報を除いてリンクをコピー" : "Copy clean link", keywords: ["copy", "url", "share", "tracking"] });
+            }
+            if (this.savedReadingPosition()) {
+                items.push({ id: "cmd:reading-resume", kind: "command", title: jp ? "続きから読む" : "Resume reading", keywords: ["scroll", "position", "article"] });
+            }
             for (const tab of this.tabs) {
                 items.push({
                     id: `tab:${tab.id}`,
@@ -10772,6 +10942,7 @@ export function defineBrowserWorkspace(): void {
                 case "new-tab": this.newTab(); this.element<HTMLInputElement>("[data-address]").focus(); break;
                 case "close-tab": if (tab) this.closeTabById(tab.id); break;
                 case "reopen-tab": this.reopenClosedTab(); break;
+                case "last-active-tab": this.switchToLastActiveTab(); break;
                 case "find": this.openFindBar(); break;
                 case "screenshot": void this.takeScreenshot(); break;
                 case "print": this.printActiveTab(); break;
@@ -10779,11 +10950,13 @@ export function defineBrowserWorkspace(): void {
                 case "view-source": this.viewPageSource(); break;
                 case "translate": this.translateTab(tab); break;
                 case "reader": this.openReader(); break;
+                case "reading-resume": this.resumeReading(); break;
                 case "toggle-vertical": this.applyVerticalTabs(!this.verticalTabs, true); break;
                 case "tab-search": this.toggleTabSearch(); break;
                 case "shortcuts": this.openShortcutsPopover(); break;
                 case "lens": this.startLens(); break;
                 case "bookmark": this.toggleBookmark(); break;
+                case "copy-clean": if (tab) this.copyCleanLink(this.sfDisplay(tab) ?? tab.url); break;
                 case "copy-url": {
                     const url = tab ? (this.sfDisplay(tab) ?? tab.url) : "";
                     if (url) void this.copyTextToClipboard(url, "Page URL");
@@ -10970,7 +11143,7 @@ export function defineBrowserWorkspace(): void {
         private restorePagesToTabs(pages: Array<{ url: string; title?: string }>, activeIndex = 0): void {
             const created: string[] = [];
             for (const page of pages) {
-                const createdTab = this.newTab();
+                const createdTab = this.newTab(undefined, { background: true, title: page.title });
                 if (!createdTab) break;
                 created.push(createdTab.id);
                 void this.navigate(page.url, createdTab);
@@ -10997,39 +11170,77 @@ export function defineBrowserWorkspace(): void {
             return refs;
         }
 
+        private readingUrl(): string | null {
+            const tab = this.active();
+            if (!tab?.iframe || this.sfDisplay(tab)) return null;
+            return normalizeReadingUrl(tab.isReader ? tab.url.replace(/^reader:/, "") : tab.url);
+        }
+
+        private savedReadingPosition(): ReadingProgress | null {
+            const url = this.readingUrl();
+            return url ? resumeEntryFor(url, this.toolkitReadingProgress) : null;
+        }
+
+        private updateReadingPositions(entries: ReadingProgress[]): void {
+            localStorage.setItem(TOOLKIT_READING_PROGRESS_KEY, serializeReadingProgress(entries));
+            this.toolkitReadingProgress = entries;
+            this.renderToolkit();
+            this.querySelector<HTMLElement>('[data-action="tk-reading-save"]')?.focus({ preventScroll: true });
+        }
+
+        private resumeReading(): void {
+            const iframe = this.active()?.iframe;
+            const entry = this.savedReadingPosition();
+            try {
+                const doc = iframe?.contentDocument;
+                const scroller = doc?.scrollingElement ?? doc?.documentElement;
+                const viewport = doc?.defaultView?.innerHeight;
+                if (!entry || !iframe || !scroller || !viewport || scroller.scrollHeight <= viewport) throw new Error("unavailable");
+                // Progress is the furthest point ever read; resume at the *last* saved position.
+                const ratio = entry.scrollRatio ?? entry.progress;
+                const top = Math.round((scroller.scrollHeight - viewport) * ratio);
+                if (scroller.scrollTo) scroller.scrollTo({ top, behavior: "instant" });
+                else scroller.scrollTop = top;
+                this.closeToolkit();
+                iframe.focus({ preventScroll: true });
+                const percent = Math.round(ratio * 100);
+                this.status2(`Resumed reading at ${percent}%.`, `${percent}% の位置から読書を再開しました。`);
+            } catch {
+                this.status2("Could not restore the reading position on this page.", "このページの読書位置を復元できませんでした。");
+            }
+        }
+
         private saveReadingProgressNow(): void {
             const tab = this.active();
             const jp = this.isJapanese();
-            if (!tab?.url || !tab.iframe) {
+            const url = this.readingUrl();
+            if (!url || !tab?.iframe) {
                 this.status(jp ? "ウェブページのタブで読んでいるときに保存できます。" : "Open a webpage tab to save reading progress.");
                 return;
             }
             try {
                 const doc = tab.iframe.contentDocument;
                 const win = doc?.defaultView;
-                if (!doc || !win) throw new Error("unavailable");
+                const scroller = doc?.scrollingElement ?? doc?.documentElement;
+                if (!doc || !win?.innerHeight || !scroller?.scrollHeight) throw new Error("unavailable");
                 const text = doc.body?.innerText?.slice(0, 200_000) ?? "";
                 const entry = recordReadingProgress(
-                    resumeEntryFor(tab.url, this.toolkitReadingProgress),
+                    this.toolkitReadingProgress.find((item) => item.url === url),
                     {
-                        url: tab.url,
-                        scrollTop: doc.documentElement?.scrollTop ?? win.scrollY ?? 0,
-                        scrollHeight: doc.documentElement?.scrollHeight ?? 0,
-                        viewportHeight: win.innerHeight ?? 0,
+                        url,
+                        scrollTop: scroller.scrollTop,
+                        scrollHeight: scroller.scrollHeight,
+                        viewportHeight: win.innerHeight,
                         totalWords: countWords(text),
                     },
                     Date.now(),
                 );
-                this.toolkitReadingProgress = upsertProgress(this.toolkitReadingProgress, entry);
-                this.saveToolkitStores();
-                this.status2(
-                    `Reading progress saved (${Math.round(entry.progress * 100)}%, ~${minutesLeft(entry)} min left).`,
-                    `読書進捗を保存しました（${Math.round(entry.progress * 100)}%、残り約${minutesLeft(entry)}分）。`,
-                );
+                this.updateReadingPositions(upsertProgress(this.toolkitReadingProgress, entry));
+                const percent = Math.round((entry.scrollRatio ?? entry.progress) * 100);
+                this.status2(`Reading position saved at ${percent}%.`, `読書位置を保存しました（${percent}%）。`);
             } catch {
                 this.status(jp ? "このページの進捗を保存できませんでした。" : "Could not save progress for this page.");
             }
-            this.renderToolkit();
         }
 
         private clearTilingStyles(): void {
@@ -11393,18 +11604,33 @@ export function defineBrowserWorkspace(): void {
             // Reading progress
             {
                 const { section, body: sec } = this.tkSection(jp ? "読書の進捗" : "Reading progress");
-                const current = tab?.url ? resumeEntryFor(tab.url, this.toolkitReadingProgress) : null;
-                const words = (() => {
+                const url = this.readingUrl();
+                const current = this.toolkitReadingProgress.find((entry) => entry.url === url);
+                const words = url && !current && (() => {
                     try { return countWords(tab?.iframe?.contentDocument?.body?.innerText?.slice(0, 200_000) ?? ""); } catch { return 0; }
                 })();
                 if (current) {
-                    this.tkPara(sec, `${Math.round(current.progress * 100)}% · ~${minutesLeft(current)} ${jp ? "分残り" : "min left"}${current.finished ? ` · ${jp ? "完了" : "finished"}` : ""}`);
+                    const remaining = minutesLeft(current);
+                    const progress = `${Math.round(current.progress * 100)}% ${jp ? "既読" : "read"}`;
+                    this.tkPara(sec, current.finished ? (jp ? "読了" : "Finished") : remaining ? `${progress} · ~${remaining} ${jp ? "分残り" : "min left"}` : progress);
                 } else if (words) {
                     this.tkPara(sec, `~${estimateReadingMinutes(words)} ${jp ? "分の記事です。スクロール位置を保存できます。" : "min read. Save your scroll position to resume."}`);
+                } else if (url) {
+                    this.tkPara(sec, jp ? "スクロール位置を保存して後で再開できます。" : "Save your scroll position to resume later.");
                 } else {
                     this.tkPara(sec, jp ? "ウェブページのタブで進捗を保存できます。" : "Open a webpage tab to save progress.");
                 }
-                sec.append(this.tkBtn(jp ? "現在の位置を保存" : "Save current position", "tk-reading-save"));
+                const actions = document.createElement("div");
+                actions.className = "workspace-toolkit-chips";
+                if (current && !current.finished) {
+                    const percent = Math.round((current.scrollRatio ?? current.progress) * 100);
+                    actions.append(this.tkBtn(jp ? `${percent}% から再開` : `Resume reading at ${percent}%`, "tk-reading-resume"));
+                }
+                const save = this.tkBtn(jp ? "現在の位置を保存" : "Save current position", "tk-reading-save");
+                save.disabled = !url || !!current?.finished;
+                actions.append(save);
+                if (current) actions.append(this.tkBtn(jp ? "進捗を消去" : "Clear progress", "tk-reading-clear"));
+                sec.append(actions);
                 frag.append(section);
             }
 
@@ -11915,6 +12141,20 @@ export function defineBrowserWorkspace(): void {
                 case "tk-reading-save":
                     this.saveReadingProgressNow();
                     break;
+                case "tk-reading-resume":
+                    this.resumeReading();
+                    break;
+                case "tk-reading-clear": {
+                    const url = this.readingUrl();
+                    if (!url) break;
+                    try {
+                        this.updateReadingPositions(removeProgress(this.toolkitReadingProgress, url));
+                        this.status2("Reading progress cleared for this page.", "このページの読書進捗を消去しました。");
+                    } catch {
+                        this.status2("Could not clear reading progress.", "読書進捗を消去できませんでした。");
+                    }
+                    break;
+                }
                 case "tk-download-remove":
                     this.toolkitDownloads = this.toolkitDownloads.filter((item) => item.id !== target.dataset.id);
                     rerender();
@@ -13076,7 +13316,8 @@ export function defineBrowserWorkspace(): void {
                 else if (action === "tab-ctx-reopen") this.reopenClosedTab();
                 else if (action === "tab-ctx-close") this.closeTabById(ctxId);
                 else if (action === "tab-ctx-close-others") this.closeOtherTabs(ctxId);
-                else if (action === "tab-ctx-close-right") this.closeTabsAfter(ctxId);
+                else if (action === "tab-ctx-close-left") this.closeOtherTabs(ctxId, "left");
+                else if (action === "tab-ctx-close-right") this.closeOtherTabs(ctxId, "right");
                 else if (action === "tab-ctx-close-duplicates") this.closeDuplicateTabs(ctxId);
                 else if (action === "tab-ctx-ephemeral") this.toggleEphemeralTab(ctxId);
                 return;
@@ -13089,6 +13330,7 @@ export function defineBrowserWorkspace(): void {
                 if (action === "page-ctx-open-link" && ctx.linkUrl) this.openWorkspaceTab(ctx.linkUrl, ctx.tabId);
                 else if (action === "page-ctx-open-image" && ctx.imageUrl) this.openWorkspaceTab(ctx.imageUrl, ctx.tabId);
                 else if (action === "page-ctx-copy-link" && ctx.linkUrl) void this.copyTextToClipboard(ctx.linkUrl, "Link address");
+                else if (action === "page-ctx-copy-clean") this.copyCleanLink(ctx.linkUrl);
                 else if (action === "page-ctx-copy-image" && ctx.imageUrl) void this.copyTextToClipboard(ctx.imageUrl, "Image address");
                 else if (action === "page-ctx-save-link" && ctx.linkUrl) void this.savePageMenuTarget(ctx.linkUrl, ctx.linkProxyUrl, ctx.downloadName);
                 else if (action === "page-ctx-save-image" && ctx.imageUrl) void this.savePageMenuTarget(ctx.imageUrl, ctx.imageProxyUrl, undefined);
@@ -13302,13 +13544,10 @@ export function defineBrowserWorkspace(): void {
                 }
             } else if (action === "toggle-site-info") this.toggleSiteInfo();
             else if (action === "close-site-info") this.closeSiteInfo();
-            else if (action === "site-copy-url") {
+            else if (action === "site-copy-url" || action === "site-copy-clean") {
                 const url = tab ? (this.sfDisplay(tab) ?? tab.url) : "";
-                if (url) {
-                    void navigator.clipboard?.writeText?.(url)
-                        .then(() => this.status("URL copied to clipboard."))
-                        .catch(() => this.status("Could not copy URL."));
-                }
+                if (action === "site-copy-clean") this.copyCleanLink(url);
+                else if (url) void this.copyTextToClipboard(url, "URL");
                 this.closeSiteInfo();
             } else if (action === "site-translate") {
                 this.closeSiteInfo();
@@ -13324,6 +13563,8 @@ export function defineBrowserWorkspace(): void {
             else if (action === "open-app") {
                 this.closeSiteInfo();
                 void this.navigate(target.dataset.sf ? `sf://${target.dataset.sf}` : new URL(target.dataset.path!, window.location.href).href);
+            } else if (action === "open-history-background" || (action === "open-page" && this.library === "history" && (event.ctrlKey || event.metaKey))) {
+                this.openHistoryInBackground(target.dataset.url);
             } else if (action === "open-page" || action === "open-shortcut" || action === "open-bookmark") {
                 if (action === "open-page" && this.library === "reading") this.markReadingPageRead(target.dataset.url!);
                 void this.navigate(target.dataset.url!);
@@ -13342,6 +13583,13 @@ export function defineBrowserWorkspace(): void {
                     this.renderSavedPages();
                     this.renderLibrary();
                 }
+            } else if (action === "select-bookmarks") {
+                this.setBookmarkSelectionMode(!this.selectingBookmarks);
+            } else if (action === "select-visible") {
+                const choices = Array.from(this.querySelectorAll<HTMLInputElement>("[data-bookmark-choice]"));
+                const select = choices.some((choice) => !choice.checked);
+                for (const choice of choices) choice.checked = select;
+                this.syncBookmarkSelection();
             } else if (action === "folder-rename-open") {
                 const form = this.querySelector<HTMLElement>("[data-folder-form]");
                 const input = this.querySelector<HTMLInputElement>("[data-folder-rename-input]");
@@ -13388,6 +13636,7 @@ export function defineBrowserWorkspace(): void {
                 const activeIndex = Math.max(0, pages.findIndex((page) => page.active));
                 let activeDest: BrowserTab | undefined;
                 const reuseEmpty = this.tabs.length === 1 && !this.active()?.url;
+                if (reuseEmpty) this.recentTabIds = [];
                 pages.forEach((page, pageIndex) => {
                     const isActivePage = pageIndex === activeIndex;
                     const discarded = !isActivePage || page.discarded === true;
@@ -13409,6 +13658,8 @@ export function defineBrowserWorkspace(): void {
                         }
                     } else {
                         created = this.newTab(undefined, {
+                            background: true,
+                            title: page.title,
                             pinned: page.pinned === true,
                             groupColor,
                             groupName: groupColor ? page.groupName : undefined,
@@ -13416,7 +13667,6 @@ export function defineBrowserWorkspace(): void {
                             discarded,
                             url: page.url,
                         });
-                        if (created) created.title = page.title || created.title;
                     }
                     if (!created) return;
                     if (page.collapsed && groupColor) {

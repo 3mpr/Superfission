@@ -439,10 +439,20 @@ const tips = locale === "jp"
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg>
         <input id="workspace-filter" data-filter type="search" placeholder="Search saved pages" />
       </span>
-      <label class="workspace-sr" for="workspace-library-folder">Bookmark folder</label>
-      <select id="workspace-library-folder" data-library-folder>
-        <option value="">All folders</option>
-      </select>
+      <div data-library-folders class="workspace-folder-actions">
+        <label class="workspace-sr" for="workspace-library-folder">Bookmark folder</label>
+        <select id="workspace-library-folder" data-library-folder>
+          <option value="">All folders</option>
+        </select>
+        <button type="button" data-action="select-bookmarks" aria-controls="workspace-bookmark-move" aria-expanded="false">Select</button>
+      </div>
+      <form id="workspace-bookmark-move" data-bookmark-move class="workspace-folder-form" hidden>
+        <span data-selection-count role="status"></span>
+        <button type="button" data-action="select-visible">Select visible</button>
+        <select data-move-folder aria-label="Move to folder"></select>
+        <button type="submit" data-move-submit disabled>Move</button>
+        <input data-move-new type="text" maxlength="64" aria-label="New folder name" autocomplete="off" hidden />
+      </form>
       <div data-folder-actions class="workspace-folder-actions" hidden>
         <button type="button" data-action="folder-rename-open"><span data-folder-rename-label>Rename folder</span></button>
         <button type="button" data-action="folder-delete"><span data-folder-delete-label>Delete folder</span></button>
@@ -508,6 +518,7 @@ const tips = locale === "jp"
     <p data-site-info-desc class="workspace-site-info-desc">Superfission browser workspace</p>
     <div class="workspace-site-info-actions">
       <button type="button" data-action="site-copy-url">Copy URL</button>
+      <button type="button" data-action="site-copy-clean" hidden>Copy clean link</button>
       <button type="button" data-action="site-translate" data-site-translate-btn>Translate page</button>
       <button type="button" data-action="site-toggle-mute" data-site-mute-btn>Mute site</button>
       <button type="button" data-action="open-app" data-sf="connection">Connection settings</button>
@@ -698,6 +709,7 @@ const tips = locale === "jp"
     <button type="button" role="menuitem" data-action="tab-ctx-reopen">Reopen closed tab</button>
     <button type="button" role="menuitem" data-action="tab-ctx-close">Close</button>
     <button type="button" role="menuitem" data-action="tab-ctx-close-others">Close other tabs</button>
+    <button type="button" role="menuitem" data-action="tab-ctx-close-left"><span data-ctx-close-left-label>Close tabs to the left</span></button>
     <button type="button" role="menuitem" data-action="tab-ctx-close-right"><span data-ctx-close-right-label>Close tabs to the right</span></button>
     <button type="button" role="menuitem" data-action="tab-ctx-close-duplicates"><span data-ctx-close-dup-label>Close duplicate tabs</span></button>
     <button type="button" role="menuitem" data-action="tab-ctx-ephemeral" aria-pressed="false"><span data-ctx-ephemeral-label>Ephemeral tab</span></button>
@@ -718,6 +730,7 @@ const tips = locale === "jp"
     <hr class="workspace-tab-menu-sep" data-page-link-sep hidden />
     <button type="button" role="menuitem" data-action="page-ctx-open-link" data-page-open-link hidden>Open link in new tab</button>
     <button type="button" role="menuitem" data-action="page-ctx-copy-link" data-page-copy-link hidden>Copy link address</button>
+    <button type="button" role="menuitem" data-action="page-ctx-copy-clean" data-page-copy-clean hidden>Copy clean link</button>
     <button type="button" role="menuitem" data-action="page-ctx-save-link" data-page-save-link hidden>Save link as…</button>
     <button type="button" role="menuitem" data-action="page-ctx-open-image" data-page-open-image hidden>Open image in new tab</button>
     <button type="button" role="menuitem" data-action="page-ctx-copy-image" data-page-copy-image hidden>Copy image address</button>
@@ -1216,13 +1229,19 @@ const tips = locale === "jp"
   nebula-browser [data-library-items] li button[data-read="false"] span { font-weight: 600; }
   nebula-browser .workspace-bookmark-form input,
   nebula-browser .workspace-bookmark-form select { height: 36px; padding: 0 10px; border: 1px solid var(--workspace-border); border-radius: 10px; background: var(--workspace-input); font-size: 13px; }
-  nebula-browser [data-library-folder] { width: 100%; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 20px; background: var(--workspace-toolbar); font-size: 12px; }
+  nebula-browser [data-library-folder], nebula-browser [data-move-folder] { min-width: 0; width: 100%; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 20px; background: var(--workspace-toolbar); color: var(--workspace-text); font-size: 12px; }
   nebula-browser .workspace-folder-actions { display: flex; gap: 8px; }
   nebula-browser .workspace-folder-actions button, nebula-browser .workspace-folder-form button { min-height: 30px; padding: 4px 12px; border: 1px solid var(--workspace-border); border-radius: 999px; background: var(--workspace-toolbar); font-size: 11px; font-weight: 600; }
   nebula-browser .workspace-folder-actions button:hover, nebula-browser .workspace-folder-form button:hover { border-color: var(--workspace-accent); color: var(--workspace-accent); }
   nebula-browser .workspace-folder-form { display: flex; gap: 6px; align-items: center; }
   nebula-browser .workspace-folder-form[hidden], nebula-browser .workspace-folder-actions[hidden] { display: none; }
   nebula-browser .workspace-folder-form input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: var(--workspace-input); font-size: 12px; }
+  nebula-browser [data-bookmark-move] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; font-size: 12px; }
+  nebula-browser [data-move-new] { grid-column: 1 / -1; }
+  nebula-browser [data-move-submit]:enabled { color: var(--workspace-accent); border-color: currentColor; }
+  nebula-browser .workspace-bookmark-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; width: 100%; padding: 8px; border-radius: 8px; cursor: pointer; }
+  nebula-browser .workspace-bookmark-choice:hover, nebula-browser .workspace-bookmark-choice:has(:checked) { background: var(--workspace-hover); }
+  nebula-browser .workspace-bookmark-choice input { grid-row: 1 / 3; width: 16px; height: 16px; accent-color: var(--workspace-accent); }
   nebula-browser .workspace-history-range-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--workspace-muted); }
   nebula-browser .workspace-history-range-label select { height: 32px; padding: 0 8px; border: 1px solid var(--workspace-border); border-radius: 999px; background: var(--workspace-toolbar); color: var(--workspace-text); font-size: 12px; }
   nebula-browser .workspace-bookmark-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
@@ -1423,14 +1442,14 @@ const tips = locale === "jp"
   nebula-browser [data-library-items] { flex: 1; margin: 0; padding: 0; list-style: none; }
   nebula-browser [data-library-items] li { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 2px 0; }
   nebula-browser [data-library-items] li button:first-child { flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 10px 8px; text-align: left; }
-  nebula-browser [data-library-items] li button:last-child { flex: 0 0 28px; width: 28px; height: 28px; padding: 4px; border-radius: 50%; }
+  nebula-browser [data-library-items] li button:last-child, nebula-browser [data-action="open-history-background"] { flex: 0 0 28px; width: 28px; height: 28px; padding: 4px; border-radius: 50%; }
   nebula-browser [data-library-items] li span, nebula-browser [data-library-items] li small { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   nebula-browser [data-library-items] li span { font-size: 12px; }
   nebula-browser [data-library-items] li small { color: var(--workspace-muted); font-size: 11px; }
   nebula-browser .workspace-library-section { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 2px 2px; color: var(--workspace-muted); font-size: 11px; font-weight: 600; }
   nebula-browser .workspace-library-section-clear { min-height: 24px; padding: 2px 10px; border: 1px solid var(--workspace-border); border-radius: 999px; background: var(--workspace-surface); font-size: 11px; font-weight: 600; }
   nebula-browser .workspace-library-section-clear:hover { border-color: var(--workspace-accent); color: var(--workspace-accent); }
-  nebula-browser [data-library-items] > li:not(:has(button)) { justify-content: center; padding: 32px 8px; color: var(--workspace-muted); font-size: 12px; }
+  nebula-browser [data-library-items] > li:not(:has(button, label)) { justify-content: center; padding: 32px 8px; color: var(--workspace-muted); font-size: 12px; }
   nebula-browser .workspace-library-options { padding-top: 16px; border-top: 1px solid var(--workspace-border); }
   nebula-browser .workspace-library-options > summary { cursor: pointer; color: var(--workspace-muted); font-size: 12px; }
   nebula-browser .workspace-preference { display: flex; align-items: flex-start; gap: 8px; margin-top: 16px; font-size: 12px; }
@@ -1575,9 +1594,9 @@ const tips = locale === "jp"
     nebula-browser .workspace-find-bar input { flex: 1; width: auto; min-width: 0; font-size: 16px; }
     nebula-browser [data-library] { inset: 0; width: 100%; border-left: 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
     nebula-browser [data-filter] { height: 42px; font-size: 16px; }
-    nebula-browser [data-library-folder] { height: 42px; font-size: 16px; }
+    nebula-browser [data-library-folder], nebula-browser [data-move-folder], nebula-browser [data-bookmark-move] input { height: 42px; font-size: 16px; }
     nebula-browser [data-library-items] li button:first-child { min-height: 44px; }
-    nebula-browser [data-library-items] li button:last-child { flex: 0 0 38px; width: 38px; height: 38px; }
+    nebula-browser [data-library-items] li button:last-child, nebula-browser [data-action="open-history-background"] { flex: 0 0 38px; width: 38px; height: 38px; }
     nebula-browser .workspace-menu nav { width: min(268px, calc(100vw - 16px)); }
     nebula-browser .workspace-menu nav a, nebula-browser .workspace-menu nav button { min-height: 44px; font-size: 14px; }
     nebula-browser .workspace-ext-popup { left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 130px); }
