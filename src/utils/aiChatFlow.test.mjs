@@ -60,6 +60,7 @@ test("AI chat UI discovers models and sends a conversation through the real Wisp
         await load("./features/composerState");
         await load("./features/chatScroll");
         await load("./features/agentStatus");
+        await load("./features/aiPersistence");
         const workspace = await load("./aiChatWorkspace");
         workspace.defineAIChat();
         await settle();

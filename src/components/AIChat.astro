@@ -51,6 +51,8 @@ const agentInputTitle = isJp
                     </label>
                     <datalist id="ai-models" data-models></datalist>
                     <button type="button" class="ai-btn ai-btn-subtle ai-full-width" data-action="load-models">Load models</button>
+                    <label class="ai-remember"><input type="checkbox" data-remember-ai /> Remember key, settings & chat on this device</label>
+                    <small>Off by default (memory only). When on, they are stored in this browser profile's local storage and restored on reload — anyone with access to this profile can read your key. Turn it off to erase them.</small>
                 </div>
                 <p class="ai-partner-line">
                     Free API keys at <a href={partnerBrowserUrl(lang)} data-partner-link aria-describedby="ai-partner-hint">{AI_PARTNER.name} ↗</a>
@@ -134,6 +136,8 @@ const agentInputTitle = isJp
     .ai-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; align-items: start; }
     .ai-field { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
     .ai-field-grid small { grid-column: span 1; align-self: center; }
+    .ai-remember { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .ai-remember input { width: auto; min-width: auto; padding: 0; margin: 0; accent-color: var(--navbar-link-color); cursor: pointer; }
     .ai-partner-line, .ai-privacy { margin-top: 10px; font-size: 12px; line-height: 1.55; }
     .ai-partner-line a { color: var(--navbar-link-color); font-weight: 600; }
     .ai-privacy { opacity: 0.75; }

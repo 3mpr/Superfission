@@ -4,6 +4,7 @@ import { formatToolArgs, startToolStep, completeToolStep, failToolStep, denyTool
 import { shouldSendOnEnter, computeComposerRows } from "./features/composerState";
 import { isNearBottom, nextScrollTopOnAppend } from "./features/chatScroll";
 import { formatAgentStatus, spinnerFrameAt, shortenModelLabel, buildApprovalCopy, type AgentActivity, type AgentApprovalRisk } from "./features/agentStatus";
+import { AI_REMEMBER_STORAGE_KEY, AI_KEY_STORAGE_KEY, AI_SETTINGS_STORAGE_KEY, AI_HISTORY_STORAGE_KEY, parseStoredAiSettings, serializeStoredAiSettings, parseStoredAiHistory, serializeStoredAiHistory } from "./features/aiPersistence";
 import { AGENT_SYSTEM_PROMPT, AGENT_TOOLS, getAgentExecutor, isDestructiveText, summarizeToolCall, truncateToolOutput } from "./agentTools";
 
 interface PendingOperation {
@@ -43,6 +44,7 @@ export function defineAIChat(): void {
         private operationStartedAt = 0;
         private streamPlaceholder?: HTMLElement;
         private liveStreamText = "";
+        private rememberAiData = false;
         // The agent executor is looked up through the agentTools WeakMap
         // registry (never a DOM property) so same-origin proxied page
         // scripts cannot reach it.
@@ -55,10 +57,18 @@ export function defineAIChat(): void {
             if (this.events && !this.events.signal.aborted) return;
             this.events = new AbortController();
             const { signal } = this.events;
+            // Single opt-in probe: with Remember off (default) storage is
+            // never written and no other key is read.
+            this.rememberAiData = this.aiStorageRead(AI_REMEMBER_STORAGE_KEY) === "1";
+            const rememberBox = this.querySelector<HTMLInputElement>("[data-remember-ai]");
+            if (rememberBox) rememberBox.checked = this.rememberAiData;
+            const restoredCount = this.rememberAiData ? this.restoreAiData() : 0;
             this.connection = this.readConnection();
             this.renderMessages();
             this.busy(false);
-            this.status(READY_MESSAGE);
+            this.status(restoredCount > 0
+                ? "Restored your saved chat from this device."
+                : READY_MESSAGE);
 
             this.addEventListener("click", (event) => {
                 const target = (event.target as Element | null)?.closest<HTMLButtonElement>("button[data-action]");
@@ -138,13 +148,91 @@ export function defineAIChat(): void {
             // Full-document navigation can put this page in the back/forward
             // cache without disconnecting its custom element. Do not revive a
             // previous page's credentials or conversation when it is restored.
-            window.addEventListener("pagehide", () => this.clearSession(), { signal });
+            rememberBox?.addEventListener("change", () => this.setRememberAiData(rememberBox.checked), { signal });
+            this.querySelector<HTMLInputElement>("[data-agent-mode]")?.addEventListener("change", () => {
+                if (this.rememberAiData) this.persistAiData();
+            }, { signal });
+            window.addEventListener("pagehide", () => {
+                if (this.rememberAiData) {
+                    this.cancelOperation();
+                    this.persistAiData();
+                } else {
+                    this.clearSession();
+                }
+            }, { signal });
         }
 
         disconnectedCallback(): void {
+            if (this.rememberAiData) {
+                this.persistAiData();
+                this.cancelOperation();
+            } else {
+                this.clearSession();
+            }
             this.events?.abort();
             this.events = undefined;
-            this.clearSession();
+        }
+
+        private aiStorageRead(key: string): string | null {
+            try { return localStorage.getItem(key); } catch { return null; }
+        }
+
+        private aiStorageWrite(key: string, value: string): void {
+            try { localStorage.setItem(key, value); } catch {}
+        }
+
+        private aiStorageRemove(key: string): void {
+            try { localStorage.removeItem(key); } catch {}
+        }
+
+        private restoreAiData(): number {
+            const settings = parseStoredAiSettings(this.aiStorageRead(AI_SETTINGS_STORAGE_KEY));
+            if (settings) {
+                const base = this.querySelector<HTMLInputElement>("[data-base-url]");
+                const model = this.querySelector<HTMLInputElement>("[data-model]");
+                const draft = this.querySelector<HTMLTextAreaElement>("[data-message]");
+                const agent = this.querySelector<HTMLInputElement>("[data-agent-mode]");
+                if (base && settings.baseUrl) base.value = settings.baseUrl;
+                if (model && settings.model) model.value = settings.model;
+                if (agent) agent.checked = settings.agentMode;
+                if (draft && settings.draft) draft.value = settings.draft;
+            }
+            const key = this.aiStorageRead(AI_KEY_STORAGE_KEY);
+            if (key) {
+                const keyInput = this.querySelector<HTMLInputElement>("[data-api-key]");
+                if (keyInput) keyInput.value = key;
+            }
+            const history = parseStoredAiHistory(this.aiStorageRead(AI_HISTORY_STORAGE_KEY));
+            if (history.length > 0) this.messages = history as AIMessage[];
+            return history.length;
+        }
+
+        private persistAiData(): void {
+            if (!this.rememberAiData) return;
+            const connection = this.readConnection();
+            const draft = this.querySelector<HTMLTextAreaElement>("[data-message]");
+            this.aiStorageWrite(AI_KEY_STORAGE_KEY, connection.apiKey);
+            this.aiStorageWrite(AI_SETTINGS_STORAGE_KEY, serializeStoredAiSettings({
+                baseUrl: connection.baseUrl,
+                model: connection.model,
+                agentMode: this.agentEnabled(),
+                draft: draft?.value ?? "",
+            }));
+            this.aiStorageWrite(AI_HISTORY_STORAGE_KEY, serializeStoredAiHistory(this.messages));
+        }
+
+        private setRememberAiData(on: boolean): void {
+            this.rememberAiData = on;
+            if (on) {
+                this.aiStorageWrite(AI_REMEMBER_STORAGE_KEY, "1");
+                this.persistAiData();
+                this.status("Saved on this device. Your key, settings, and chat will be restored on reload.");
+            } else {
+                for (const key of [AI_REMEMBER_STORAGE_KEY, AI_KEY_STORAGE_KEY, AI_SETTINGS_STORAGE_KEY, AI_HISTORY_STORAGE_KEY]) {
+                    this.aiStorageRemove(key);
+                }
+                this.status("Removed saved AI data from this device. Memory-only mode resumed.");
+            }
         }
 
         private clearSession(): void {
@@ -195,6 +283,7 @@ export function defineAIChat(): void {
             } else {
                 this.status("Model changed. Ready to send when you are.");
             }
+            this.persistAiData();
         }
 
         private validateConnection(requireModel: boolean): AIConnection | undefined {
@@ -283,6 +372,7 @@ export function defineAIChat(): void {
                 }
                 this.connection = this.readConnection();
                 this.updateModelPill();
+                this.persistAiData();
                 this.status(models.length ? `Loaded ${models.length} ${models.length === 1 ? "model" : "models"}. You can also enter a model ID manually.` : "No models were returned. Enter a model ID manually to continue.");
             } catch (error) {
                 if (this.current(operation)) {
@@ -366,6 +456,7 @@ export function defineAIChat(): void {
                 this.pendingImages = [];
                 this.renderAttachments();
                 if (input.value === draft) input.value = "";
+                this.persistAiData();
                 this.renderMessages(messageStart);
                 this.status("Response received. Ready for your next message.");
             } catch (error) {
@@ -694,6 +785,7 @@ export function defineAIChat(): void {
             input.setCustomValidity("");
             this.renderMessages();
             this.renderAttachments();
+            this.persistAiData();
             this.status("New chat ready. Previous messages cleared.");
             input.focus();
         }

@@ -9,6 +9,7 @@ import * as agentTimeline from "./features/agentTimeline.ts";
 import * as composerState from "./features/composerState.ts";
 import * as chatScroll from "./features/chatScroll.ts";
 import * as agentStatus from "./features/agentStatus.ts";
+import * as aiPersistence from "./features/aiPersistence.ts";
 
 const source = await readFile(new URL("./aiChatWorkspace.ts", import.meta.url), "utf8");
 const component = await readFile(new URL("../components/AIChat.astro", import.meta.url), "utf8");
@@ -32,11 +33,35 @@ async function fixture(options = {}) {
     const dom = new JSDOM(markup, { url: "https://nebula.example/en_US/ai/", runScripts: "outside-only" });
     const { window } = dom;
     const state = { models: [], chats: [], turns: [], storage: [], directRequests: [], logs: [] };
-    for (const name of ["localStorage", "sessionStorage", "indexedDB"]) {
-        Object.defineProperty(window, name, { configurable: true, get() {
-            state.storage.push(name);
-            throw new Error("Chat must not access storage");
-        } });
+    if (options.storageBacking) {
+        // Working localStorage backed by the caller's Map, so a test can
+        // simulate a reload by building a second fixture over the same Map.
+        // sessionStorage/indexedDB stay forbidden.
+        const backing = options.storageBacking;
+        Object.defineProperty(window, "localStorage", {
+            configurable: true,
+            value: {
+                getItem(key) { state.storage.push(`read:${key}`); return backing.has(key) ? backing.get(key) : null; },
+                setItem(key, value) { state.storage.push(`write:${key}`); backing.set(key, String(value)); },
+                removeItem(key) { state.storage.push(`remove:${key}`); backing.delete(key); },
+                clear() { backing.clear(); },
+                key(index) { return [...backing.keys()][index] ?? null; },
+                get length() { return backing.size; },
+            },
+        });
+        for (const name of ["sessionStorage", "indexedDB"]) {
+            Object.defineProperty(window, name, { configurable: true, get() {
+                state.storage.push(name);
+                throw new Error("Chat must not access storage");
+            } });
+        }
+    } else {
+        for (const name of ["localStorage", "sessionStorage", "indexedDB"]) {
+            Object.defineProperty(window, name, { configurable: true, get() {
+                state.storage.push(name);
+                throw new Error("Chat must not access storage");
+            } });
+        }
     }
     window.fetch = (...args) => { state.directRequests.push(args); throw new Error("Direct fetch is forbidden"); };
     for (const name of ["log", "warn", "error", "info", "debug"]) {
@@ -71,6 +96,7 @@ async function fixture(options = {}) {
         "./features/composerState": composerState,
         "./features/chatScroll": chatScroll,
         "./features/agentStatus": agentStatus,
+        "./features/aiPersistence": aiPersistence,
         "./agentTools": {
             AGENT_TOOLS: [
                 { type: "function", function: { name: "click", description: "Click an element by ref.", parameters: { type: "object", properties: { ref: { type: "integer" } }, required: ["ref"], additionalProperties: false } } },
@@ -212,7 +238,7 @@ test("registration is idempotent and connection/editing never starts a request",
         assert.deepEqual(app.state.models, []);
         assert.deepEqual(app.state.chats, []);
         assert.deepEqual(app.state.directRequests, []);
-        assert.deepEqual(app.state.storage, []);
+        assert.deepEqual(app.state.storage, ["localStorage"]); // one Remember-flag probe at connect; no writes while Remember is off
         assert.deepEqual(app.state.logs, []);
     } finally { app.close(); }
 });
@@ -788,7 +814,7 @@ test("API keys and chat history never touch storage, URLs, logs, or serialized k
         await app.configure({ apiKey: key });
         await app.click("load-models");
         await app.send(message);
-        assert.deepEqual(app.state.storage, []);
+        assert.deepEqual(app.state.storage, ["localStorage"]); // one Remember-flag probe at connect; no writes while Remember is off
         assert.deepEqual(app.state.logs, []);
         assert.deepEqual(app.state.directRequests, []);
         assert.equal(app.window.location.href, location);
@@ -801,7 +827,7 @@ test("API keys and chat history never touch storage, URLs, logs, or serialized k
         app.root.remove();
         assert.equal(app.query("[data-api-key]").value, "");
         assert.equal(app.root.outerHTML.includes(message), false);
-        assert.deepEqual(app.state.storage, []);
+        assert.deepEqual(app.state.storage, ["localStorage"]); // one Remember-flag probe at connect; no writes while Remember is off
         assert.deepEqual(app.state.logs, []);
     } finally { app.close(); }
 });
@@ -977,6 +1003,50 @@ test("agent mode prompts once when this tab is allowed for repeated identical ac
         assert.deepEqual(contents(app), ["Click the button twice", "Called click", "\"clicked\"", "Called click", "\"clicked\"", "Clicked both."]);
         assertBusy(app, false);
     } finally { app.close(); }
+});
+
+test("Remember persists key, settings, draft, and history across a reload; turning it off erases them", async () => {
+    const backing = new Map();
+    const app = await fixture({ storageBacking: backing });
+    try {
+        await app.configure();
+        await app.send("Persist me");
+        assert.equal(backing.size, 0, "nothing is stored while Remember is off");
+
+        const box = app.query("[data-remember-ai]");
+        box.checked = true;
+        box.dispatchEvent(new app.window.Event("change", { bubbles: true }));
+        await settle();
+        assert.equal(backing.get("superfission-ai-remember"), "1");
+        assert.equal(backing.get("superfission-ai-key"), "secret-test-key");
+        const settings = JSON.parse(backing.get("superfission-ai-settings"));
+        assert.equal(settings.baseUrl, "https://api.example/v1");
+        assert.equal(settings.model, "manual-model");
+        const history = JSON.parse(backing.get("superfission-ai-history"));
+        assert.deepEqual(history.map((m) => m.content), ["Persist me", "Example response"]);
+
+        // Drafts persist on pagehide too.
+        app.query("[data-message]").value = "unfinished draft";
+        app.window.dispatchEvent(new app.window.Event("pagehide"));
+        await settle();
+        assert.equal(JSON.parse(backing.get("superfission-ai-settings")).draft, "unfinished draft");
+    } finally { app.close(); }
+
+    // Reload: a fresh window over the same backing store restores everything.
+    const app2 = await fixture({ storageBacking: backing });
+    try {
+        assert.equal(app2.query("[data-api-key]").value, "secret-test-key");
+        assert.equal(app2.query("[data-model]").value, "manual-model");
+        assert.equal(app2.query("[data-remember-ai]").checked, true);
+        assert.match(app2.query("[data-thread]").textContent, /Example response/);
+        assert.match(app2.query("[data-status]").textContent, /Restored your saved chat/);
+
+        const box2 = app2.query("[data-remember-ai]");
+        box2.checked = false;
+        box2.dispatchEvent(new app2.window.Event("change", { bubbles: true }));
+        await settle();
+        assert.equal(backing.size, 0, "turning Remember off erases all stored AI data");
+    } finally { app2.close(); }
 });
 
 test("composer sends on Enter but not Shift+Enter, and committed tool calls render as blocks", async () => {
