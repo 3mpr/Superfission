@@ -1,0 +1,10 @@
+{
+    "package_name": "com.superfission.midnightAurora",
+    "title": "Midnight Aurora",
+    "image": "preview.svg",
+    "payload": "midnight.css",
+    "version": "1.0.0",
+    "author": "Superfission",
+    "description": "A calm, deep blue-charcoal dark theme with soft aurora teal and violet accents",
+    "tags": ["Theme", "Dark"]
+}

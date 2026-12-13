@@ -28,6 +28,14 @@ import * as privacyReport from "./features/privacyReport.ts";
 import * as autoTranslateRules from "./features/autoTranslateRules.ts";
 import * as autofillProfiles from "./features/autofillProfiles.ts";
 import * as mouseGestures from "./features/mouseGestures.ts";
+import * as animatedBackground from "./features/animatedBackground.ts";
+import * as appearancePrefs from "./features/appearancePrefs.ts";
+import * as customCss from "./features/customCss.ts";
+import * as wallpapers from "./features/wallpapers.ts";
+import * as accentPalettes from "./features/accentPalettes.ts";
+import * as newTabPersonalization from "./features/newTabPersonalization.ts";
+import * as fontCustomization from "./features/fontCustomization.ts";
+import * as motionPrefs from "./features/motionPrefs.ts";
 import * as tilingLayouts from "./features/tilingLayouts.ts";
 import * as taskManager from "./features/taskManager.ts";
 import * as devtools from "./features/devtools.ts";
@@ -146,6 +154,14 @@ async function fixture(initial = null, options = {}) {
         "./features/autoTranslateRules": autoTranslateRules,
         "./features/autofillProfiles": autofillProfiles,
         "./features/mouseGestures": mouseGestures,
+        "./features/animatedBackground": animatedBackground,
+        "./features/appearancePrefs": appearancePrefs,
+        "./features/customCss": customCss,
+        "./features/wallpapers": wallpapers,
+        "./features/accentPalettes": accentPalettes,
+        "./features/newTabPersonalization": newTabPersonalization,
+        "./features/fontCustomization": fontCustomization,
+        "./features/motionPrefs": motionPrefs,
         "./features/tilingLayouts": tilingLayouts,
         "./features/taskManager": taskManager,
         "./features/devtools": devtools,
@@ -3260,6 +3276,45 @@ test("devtools: hooks the frame console, evaluates JavaScript, inspects elements
         app.window.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         await settle();
         assert.equal(app.query("[data-devtools]").hidden, true, "Escape closes devtools");
+    } finally { app.close(); }
+});
+
+test("appearance: palette, animated background, custom CSS and new-tab clock apply from storage", async () => {
+    const app = await fixture(null, {
+        localStorage: {
+            "superfission-accent-palette": "sage",
+            "superfission-appearance-prefs": JSON.stringify({ density: "compact", radius: "round", tabStyle: "pill", uiScale: 1.1 }),
+            "superfission-animated-background": JSON.stringify({ kind: "aurora", speed: 1 }),
+            "superfission-custom-css": ".workspace-wordmark { letter-spacing: 2px; } @import url(https://evil.example/x.css);",
+            "superfission-newtab-settings": JSON.stringify({ greetingName: "Ada", showGreeting: true, showClock: true, showDate: true, hour12: false }),
+            "superfission-font-settings": JSON.stringify({ fontPresetId: "serif" }),
+        },
+    });
+    try {
+        await settle();
+        const root = app.root ?? app.query("[data-stage]")?.closest?.("nebula-browser");
+        assert.ok(root, "workspace host resolves in fixture");
+        // Palette accent var lands on the host element.
+        assert.ok((root.style.getPropertyValue("--sf-accent") || "").length > 0, "accent var set from palette");
+        assert.equal(root.style.getPropertyValue("--sf-tab-style"), "pill");
+        // Animated background stylesheet generated for the layer class.
+        const bgStyle = app.query("#sf-animated-bg-style");
+        assert.ok(bgStyle, "animated background style element created");
+        assert.match(bgStyle.textContent, /@keyframes sf-bg-aurora/, "aurora keyframes emitted");
+        assert.equal(app.query("[data-sf-bg]").classList.contains("sf-animated-background"), true);
+        // Custom CSS applied with the @import stripped by the sanitizer.
+        const custom = app.query("#superfission-custom-css");
+        assert.ok(custom, "custom css style element created");
+        assert.match(custom.textContent, /letter-spacing: 2px/);
+        assert.doesNotMatch(custom.textContent, /@import/);
+        // New-tab personalization rendered.
+        assert.equal(app.query("[data-newtab-greeting]").hidden, false);
+        assert.match(app.query("[data-newtab-greeting]").textContent, /Ada/);
+        assert.equal(app.query("[data-newtab-clock]").hidden, false);
+        assert.ok(app.query("[data-newtab-clock]").textContent.length > 0, "clock text rendered");
+        assert.equal(app.query("[data-newtab-date]").hidden, false);
+        // Font vars applied (serif stack chosen).
+        assert.match(root.style.getPropertyValue("--sf-font-family") ?? "", /Georgia|serif/);
     } finally { app.close(); }
 });
 

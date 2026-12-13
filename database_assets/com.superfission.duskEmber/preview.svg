@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">Dusk Ember theme preview</title>
+  <desc id="desc">Flat mock of a browser window using the Dusk Ember palette: warm charcoal-brown surfaces, a muted ember amber accent, and rosewood details.</desc>
+
+  <!-- Page background -->
+  <rect x="0" y="0" width="640" height="360" fill="#2b211d"/>
+
+  <!-- Window frame -->
+  <rect x="24" y="24" width="592" height="312" rx="14" fill="#2b211d" stroke="#7a5c48" stroke-width="1"/>
+
+  <!-- Tab bar -->
+  <rect x="24" y="24" width="592" height="38" rx="14" fill="#201713"/>
+  <rect x="24" y="48" width="592" height="14" fill="#201713"/>
+  <circle cx="48" cy="43" r="5" fill="#8c6b52"/>
+  <circle cx="66" cy="43" r="5" fill="#c07b62"/>
+  <circle cx="84" cy="43" r="5" fill="#b09a82"/>
+  <rect x="108" y="33" width="150" height="20" rx="6" fill="#3b2e28"/>
+  <circle cx="122" cy="43" r="4" fill="#dda03e"/>
+  <rect x="132" y="40" width="72" height="6" rx="3" fill="#e6cfa8"/>
+  <rect x="214" y="40" width="28" height="6" rx="3" fill="#d0a08b"/>
+
+  <!-- Navbar: 60px tall, Roboto -->
+  <rect x="24" y="62" width="592" height="60" fill="#44342c"/>
+  <rect x="24" y="121" width="592" height="1" fill="#7a5c48"/>
+
+  <!-- Logo mark: ember dot in a rosewood square -->
+  <rect x="44" y="77" width="30" height="30" rx="8" fill="#c07b62"/>
+  <circle cx="59" cy="92" r="7" fill="#dda03e"/>
+  <text x="84" y="90" font-family="Roboto, sans-serif" font-size="15" font-weight="700" fill="#f2e4ce">Dusk Ember</text>
+  <text x="84" y="106" font-family="Roboto, sans-serif" font-size="8" letter-spacing="2" fill="#d0a08b">SUPERFISSION</text>
+
+  <!-- Address / search input -->
+  <rect x="196" y="76" width="252" height="32" rx="16" fill="#201713" stroke="#8c6b52" stroke-width="1"/>
+  <circle cx="216" cy="92" r="5" fill="none" stroke="#b09a82" stroke-width="1.5"/>
+  <line x1="220" y1="96" x2="224" y2="100" stroke="#b09a82" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="232" y="96" font-family="Roboto, sans-serif" font-size="11" fill="#b09a82">Search or enter address</text>
+
+  <!-- Nav links -->
+  <text x="472" y="96" font-family="Roboto, sans-serif" font-size="11" fill="#e6cfa8">Home</text>
+  <text x="514" y="96" font-family="Roboto, sans-serif" font-size="11" fill="#e2a84b">Browse</text>
+  <text x="566" y="96" font-family="Roboto, sans-serif" font-size="11" fill="#e6cfa8">Saved</text>
+
+  <!-- Content heading -->
+  <text x="52" y="166" font-family="Roboto, sans-serif" font-size="24" font-weight="700" fill="#f2e4ce">Evening browsing,</text>
+  <text x="52" y="194" font-family="Roboto, sans-serif" font-size="24" font-weight="700" fill="#f2e4ce">without the glare.</text>
+  <rect x="52" y="206" width="44" height="4" rx="2" fill="#dda03e"/>
+  <text x="52" y="230" font-family="Roboto, sans-serif" font-size="12" fill="#d0a08b">Warm charcoal-brown surfaces, ember amber sparingly,</text>
+  <text x="52" y="248" font-family="Roboto, sans-serif" font-size="12" fill="#d0a08b">rosewood for the quiet details.</text>
+
+  <!-- Buttons -->
+  <rect x="52" y="266" width="112" height="32" rx="16" fill="#dda03e"/>
+  <text x="108" y="286" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12" font-weight="700" fill="#201713">Start browsing</text>
+  <rect x="176" y="266" width="100" height="32" rx="16" fill="none" stroke="#c07b62" stroke-width="1"/>
+  <text x="226" y="286" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12" fill="#e6cfa8">Learn more</text>
+
+  <!-- Right card -->
+  <rect x="380" y="150" width="208" height="148" rx="12" fill="#3b2e28" stroke="#7a5c48" stroke-width="1"/>
+  <rect x="380" y="150" width="208" height="34" rx="12" fill="#44342c"/>
+  <rect x="380" y="172" width="208" height="12" fill="#44342c"/>
+  <circle cx="400" cy="167" r="4" fill="#c07b62"/>
+  <circle cx="416" cy="167" r="4" fill="#8c6b52"/>
+  <circle cx="432" cy="167" r="4" fill="#dda03e"/>
+  <rect x="400" y="200" width="120" height="8" rx="4" fill="#f2e4ce"/>
+  <rect x="400" y="216" width="168" height="6" rx="3" fill="#b09a82"/>
+  <rect x="400" y="228" width="146" height="6" rx="3" fill="#8c6b52"/>
+  <rect x="400" y="240" width="158" height="6" rx="3" fill="#8c6b52"/>
+  <rect x="400" y="260" width="64" height="18" rx="9" fill="#c07b62"/>
+  <rect x="474" y="260" width="64" height="18" rx="9" fill="#201713" stroke="#7a5c48" stroke-width="1"/>
+  <rect x="574" y="260" width="14" height="6" rx="3" fill="#dda03e"/>
+
+  <!-- Bottom strip -->
+  <rect x="52" y="316" width="536" height="1" fill="#7a5c48"/>
+  <text x="52" y="330" font-family="Roboto, sans-serif" font-size="9" letter-spacing="1" fill="#b09a82">DUSK EMBER  ·  DARK  ·  WARM</text>
+</svg>

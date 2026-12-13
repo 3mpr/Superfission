@@ -1,0 +1,10 @@
+{
+  "package_name": "com.superfission.sakura",
+  "title": "Sakura",
+  "image": "preview.svg",
+  "payload": "sakura.css",
+  "version": "1.0.0",
+  "author": "Superfission",
+  "description": "A warm light theme with paper-white surfaces, soft ink text, and a muted rose accent inspired by sakura blossom.",
+  "tags": ["Theme", "Light"]
+}

@@ -1,0 +1,10 @@
+{
+  "package_name": "com.superfission.solarizedSlate",
+  "title": "Solarized Slate",
+  "image": "preview.svg",
+  "payload": "solarized-slate.css",
+  "version": "1.0.0",
+  "author": "Superfission",
+  "description": "A calm blue-slate dark theme with a muted cyan-teal accent and warm sand text, inspired by Solarized but cooler and desaturated.",
+  "tags": ["Theme", "Dark", "Slate"]
+}

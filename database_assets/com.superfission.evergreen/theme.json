@@ -1,0 +1,10 @@
+{
+  "package_name": "com.superfission.evergreen",
+  "title": "Evergreen",
+  "image": "preview.svg",
+  "payload": "evergreen.css",
+  "version": "1.0.0",
+  "author": "Superfission",
+  "description": "A calm, elegant dark theme in deep forest greens with warm off-white text, muted moss and sage accents, and a single sparing amber highlight.",
+  "tags": ["Theme", "Dark", "Green"]
+}

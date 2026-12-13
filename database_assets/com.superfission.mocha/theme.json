@@ -1,0 +1,10 @@
+{
+  "package_name": "com.superfission.mocha",
+  "title": "Mocha",
+  "image": "preview.svg",
+  "payload": "mocha.css",
+  "version": "1.0.0",
+  "author": "Superfission",
+  "description": "Warm dark plum-charcoal theme with soft, muted lavender accents.",
+  "tags": ["Theme", "Dark", "Warm"]
+}

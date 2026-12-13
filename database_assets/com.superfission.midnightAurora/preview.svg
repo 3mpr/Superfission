@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="Midnight Aurora theme preview">
+  <title>Midnight Aurora</title>
+  <defs>
+    <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6fd3c5" stop-opacity="0.16"/>
+      <stop offset="0.55" stop-color="#0d1220" stop-opacity="0"/>
+      <stop offset="1" stop-color="#8f94e6" stop-opacity="0.14"/>
+    </linearGradient>
+    <clipPath id="contentClip">
+      <rect x="0" y="60" width="640" height="300"/>
+    </clipPath>
+  </defs>
+
+  <!-- Page background -->
+  <rect x="0" y="0" width="640" height="360" fill="#0d1220"/>
+  <g clip-path="url(#contentClip)">
+    <rect x="0" y="60" width="640" height="300" fill="url(#aurora)"/>
+    <ellipse cx="492" cy="128" rx="190" ry="62" fill="#6fd3c5" opacity="0.10"/>
+    <ellipse cx="148" cy="268" rx="180" ry="58" fill="#8f94e6" opacity="0.10"/>
+  </g>
+
+  <!-- Navbar -->
+  <rect x="0" y="0" width="640" height="60" fill="#121b30"/>
+  <rect x="0" y="59" width="640" height="1" fill="#2a3752"/>
+
+  <!-- Active tab pill -->
+  <rect x="24" y="14" width="168" height="32" rx="8" fill="#1a2642"/>
+  <circle cx="42" cy="30" r="4" fill="#6fd3c5"/>
+  <rect x="54" y="26" width="96" height="7" rx="3.5" fill="#c3cfe3"/>
+  <rect x="162" y="27" width="14" height="6" rx="3" fill="#54617a"/>
+
+  <!-- Address bar -->
+  <rect x="212" y="14" width="380" height="32" rx="8" fill="#0a0f1d" stroke="#2a3752" stroke-width="1"/>
+  <circle cx="232" cy="30" r="4" fill="#8a97ad"/>
+  <rect x="246" y="26" width="150" height="7" rx="3.5" fill="#54617a"/>
+  <rect x="500" y="26" width="72" height="7" rx="3.5" fill="#2a3752"/>
+
+  <!-- Content card -->
+  <rect x="48" y="96" width="544" height="176" rx="12" fill="#172034" stroke="#2a3752" stroke-width="1"/>
+  <rect x="72" y="120" width="220" height="14" rx="7" fill="#e8edf7"/>
+  <rect x="72" y="148" width="420" height="8" rx="4" fill="#9aa7c2" opacity="0.75"/>
+  <rect x="72" y="166" width="360" height="8" rx="4" fill="#9aa7c2" opacity="0.55"/>
+  <rect x="72" y="184" width="280" height="8" rx="4" fill="#9aa7c2" opacity="0.40"/>
+  <rect x="72" y="216" width="118" height="28" rx="8" fill="#22304d"/>
+  <circle cx="88" cy="230" r="4" fill="#6fd3c5"/>
+  <rect x="100" y="226" width="64" height="7" rx="3.5" fill="#c3cfe3"/>
+  <rect x="202" y="216" width="98" height="28" rx="8" fill="#1a2642"/>
+  <circle cx="218" cy="230" r="4" fill="#8f94e6"/>
+  <rect x="230" y="226" width="48" height="7" rx="3.5" fill="#9aa7c2"/>
+
+  <!-- Wordmark -->
+  <text x="48" y="322" font-family="Roboto, sans-serif" font-size="17" font-weight="500" fill="#e8edf7">Midnight Aurora</text>
+  <circle cx="212" cy="316" r="3" fill="#6fd3c5"/>
+  <text x="224" y="322" font-family="Roboto, sans-serif" font-size="12" fill="#9aa7c2">Superfission</text>
+</svg>

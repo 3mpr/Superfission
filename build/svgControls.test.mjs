@@ -31,6 +31,14 @@ import * as privacyReport from '../src/utils/features/privacyReport.ts';
 import * as autoTranslateRules from '../src/utils/features/autoTranslateRules.ts';
 import * as autofillProfiles from '../src/utils/features/autofillProfiles.ts';
 import * as mouseGestures from '../src/utils/features/mouseGestures.ts';
+import * as animatedBackground from '../src/utils/features/animatedBackground.ts';
+import * as appearancePrefs from '../src/utils/features/appearancePrefs.ts';
+import * as customCss from '../src/utils/features/customCss.ts';
+import * as wallpapers from '../src/utils/features/wallpapers.ts';
+import * as accentPalettes from '../src/utils/features/accentPalettes.ts';
+import * as newTabPersonalization from '../src/utils/features/newTabPersonalization.ts';
+import * as fontCustomization from '../src/utils/features/fontCustomization.ts';
+import * as motionPrefs from '../src/utils/features/motionPrefs.ts';
 import * as tilingLayouts from '../src/utils/features/tilingLayouts.ts';
 import * as taskManager from '../src/utils/features/taskManager.ts';
 import * as devtools from '../src/utils/features/devtools.ts';
@@ -232,6 +240,14 @@ async function startWorkspace(xml, route) {
 		'./features/autoTranslateRules': autoTranslateRules,
 		'./features/autofillProfiles': autofillProfiles,
 		'./features/mouseGestures': mouseGestures,
+		'./features/animatedBackground': animatedBackground,
+		'./features/appearancePrefs': appearancePrefs,
+		'./features/customCss': customCss,
+		'./features/wallpapers': wallpapers,
+		'./features/accentPalettes': accentPalettes,
+		'./features/newTabPersonalization': newTabPersonalization,
+		'./features/fontCustomization': fontCustomization,
+		'./features/motionPrefs': motionPrefs,
 		'./features/tilingLayouts': tilingLayouts,
 		'./features/taskManager': taskManager,
 		'./features/devtools': devtools,

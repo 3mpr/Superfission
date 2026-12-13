@@ -254,6 +254,7 @@ const tips = locale === "jp"
       </div>
       <section data-empty class="workspace-empty" aria-label="New tab">
         <div class="workspace-fission-bg" aria-hidden="true">
+          <div data-sf-bg class="workspace-sf-bg"></div>
           <div class="workspace-fission-grid"></div>
           <div class="workspace-fission-glow workspace-fission-glow-left"></div>
           <div class="workspace-fission-glow workspace-fission-glow-right"></div>
@@ -315,7 +316,10 @@ const tips = locale === "jp"
             <span class="workspace-newtab-logo-ring"></span>
             <Logo />
           </div>
+          <p class="workspace-newtab-greeting" data-newtab-greeting hidden></p>
           <h1 class="workspace-wordmark">Superfission</h1>
+          <p class="workspace-newtab-clock" data-newtab-clock hidden></p>
+          <p class="workspace-newtab-date" data-newtab-date hidden></p>
           <form data-newtab-form class="workspace-newtab-search" role="search" aria-label="New tab search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg>
             <label class="workspace-sr" for="workspace-newtab-address">Search the web or enter a URL</label>
@@ -719,7 +723,7 @@ const tips = locale === "jp"
     --workspace-muted: color-mix(in srgb, var(--workspace-text) 65%, var(--workspace-surface));
     --workspace-border: color-mix(in srgb, var(--workspace-text) 14%, var(--workspace-surface));
     --workspace-hover: color-mix(in srgb, var(--workspace-text) 9%, transparent);
-    --workspace-accent: var(--focus-ring-color, #7cc4ff);
+    --workspace-accent: var(--sf-accent, var(--focus-ring-color, #7cc4ff));
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -1351,6 +1355,13 @@ const tips = locale === "jp"
   nebula-browser .workspace-shortcut-favicon { width: 30px; height: 30px; border-radius: 8px; object-fit: contain; }
   nebula-browser .workspace-shortcut-label { width: 100%; overflow: hidden; color: var(--workspace-text); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
   nebula-browser .workspace-newtab-note { margin: 24px 0 0; color: var(--workspace-muted); font-size: 11px; }
+  nebula-browser .workspace-sf-bg { position: absolute; inset: 0; pointer-events: none; background-position: center; background-size: cover; background-repeat: no-repeat; }
+  nebula-browser .workspace-newtab-greeting { margin: 0 0 4px; color: var(--workspace-muted); font-size: calc(12px * var(--sf-font-scale, 1)); letter-spacing: 0.14em; text-transform: uppercase; }
+  nebula-browser .workspace-newtab-clock { margin: 6px 0 0; color: var(--workspace-accent); font-size: calc(30px * var(--sf-font-scale, 1)); font-weight: 300; letter-spacing: 0.02em; line-height: 1.1; }
+  nebula-browser .workspace-newtab-date { margin: 2px 0 0; color: var(--workspace-muted); font-size: calc(12px * var(--sf-font-scale, 1)); }
+  nebula-browser { font-family: var(--sf-font-family, inherit); letter-spacing: var(--sf-letter-spacing, normal); }
+  nebula-browser .workspace-tab { border-radius: var(--sf-tab-radius, 10px 10px 0 0); height: var(--sf-tab-height, 36px); padding-left: var(--sf-tab-pad-inline, 10px); }
+  nebula-browser .workspace-newtab-search { border-radius: calc(var(--sf-radius-control, 12px) + 16px); }
   nebula-browser .workspace-customize { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; padding: 8px 16px; border: 1px solid color-mix(in srgb, var(--workspace-accent) 28%, var(--workspace-border)); border-radius: 20px; background: color-mix(in srgb, var(--workspace-toolbar) 72%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--workspace-accent); font-size: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 22%); }
   nebula-browser .workspace-customize:hover { border-color: var(--workspace-accent); filter: brightness(1.12); transform: translateY(-1px); }
   nebula-browser .workspace-customize svg { width: 16px; height: 16px; }

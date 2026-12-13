@@ -1,0 +1,22 @@
+:root {
+    --background-primary: #FAF3EE;
+    --background-lighter: #FFFDF9;
+    --navbar-color: #FFFDF9;
+    --navbar-height: 60px;
+    --navbar-text-color: #3D2C34;
+    --navbar-link-color: #5E3F4C;
+    --navbar-link-hover-color: #9C4A62;
+    --navbar-font: "Roboto", sans-serif;
+    --input-text-color: #3D2C34;
+    --input-placeholder-color: #7A5C68;
+    --input-background-color: #FFFFFF;
+    --input-border-color: #C99FAE;
+    --input-border-size: 1px;
+    --navbar-logo-filter: none;
+    --dropdown-option-hover-color: #F2DCE2;
+    --tab-color: #3D2C34;
+    --border-color: #E6CED4;
+    --highlight-color: #9C4A62;
+    --accent-color: #C48A99;
+    --secondary-text-color: #7A5C68;
+}

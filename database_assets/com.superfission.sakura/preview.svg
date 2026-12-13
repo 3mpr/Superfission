@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="Sakura light theme preview">
+  <title>Sakura — light theme preview</title>
+  <!-- Sakura palette: paper #FAF3EE, paper-white #FFFDF9, soft ink #3D2C34, muted rose #9C4A62 / #C48A99, gentle border #E6CED4 -->
+  <rect x="0" y="0" width="640" height="360" fill="#FAF3EE"/>
+
+  <!-- Browser window -->
+  <rect x="36" y="28" width="568" height="304" rx="16" fill="#FFFDF9" stroke="#E6CED4" stroke-width="1.5"/>
+
+  <!-- Tab strip -->
+  <circle cx="62" cy="56" r="6" fill="#C48A99"/>
+  <circle cx="82" cy="56" r="6" fill="#D8B4BF"/>
+  <circle cx="102" cy="56" r="6" fill="#E6CED4"/>
+  <rect x="124" y="42" width="168" height="28" rx="8" fill="#F2DCE2"/>
+  <circle cx="142" cy="56" r="5" fill="#9C4A62"/>
+  <text x="154" y="60" font-family="Roboto, sans-serif" font-size="12" fill="#3D2C34">Sakura — Home</text>
+  <rect x="300" y="42" width="118" height="28" rx="8" fill="#FAF3EE"/>
+  <text x="314" y="60" font-family="Roboto, sans-serif" font-size="12" fill="#7A5C68">Proxy</text>
+  <line x1="36" y1="82" x2="604" y2="82" stroke="#E6CED4" stroke-width="1.5"/>
+
+  <!-- Navbar -->
+  <path d="M62 102 c10 -8 22 -4 24 6 c1 8 -8 14 -16 12 c-8 -2 -14 -10 -8 -18 Z" fill="#C48A99"/>
+  <text x="96" y="114" font-family="Roboto, sans-serif" font-size="16" font-weight="bold" fill="#3D2C34">Superfission</text>
+  <text x="410" y="114" font-family="Roboto, sans-serif" font-size="13" fill="#3D2C34">Home</text>
+  <text x="466" y="114" font-family="Roboto, sans-serif" font-size="13" fill="#9C4A62">Browse</text>
+  <rect x="466" y="120" width="46" height="3" rx="1.5" fill="#9C4A62"/>
+  <text x="524" y="114" font-family="Roboto, sans-serif" font-size="13" fill="#5E3F4C">About</text>
+
+  <!-- Address / search input -->
+  <rect x="62" y="134" width="516" height="38" rx="19" fill="#FFFFFF" stroke="#C99FAE" stroke-width="1"/>
+  <circle cx="84" cy="153" r="6" fill="none" stroke="#7A5C68" stroke-width="2"/>
+  <text x="100" y="157" font-family="Roboto, sans-serif" font-size="13" fill="#3D2C34">superfission.example/browse</text>
+  <text x="476" y="157" font-family="Roboto, sans-serif" font-size="12" fill="#7A5C68">Search…</text>
+
+  <!-- Page content card -->
+  <rect x="62" y="192" width="330" height="112" rx="12" fill="#FAF3EE" stroke="#E6CED4" stroke-width="1"/>
+  <text x="82" y="224" font-family="Roboto, sans-serif" font-size="22" font-weight="bold" fill="#3D2C34">Sakura</text>
+  <text x="82" y="246" font-family="Roboto, sans-serif" font-size="13" fill="#7A5C68">Warm paper white, soft ink,</text>
+  <text x="82" y="264" font-family="Roboto, sans-serif" font-size="13" fill="#7A5C68">and a muted rose accent.</text>
+  <rect x="82" y="276" width="108" height="26" rx="13" fill="#9C4A62"/>
+  <text x="102" y="293" font-family="Roboto, sans-serif" font-size="12" fill="#FFFFFF">Browse</text>
+  <rect x="198" y="276" width="98" height="26" rx="13" fill="#FFFFFF" stroke="#C99FAE" stroke-width="1"/>
+  <text x="216" y="293" font-family="Roboto, sans-serif" font-size="12" fill="#5E3F4C">Learn more</text>
+
+  <!-- Petals illustration -->
+  <rect x="408" y="192" width="170" height="112" rx="12" fill="#FFFDF9" stroke="#E6CED4" stroke-width="1"/>
+  <path d="M492 214 c16 -14 36 -8 38 8 c2 14 -14 24 -28 20 c-14 -4 -24 -18 -10 -28 Z" fill="#F2DCE2"/>
+  <path d="M468 252 c10 -8 22 -4 24 6 c1 8 -8 14 -16 12 c-8 -2 -14 -10 -8 -18 Z" fill="#C48A99" transform="rotate(-18 480 262)"/>
+  <path d="M524 258 c9 -7 20 -3 22 6 c1 8 -7 13 -15 11 c-7 -2 -13 -9 -7 -17 Z" fill="#9C4A62" opacity="0.55" transform="rotate(22 535 266)"/>
+  <path d="M500 282 c7 -5 16 -2 18 5 c1 6 -6 10 -12 9 c-6 -2 -10 -7 -6 -14 Z" fill="#D8B4BF" transform="rotate(10 508 288)"/>
+
+  <!-- Footer hint -->
+  <text x="62" y="324" font-family="Roboto, sans-serif" font-size="11" fill="#7A5C68">Light theme · Roboto · 60px navbar</text>
+</svg>

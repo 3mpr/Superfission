@@ -9,6 +9,10 @@ export const getStaticPaths = () => STATIC_PATHS.map(({ params }) => ({ params: 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 import { MARKETPLACE_ENABLED } from "astro:env/client";
+import { ACCENT_PALETTES, DEFAULT_ACCENT_PALETTE_ID } from "../../../utils/features/accentPalettes";
+import { ANIMATED_BACKGROUND_PRESETS } from "../../../utils/features/animatedBackground";
+import { WALLPAPER_PRESETS } from "../../../utils/features/wallpapers";
+import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
 ---
 
 <Layout title="Settings">
@@ -75,6 +79,133 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
         </div>
       </div>
     </SettingsSection>
+    <SettingsSection
+      title="Accent color"
+      subtitle="One calm accent, used sparingly. Every palette keeps text on the accent readable (WCAG AA). Changes apply to the browser chrome immediately.">
+      <div class="flex flex-wrap gap-3 font-roboto" id="sf-accent-palettes">
+        {ACCENT_PALETTES.map((p) => (
+          <button
+            type="button"
+            data-accent-palette={p.id}
+            aria-pressed={p.id === DEFAULT_ACCENT_PALETTE_ID ? "true" : "false"}
+            title={p.label}
+            class="flex items-center gap-2 rounded-full border border-border-color bg-navbar-color/80 py-2 pl-2 pr-4 text-sm font-semibold text-text-color transition hover:border-navbar-text-color/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-color"
+          >
+            <span class="h-6 w-6 rounded-full border border-black/10" style={`background:${p.swatches.accent}`} aria-hidden="true"></span>
+            {p.label}
+          </button>
+        ))}
+      </div>
+    </SettingsSection>
+    <SettingsSection
+      title="Interface"
+      subtitle="Density, corner radius, tab shape, and text size for the Superfission chrome.">
+      <div class="grid max-w-2xl grid-cols-1 gap-4 font-roboto sm:grid-cols-2">
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Density
+          <select id="sf-density">
+            <option value="comfortable">Comfortable</option>
+            <option value="compact">Compact</option>
+            <option value="spacious">Spacious</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Corner radius
+          <select id="sf-radius">
+            <option value="sharp">Sharp</option>
+            <option value="soft">Soft</option>
+            <option value="round">Round</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Tab style
+          <select id="sf-tabstyle">
+            <option value="classic">Classic</option>
+            <option value="pill">Pill</option>
+            <option value="compact">Compact</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Font
+          <select id="sf-fontsel">
+            {FONT_STACK_PRESETS.map((f) => <option value={f.id}>{f.label}</option>)}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color sm:col-span-2">
+          Interface scale (<span id="sf-uiscale-value">100%</span>)
+          <input id="sf-uiscale" type="range" min="0.85" max="1.25" step="0.05" value="1" />
+        </label>
+      </div>
+    </SettingsSection>
+    <SettingsSection
+      title="Background"
+      subtitle="A slow, subtle animated background or a still wallpaper behind the new-tab page. Motion always honors your reduced-motion setting.">
+      <div class="grid max-w-2xl grid-cols-1 gap-4 font-roboto sm:grid-cols-2">
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Animated background
+          <select id="sf-bgkind">
+            {ANIMATED_BACKGROUND_PRESETS.map((b) => <option value={b.kind}>{b.label}</option>)}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Wallpaper (when no animation)
+          <select id="sf-wallpaper">
+            <option value="none">Built-in artwork</option>
+            {WALLPAPER_PRESETS.map((w) => <option value={w.id}>{w.label}</option>)}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color sm:col-span-2">
+          Custom wallpaper URL (HTTPS image, optional)
+          <input id="sf-wallpaper-url" type="url" placeholder="https://example.com/wallpaper.jpg" autocomplete="off" />
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Reduce motion
+          <select id="sf-reducemotion">
+            <option value="auto">Follow system</option>
+            <option value="on">Always reduce</option>
+            <option value="off">Never reduce</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Animation easing
+          <select id="sf-easing">
+            <option value="standard">Standard</option>
+            <option value="gentle">Gentle</option>
+            <option value="snappy">Snappy</option>
+          </select>
+        </label>
+      </div>
+    </SettingsSection>
+    <SettingsSection
+      title="New tab page"
+      subtitle="Greeting and clock shown above the search box.">
+      <div class="grid max-w-2xl grid-cols-1 gap-4 font-roboto sm:grid-cols-2">
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Your name (for the greeting)
+          <input id="sf-greetingname" type="text" maxlength="40" placeholder="Leave empty for a plain greeting" autocomplete="off" />
+        </label>
+        <div class="flex flex-col justify-end gap-2 text-sm font-semibold text-text-color">
+          <label class="flex items-center gap-2"><input id="sf-showgreeting" type="checkbox" class="h-4 w-4" /> Show greeting</label>
+          <label class="flex items-center gap-2"><input id="sf-showclock" type="checkbox" class="h-4 w-4" /> Show clock</label>
+          <label class="flex items-center gap-2"><input id="sf-showdate" type="checkbox" class="h-4 w-4" /> Show date</label>
+          <label class="flex items-center gap-2"><input id="sf-hour12" type="checkbox" class="h-4 w-4" /> 12-hour clock</label>
+        </div>
+      </div>
+    </SettingsSection>
+    <SettingsSection
+      title="Custom CSS"
+      subtitle="Restyle Superfission with your own CSS. @import, scripts, and remote URLs are stripped for safety; everything else is yours.">
+      <div class="max-w-2xl font-roboto">
+        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+          Styles
+          <textarea id="sf-customcss" rows="6" spellcheck="false" placeholder="/* e.g. :root { --border-color: #334155; } */" class="sf-input font-mono text-sm"></textarea>
+        </label>
+        <button type="button" id="sf-customcss-apply" class="sf-btn sf-btn-primary mt-3">Apply custom CSS</button>
+      </div>
+    </SettingsSection>
+    <p id="sf-appearance-status" role="status" aria-live="polite" class="font-roboto text-xs text-text-color/70">
+      Settings apply to the browser chrome immediately; this page keeps the active theme stylesheet.
+    </p>
   </SettingsLayout>
 </Layout>
 
@@ -121,6 +252,139 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
     horiz.addEventListener("click", () => apply(false));
     vert.addEventListener("click", () => apply(true));
   };
+  const SF_KEYS = {
+    appearance: "superfission-appearance-prefs",
+    accent: "superfission-accent-palette",
+    fonts: "superfission-font-settings",
+    motion: "superfission-motion-prefs",
+    bg: "superfission-animated-background",
+    wallpaper: "superfission-wallpaper",
+    newtab: "superfission-newtab-settings",
+    css: "superfission-custom-css"
+  };
+
+  const sfReadJson = (key: string): any => {
+    try {
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch { return {}; }
+  };
+
+  const bindAppearance = () => {
+    const root = document.getElementById("sf-accent-palettes");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    const $ = (id: string) => document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+    const status = document.getElementById("sf-appearance-status");
+
+    const appearance = sfReadJson(SF_KEYS.appearance);
+    const fonts = sfReadJson(SF_KEYS.fonts);
+    const motion = sfReadJson(SF_KEYS.motion);
+    const bg = sfReadJson(SF_KEYS.bg);
+    const wallpaper = sfReadJson(SF_KEYS.wallpaper);
+    const newtab = sfReadJson(SF_KEYS.newtab);
+    let accent = "";
+    try { accent = localStorage.getItem(SF_KEYS.accent) ?? ""; } catch {}
+
+    const setVal = (id: string, value: string) => { const el = $(id); if (el) el.value = value; };
+    const setChecked = (id: string, value: boolean) => { const el = $(id) as HTMLInputElement | null; if (el) el.checked = value; };
+
+    setVal("sf-density", typeof appearance.density === "string" ? appearance.density : "comfortable");
+    setVal("sf-radius", typeof appearance.radius === "string" ? appearance.radius : "soft");
+    setVal("sf-tabstyle", typeof appearance.tabStyle === "string" ? appearance.tabStyle : "classic");
+    setVal("sf-fontsel", typeof fonts.fontPresetId === "string" ? fonts.fontPresetId : "system");
+    setVal("sf-bgkind", typeof bg.kind === "string" ? bg.kind : "none");
+    setVal("sf-reducemotion", typeof motion.reduceMotion === "string" ? motion.reduceMotion : "auto");
+    setVal("sf-easing", typeof motion.easingPreset === "string" ? motion.easingPreset : "standard");
+    setVal("sf-greetingname", typeof newtab.greetingName === "string" ? newtab.greetingName : "");
+    setChecked("sf-showgreeting", newtab.showGreeting !== false);
+    setChecked("sf-showclock", newtab.showClock !== false);
+    setChecked("sf-showdate", newtab.showDate !== false);
+    setChecked("sf-hour12", newtab.hour12 !== false);
+    const scale = $("sf-uiscale") as HTMLInputElement | null;
+    const scaleValue = $("sf-uiscale-value");
+    if (scale) {
+      const v = typeof appearance.uiScale === "number" ? appearance.uiScale : 1;
+      scale.value = String(v);
+      if (scaleValue) scaleValue.textContent = `${Math.round(v * 100)}%`;
+    }
+    if (wallpaper.kind === "preset" && typeof wallpaper.id === "string") setVal("sf-wallpaper", wallpaper.id);
+    if (wallpaper.kind === "custom" && typeof wallpaper.url === "string") setVal("sf-wallpaper-url", wallpaper.url);
+    const cssBox = $("sf-customcss");
+    if (cssBox) {
+      try { cssBox.value = localStorage.getItem(SF_KEYS.css) ?? ""; } catch {}
+    }
+    const markAccent = (id: string) => {
+      for (const btn of Array.from(root.querySelectorAll<HTMLButtonElement>("[data-accent-palette]"))) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.accentPalette === id));
+      }
+    };
+    if (accent) markAccent(accent);
+
+    const save = () => {
+      const write = (key: string, value: unknown) => {
+        try { localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value)); } catch {}
+      };
+      write(SF_KEYS.appearance, {
+        ...appearance,
+        density: ($("sf-density") as HTMLSelectElement | null)?.value ?? "comfortable",
+        radius: ($("sf-radius") as HTMLSelectElement | null)?.value ?? "soft",
+        tabStyle: ($("sf-tabstyle") as HTMLSelectElement | null)?.value ?? "classic",
+        uiScale: scale ? Number(scale.value) : 1
+      });
+      write(SF_KEYS.fonts, { ...fonts, fontPresetId: ($("sf-fontsel") as HTMLSelectElement | null)?.value ?? "system" });
+      write(SF_KEYS.motion, {
+        ...motion,
+        reduceMotion: ($("sf-reducemotion") as HTMLSelectElement | null)?.value ?? "auto",
+        easingPreset: ($("sf-easing") as HTMLSelectElement | null)?.value ?? "standard",
+        enableAnimatedBackground: true
+      });
+      write(SF_KEYS.bg, { ...bg, kind: ($("sf-bgkind") as HTMLSelectElement | null)?.value ?? "none" });
+      const customUrl = (($("sf-wallpaper-url") as HTMLInputElement | null)?.value ?? "").trim();
+      const preset = ($("sf-wallpaper") as HTMLSelectElement | null)?.value ?? "none";
+      write(SF_KEYS.wallpaper, customUrl ? { kind: "custom", url: customUrl } : preset === "none" ? { kind: "none" } : { kind: "preset", id: preset });
+      write(SF_KEYS.newtab, {
+        ...newtab,
+        greetingName: (($("sf-greetingname") as HTMLInputElement | null)?.value ?? "").slice(0, 40),
+        showGreeting: ($("sf-showgreeting") as HTMLInputElement | null)?.checked !== false,
+        showClock: ($("sf-showclock") as HTMLInputElement | null)?.checked !== false,
+        showDate: ($("sf-showdate") as HTMLInputElement | null)?.checked !== false,
+        hour12: ($("sf-hour12") as HTMLInputElement | null)?.checked !== false
+      });
+      if (status) status.textContent = "Saved — applied to the browser chrome.";
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "superfission-appearance-updated" }, location.origin);
+        }
+      } catch {}
+    };
+
+    for (const btn of Array.from(root.querySelectorAll<HTMLButtonElement>("[data-accent-palette]"))) {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.accentPalette ?? "";
+        try { localStorage.setItem(SF_KEYS.accent, id); } catch {}
+        markAccent(id);
+        save();
+      });
+    }
+    for (const id of ["sf-density", "sf-radius", "sf-tabstyle", "sf-fontsel", "sf-bgkind", "sf-wallpaper", "sf-reducemotion", "sf-easing", "sf-showgreeting", "sf-showclock", "sf-showdate", "sf-hour12"]) {
+      $(id)?.addEventListener("change", save);
+    }
+    $("sf-wallpaper-url")?.addEventListener("change", save);
+    $("sf-greetingname")?.addEventListener("change", save);
+    scale?.addEventListener("input", () => {
+      if (scaleValue) scaleValue.textContent = `${Math.round(Number(scale.value) * 100)}%`;
+    });
+    scale?.addEventListener("change", save);
+    document.getElementById("sf-customcss-apply")?.addEventListener("click", () => {
+      try { localStorage.setItem(SF_KEYS.css, cssBox?.value ?? ""); } catch {}
+      save();
+    });
+  };
+
   bindTabLayout();
+  bindAppearance();
   document.addEventListener("astro:page-load", bindTabLayout);
+  document.addEventListener("astro:page-load", bindAppearance);
 </script>

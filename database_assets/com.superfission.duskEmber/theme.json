@@ -1,0 +1,10 @@
+{
+  "package_name": "com.superfission.duskEmber",
+  "title": "Dusk Ember",
+  "image": "preview.svg",
+  "payload": "dusk-ember.css",
+  "version": "1.0.0",
+  "author": "Superfission",
+  "description": "Warm charcoal-brown surfaces with muted ember amber and rosewood accents for a cozy evening feel.",
+  "tags": ["Theme", "Dark", "Warm"]
+}

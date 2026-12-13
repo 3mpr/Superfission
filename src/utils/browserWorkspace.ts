@@ -79,6 +79,14 @@ import {
     serializeConsoleValue, summarizeNetwork,
     type DevConsoleEntry, type DevConsoleLevel, type DevElementSnapshot, type DevNetworkEntry,
 } from "./features/devtools";
+import { parseAppearancePrefs, appearancePrefsToCssVars } from "./features/appearancePrefs";
+import { getAccentPalette, accentPaletteCssVars } from "./features/accentPalettes";
+import { parseFontSettings, fontSettingsToCssVars } from "./features/fontCustomization";
+import { parseMotionPrefs, motionPrefsToCssVars, motionKeyframePolicy } from "./features/motionPrefs";
+import { parseAnimatedBackgroundSettings, buildAnimatedBackgroundCss, ANIMATED_BACKGROUND_CLASS_NAME } from "./features/animatedBackground";
+import { parseWallpaperSetting, getWallpaperPreset, wallpaperCssForUrl } from "./features/wallpapers";
+import { sanitizeCustomCss, wrapScopedCss, CUSTOM_CSS_STORAGE_KEY, CUSTOM_CSS_STYLE_ID } from "./features/customCss";
+import { parseNewTabSettings, greetingForHour, formatClock } from "./features/newTabPersonalization";
 import type { CdpTargetAdapter } from "./extensions/cdp";
 import {
     assembleTabMediaStream,
@@ -146,6 +154,13 @@ interface BrowserTab {
 }
 
 const VERTICAL_TABS_KEY = "superfission-vertical-tabs";
+const APPEARANCE_PREFS_KEY = "superfission-appearance-prefs";
+const APPEARANCE_ACCENT_KEY = "superfission-accent-palette";
+const FONT_SETTINGS_KEY = "superfission-font-settings";
+const MOTION_PREFS_KEY = "superfission-motion-prefs";
+const ANIMATED_BG_KEY = "superfission-animated-background";
+const WALLPAPER_SETTING_KEY = "superfission-wallpaper";
+const NEWTAB_SETTINGS_KEY = "superfission-newtab-settings";
 const TAB_GROUPS_COLLAPSED_KEY = "superfission-collapsed-tab-groups";
 const MAX_CLOSED_TABS = 15;
 const PROXY_FRAME_LOAD_TIMEOUT_MS = 30_000;
@@ -762,6 +777,7 @@ export function defineBrowserWorkspace(): void {
                 if (Number.isFinite(rawRatio) && rawRatio > 0) this.splitRatio = this.clampSplitRatio(rawRatio);
             } catch {}
             this.applyVerticalTabs(this.verticalTabs, false);
+            this.applyAppearanceCustomization();
             this.newTab();
             this.renderSavedPages();
             this.addEventListener("click", (event) => this.handleClick(event), { signal });
@@ -803,6 +819,10 @@ export function defineBrowserWorkspace(): void {
                     }
                     if (data.type === "superfission-vertical-tabs") {
                         this.applyVerticalTabs(Boolean((data as { enabled?: unknown }).enabled), true);
+                        return;
+                    }
+                    if (data.type === "superfission-appearance-updated") {
+                        this.applyAppearanceCustomization();
                         return;
                     }
                     if (data.type === "superfission-connection-updated") {
@@ -1362,6 +1382,9 @@ export function defineBrowserWorkspace(): void {
                 }
                 if (audibleChanged) this.renderTabs();
                 this.sweepAutoDiscard();
+                // Keep the new-tab greeting/clock current on the existing
+                // poller (no second interval to manage).
+                this.renderNewtabPersonalization();
             }, 1500);
             // Extensions are optional: load their host lazily, after all
             // listeners are bound, and never let it break the workspace.
@@ -2294,6 +2317,125 @@ export function defineBrowserWorkspace(): void {
                 else break;
             }
             return count;
+        }
+
+        // Appearance customization (Settings → Appearance): accent palette,
+        // density/radius/tab style, fonts, motion, animated background,
+        // wallpaper, custom CSS, and new-tab greeting/clock. All values
+        // live in localStorage; the settings page posts
+        // "superfission-appearance-updated" for live re-application.
+        private applyAppearanceCustomization(): void {
+            try {
+                const vars: Record<string, string> = {
+                    ...appearancePrefsToCssVars(parseAppearancePrefs(this.toolkitReadJson(APPEARANCE_PREFS_KEY))),
+                };
+                const paletteId = this.toolkitRead(APPEARANCE_ACCENT_KEY);
+                const palette = paletteId ? getAccentPalette(paletteId) : null;
+                if (palette) {
+                    Object.assign(vars, accentPaletteCssVars(palette));
+                } else {
+                    // No palette picked: leave --sf-accent* unset so the
+                    // active theme's own focus-ring accent keeps governing
+                    // the chrome (the prefs default would flatten themes).
+                    delete vars["--sf-accent"];
+                    delete vars["--sf-accent-soft"];
+                    delete vars["--sf-accent-ring"];
+                }
+                // Font vars likewise only apply once the user has picked a
+                // font in Settings; otherwise themes/body fonts rule.
+                if (this.toolkitRead(FONT_SETTINGS_KEY)) {
+                    Object.assign(vars, fontSettingsToCssVars(parseFontSettings(this.toolkitReadJson(FONT_SETTINGS_KEY))));
+                }
+                const motion = parseMotionPrefs(this.toolkitReadJson(MOTION_PREFS_KEY));
+                let systemReduced = false;
+                try {
+                    systemReduced = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+                } catch {}
+                Object.assign(vars, motionPrefsToCssVars(motion, systemReduced));
+                for (const [name, value] of Object.entries(vars)) {
+                    try { this.style.setProperty(name, value); } catch {}
+                }
+
+                // User custom CSS (sanitized; dedicated style element).
+                const custom = sanitizeCustomCss(this.toolkitRead(CUSTOM_CSS_STORAGE_KEY) ?? "");
+                let customEl = this.querySelector<HTMLStyleElement>(`#${CUSTOM_CSS_STYLE_ID}`);
+                if (!customEl) {
+                    customEl = document.createElement("style");
+                    customEl.id = CUSTOM_CSS_STYLE_ID;
+                    this.appendChild(customEl);
+                }
+                customEl.textContent = wrapScopedCss(custom.css);
+
+                // Background layer: animated background wins; otherwise the
+                // chosen wallpaper; otherwise the built-in fission artwork.
+                let bgEl = this.querySelector<HTMLStyleElement>("#sf-animated-bg-style");
+                if (!bgEl) {
+                    bgEl = document.createElement("style");
+                    bgEl.id = "sf-animated-bg-style";
+                    this.appendChild(bgEl);
+                }
+                const bgSettings = parseAnimatedBackgroundSettings(this.toolkitReadJson(ANIMATED_BG_KEY));
+                const layer = this.querySelector<HTMLElement>("[data-sf-bg]");
+                if (layer) {
+                    layer.classList.toggle(ANIMATED_BACKGROUND_CLASS_NAME, bgSettings.kind !== "none");
+                    layer.style.background = "";
+                }
+                if (bgSettings.kind !== "none") {
+                    bgEl.textContent = buildAnimatedBackgroundCss(bgSettings, {
+                        reducedMotion: motionKeyframePolicy(motion, systemReduced) === "static",
+                        ...(palette
+                            ? { colors: { colorA: palette.swatches.accent, colorB: palette.swatches.accentSoft } }
+                            : {}),
+                    });
+                } else {
+                    const wallpaper = parseWallpaperSetting(this.toolkitReadJson(WALLPAPER_SETTING_KEY));
+                    if (wallpaper.kind === "preset" && layer) {
+                        layer.style.background = getWallpaperPreset((wallpaper as { id?: unknown }).id)?.cssBackground ?? "";
+                        bgEl.textContent = "";
+                    } else if (wallpaper.kind === "custom") {
+                        const decls = wallpaperCssForUrl(wallpaper.url);
+                        bgEl.textContent = decls ? `[data-sf-bg]{${decls}}` : "";
+                    } else {
+                        bgEl.textContent = "";
+                    }
+                }
+
+                this.renderNewtabPersonalization();
+            } catch {}
+        }
+
+        private renderNewtabPersonalization(): void {
+            try {
+                const settings = parseNewTabSettings(this.toolkitReadJson(NEWTAB_SETTINGS_KEY));
+                const now = new Date();
+                const greeting = this.querySelector<HTMLElement>("[data-newtab-greeting]");
+                if (greeting) {
+                    greeting.hidden = !settings.showGreeting;
+                    if (settings.showGreeting) {
+                        greeting.textContent = greetingForHour(now.getHours(), settings.greetingName);
+                    }
+                }
+                const clock = this.querySelector<HTMLElement>("[data-newtab-clock]");
+                if (clock) {
+                    clock.hidden = !settings.showClock;
+                    if (settings.showClock) clock.textContent = formatClock(now, { hour12: settings.hour12 });
+                }
+                const date = this.querySelector<HTMLElement>("[data-newtab-date]");
+                if (date) {
+                    date.hidden = !settings.showDate;
+                    if (settings.showDate) {
+                        try {
+                            date.textContent = now.toLocaleDateString(undefined, {
+                                weekday: "long", month: "long", day: "numeric",
+                            });
+                        } catch {
+                            date.textContent = "";
+                        }
+                    }
+                }
+                const shortcuts = this.querySelector<HTMLElement>("[data-shortcuts]");
+                if (shortcuts) shortcuts.hidden = !settings.showQuickLinks;
+            } catch {}
         }
 
         private applyVerticalTabs(enabled: boolean, save = true): void {

@@ -74,6 +74,72 @@ async function setupDB(db: ModelStatic<CatalogModel>) {
             payload: "retro.css",
             type: "theme"
         },
+        {
+            package_name: "com.superfission.midnightAurora",
+            title: "Midnight Aurora",
+            image: "preview.svg",
+            author: "Superfission",
+            version: "1.0.0",
+            description: "A calm, deep blue-charcoal dark theme with soft aurora teal and violet accents",
+            tags: ["Theme", "Dark"],
+            payload: "midnight.css",
+            type: "theme"
+        },
+        {
+            package_name: "com.superfission.mocha",
+            title: "Mocha",
+            image: "preview.svg",
+            author: "Superfission",
+            version: "1.0.0",
+            description: "Warm dark plum-charcoal theme with soft, muted lavender accents.",
+            tags: ["Theme", "Dark", "Warm"],
+            payload: "mocha.css",
+            type: "theme"
+        },
+        {
+            package_name: "com.superfission.evergreen",
+            title: "Evergreen",
+            image: "preview.svg",
+            author: "Superfission",
+            version: "1.0.0",
+            description: "A calm, elegant dark theme in deep forest greens with warm off-white text, muted moss and sage accents, and a single sparing amber highlight.",
+            tags: ["Theme", "Dark", "Green"],
+            payload: "evergreen.css",
+            type: "theme"
+        },
+        {
+            package_name: "com.superfission.sakura",
+            title: "Sakura",
+            image: "preview.svg",
+            author: "Superfission",
+            version: "1.0.0",
+            description: "A warm light theme with paper-white surfaces, soft ink text, and a muted rose accent inspired by sakura blossom.",
+            tags: ["Theme", "Light"],
+            payload: "sakura.css",
+            type: "theme"
+        },
+        {
+            package_name: "com.superfission.duskEmber",
+            title: "Dusk Ember",
+            image: "preview.svg",
+            author: "Superfission",
+            version: "1.0.0",
+            description: "Warm charcoal-brown surfaces with muted ember amber and rosewood accents for a cozy evening feel.",
+            tags: ["Theme", "Dark", "Warm"],
+            payload: "dusk-ember.css",
+            type: "theme"
+        },
+        {
+            package_name: "com.superfission.solarizedSlate",
+            title: "Solarized Slate",
+            image: "preview.svg",
+            author: "Superfission",
+            version: "1.0.0",
+            description: "A calm blue-slate dark theme with a muted cyan-teal accent and warm sand text, inspired by Solarized but cooler and desaturated.",
+            tags: ["Theme", "Dark", "Slate"],
+            payload: "solarized-slate.css",
+            type: "theme"
+        },
         /* {
             package_name: 'gyatt',
             title: 'gyatt',

@@ -26,6 +26,14 @@ import * as privacyReport from "./features/privacyReport.ts";
 import * as autoTranslateRules from "./features/autoTranslateRules.ts";
 import * as autofillProfiles from "./features/autofillProfiles.ts";
 import * as mouseGestures from "./features/mouseGestures.ts";
+import * as animatedBackground from "./features/animatedBackground.ts";
+import * as appearancePrefs from "./features/appearancePrefs.ts";
+import * as customCss from "./features/customCss.ts";
+import * as wallpapers from "./features/wallpapers.ts";
+import * as accentPalettes from "./features/accentPalettes.ts";
+import * as newTabPersonalization from "./features/newTabPersonalization.ts";
+import * as fontCustomization from "./features/fontCustomization.ts";
+import * as motionPrefs from "./features/motionPrefs.ts";
 import * as tilingLayouts from "./features/tilingLayouts.ts";
 import * as taskManager from "./features/taskManager.ts";
 import * as devtools from "./features/devtools.ts";
@@ -117,6 +125,14 @@ async function fixture(options = {}) {
         "./features/autoTranslateRules": autoTranslateRules,
         "./features/autofillProfiles": autofillProfiles,
         "./features/mouseGestures": mouseGestures,
+        "./features/animatedBackground": animatedBackground,
+        "./features/appearancePrefs": appearancePrefs,
+        "./features/customCss": customCss,
+        "./features/wallpapers": wallpapers,
+        "./features/accentPalettes": accentPalettes,
+        "./features/newTabPersonalization": newTabPersonalization,
+        "./features/fontCustomization": fontCustomization,
+        "./features/motionPrefs": motionPrefs,
         "./features/tilingLayouts": tilingLayouts,
         "./features/taskManager": taskManager,
         "./features/devtools": devtools,

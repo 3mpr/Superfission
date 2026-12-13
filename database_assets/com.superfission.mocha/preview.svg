@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">Mocha theme preview</title>
+  <desc id="desc">Flat mock of a browser window using the Mocha palette: warm dark plum-charcoal surfaces with a soft lavender accent.</desc>
+  <rect x="0" y="0" width="640" height="360" fill="#1e1e2e"/>
+  <!-- navbar -->
+  <rect x="0" y="0" width="640" height="60" fill="#181825"/>
+  <rect x="0" y="59" width="640" height="1" fill="#45475a"/>
+  <circle cx="34" cy="30" r="10" fill="#b4befe"/>
+  <text x="54" y="36" font-family="Roboto, sans-serif" font-size="16" fill="#cdd6f4">Nebula</text>
+  <!-- address / search input -->
+  <rect x="168" y="14" width="304" height="32" rx="8" fill="#11111b" stroke="#45475a" stroke-width="1"/>
+  <circle cx="188" cy="30" r="5" fill="none" stroke="#9399b2" stroke-width="1.5"/>
+  <rect x="202" y="27" width="150" height="6" rx="3" fill="#6c7086"/>
+  <!-- navbar links -->
+  <rect x="492" y="20" width="52" height="20" rx="10" fill="#313244"/>
+  <rect x="552" y="20" width="52" height="20" rx="10" fill="none" stroke="#b4befe" stroke-width="1"/>
+  <!-- tab strip -->
+  <rect x="0" y="60" width="640" height="34" fill="#11111b"/>
+  <rect x="16" y="66" width="138" height="28" rx="6" fill="#1e1e2e"/>
+  <rect x="30" y="76" width="80" height="7" rx="3.5" fill="#cdd6f4"/>
+  <rect x="164" y="66" width="138" height="28" rx="6" fill="#313244"/>
+  <rect x="178" y="76" width="72" height="7" rx="3.5" fill="#a6adc8"/>
+  <rect x="312" y="66" width="110" height="28" rx="6" fill="#313244"/>
+  <rect x="326" y="76" width="60" height="7" rx="3.5" fill="#6c7086"/>
+  <!-- main card -->
+  <rect x="32" y="118" width="352" height="202" rx="12" fill="#313244"/>
+  <text x="56" y="160" font-family="Roboto, sans-serif" font-size="26" fill="#cdd6f4">Mocha</text>
+  <rect x="56" y="176" width="264" height="8" rx="4" fill="#a6adc8"/>
+  <rect x="56" y="194" width="220" height="8" rx="4" fill="#6c7086"/>
+  <rect x="56" y="212" width="240" height="8" rx="4" fill="#6c7086"/>
+  <rect x="56" y="248" width="92" height="28" rx="14" fill="#b4befe"/>
+  <rect x="70" y="259" width="64" height="6" rx="3" fill="#1e1e2e"/>
+  <rect x="320" y="250" width="40" height="24" rx="12" fill="#fab387"/>
+  <!-- side card -->
+  <rect x="408" y="118" width="200" height="202" rx="12" fill="#181825" stroke="#45475a" stroke-width="1"/>
+  <circle cx="446" cy="158" r="18" fill="#45475a"/>
+  <rect x="476" y="144" width="96" height="8" rx="4" fill="#cdd6f4"/>
+  <rect x="476" y="160" width="70" height="7" rx="3.5" fill="#a6adc8"/>
+  <rect x="432" y="196" width="152" height="8" rx="4" fill="#6c7086"/>
+  <rect x="432" y="214" width="128" height="8" rx="4" fill="#6c7086"/>
+  <rect x="432" y="252" width="152" height="36" rx="8" fill="#313244"/>
+  <rect x="446" y="266" width="90" height="8" rx="4" fill="#9399b2"/>
+  <rect x="0" y="0" width="640" height="360" fill="none" stroke="#45475a" stroke-width="1"/>
+</svg>
