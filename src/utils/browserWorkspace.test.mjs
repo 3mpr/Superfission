@@ -36,6 +36,8 @@ import * as accentPalettes from "./features/accentPalettes.ts";
 import * as newTabPersonalization from "./features/newTabPersonalization.ts";
 import * as fontCustomization from "./features/fontCustomization.ts";
 import * as motionPrefs from "./features/motionPrefs.ts";
+import * as aiElementCode from "./features/aiElementCode.ts";
+import * as aiPartner from "./aiPartner.ts";
 import * as tilingLayouts from "./features/tilingLayouts.ts";
 import * as taskManager from "./features/taskManager.ts";
 import * as devtools from "./features/devtools.ts";
@@ -162,6 +164,8 @@ async function fixture(initial = null, options = {}) {
         "./features/newTabPersonalization": newTabPersonalization,
         "./features/fontCustomization": fontCustomization,
         "./features/motionPrefs": motionPrefs,
+        "./features/aiElementCode": aiElementCode,
+        "./aiPartner": aiPartner,
         "./features/tilingLayouts": tilingLayouts,
         "./features/taskManager": taskManager,
         "./features/devtools": devtools,
@@ -3315,6 +3319,35 @@ test("appearance: palette, animated background, custom CSS and new-tab clock app
         assert.equal(app.query("[data-newtab-date]").hidden, false);
         // Font vars applied (serif stack chosen).
         assert.match(root.style.getPropertyValue("--sf-font-family") ?? "", /Georgia|serif/);
+    } finally { app.close(); }
+});
+
+test("devtools ai: elements pane validates the crax-gpt key and applies generated CSS", async () => {
+    const app = await fixture();
+    try {
+        await app.go("https://one.example/");
+        await app.click("toggle-devtools");
+        app.query('[data-action="devtools-tab"][data-devtools-tab-btn="elements"]').click();
+        await settle();
+        assert.ok(app.query("[data-devtools-ai-key]"), "AI key input present in Elements pane");
+        assert.ok(app.query('[data-action="devtools-ai-generate"]'), "Generate button present");
+
+        // No key pasted: validation fires before any network call.
+        app.query('[data-action="devtools-ai-generate"]').click();
+        await settle();
+        assert.match(app.query("[data-devtools-ai-status]").textContent, /Paste your crax-gpt API key/);
+
+        // Simulate a completed generation, then Apply CSS into the frame.
+        const root = app.root;
+        root.devtoolsAiCode = ".one-probe { color: rgb(1, 2, 3); }";
+        root.devtoolsAiKind = "css";
+        const iframe = app.query("iframe");
+        app.query('[data-action="devtools-ai-apply"]').click();
+        await settle();
+        const style = iframe.contentDocument.getElementById("sf-ai-generated-css");
+        assert.ok(style, "generated CSS style element injected into the page");
+        assert.match(style.textContent, /color: rgb\(1, 2, 3\)/);
+        assert.match(app.query("[data-devtools-ai-status]").textContent, /CSS applied/);
     } finally { app.close(); }
 });
 

@@ -593,6 +593,32 @@ const tips = locale === "jp"
       </div>
       <div data-devtools-tree class="workspace-devtools-tree" role="tree" aria-label="Page elements"></div>
       <div data-devtools-detail class="workspace-devtools-detail"></div>
+      <div class="workspace-devtools-ai">
+        <div class="workspace-devtools-ai-head">
+          <strong>Generate code with AI</strong>
+          <span class="workspace-devtools-note">crax-gpt · the key stays in this panel only — never saved, sent only to the API base below</span>
+        </div>
+        <div class="workspace-devtools-ai-row">
+          <input data-devtools-ai-key type="password" placeholder="crax-gpt API key" aria-label="crax-gpt API key" autocomplete="off" spellcheck="false" autocapitalize="off" />
+          <input data-devtools-ai-model type="text" placeholder="Model ID (see AI Chat → Load models)" aria-label="Model ID" autocomplete="off" spellcheck="false" />
+          <input data-devtools-ai-base type="url" value="https://gpt.crax.lol/v1" aria-label="API base URL" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="workspace-devtools-ai-row">
+          <select data-devtools-ai-kind aria-label="Code kind">
+            <option value="css">CSS</option>
+            <option value="html">HTML</option>
+            <option value="javascript">JavaScript</option>
+          </select>
+          <input data-devtools-ai-prompt type="text" placeholder="Describe the change — e.g. make it a rounded card with a soft shadow" aria-label="Code request" autocomplete="off" spellcheck="false" />
+          <button type="button" class="workspace-toolkit-btn" data-action="devtools-ai-generate" data-devtools-ai-gen-btn>Generate</button>
+        </div>
+        <p data-devtools-ai-status class="workspace-devtools-note" role="status" aria-live="polite"></p>
+        <pre data-devtools-ai-output class="workspace-devtools-ai-output" hidden></pre>
+        <div class="workspace-devtools-ai-row" data-devtools-ai-actions hidden>
+          <button type="button" class="workspace-toolkit-btn" data-action="devtools-ai-copy">Copy code</button>
+          <button type="button" class="workspace-toolkit-btn" data-action="devtools-ai-apply" data-devtools-ai-apply-btn>Apply CSS to page</button>
+        </div>
+      </div>
     </section>
     <section data-devtools-pane="network" class="workspace-devtools-pane" hidden>
       <div class="workspace-devtools-subbar">
@@ -1112,6 +1138,13 @@ const tips = locale === "jp"
   nebula-browser .workspace-devtools-subbar { display: flex; align-items: center; gap: 6px; }
   nebula-browser .workspace-devtools-subbar input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--workspace-border); border-radius: 9px; background: var(--workspace-input); color: var(--workspace-text); font-size: 12px; }
   nebula-browser .workspace-devtools-note { color: var(--workspace-muted); font-size: 11px; margin: 0; }
+  nebula-browser .workspace-devtools-ai { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--workspace-border); border-radius: 10px; background: var(--workspace-surface); }
+  nebula-browser .workspace-devtools-ai-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 11px; }
+  nebula-browser .workspace-devtools-ai-head strong { color: var(--workspace-accent); }
+  nebula-browser .workspace-devtools-ai-row { display: flex; gap: 6px; }
+  nebula-browser .workspace-devtools-ai-row input, nebula-browser .workspace-devtools-ai-row select { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--workspace-border); border-radius: 8px; background: var(--workspace-input); color: var(--workspace-text); font-size: 11px; }
+  nebula-browser .workspace-devtools-ai-row select { flex: 0 0 110px; }
+  nebula-browser .workspace-devtools-ai-output { margin: 0; max-height: 180px; overflow: auto; padding: 8px; border: 1px solid var(--workspace-border); border-radius: 8px; background: var(--workspace-input); color: var(--workspace-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; white-space: pre-wrap; word-break: break-word; }
   nebula-browser .workspace-devtools-logs { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--workspace-border); border-radius: 10px; background: var(--workspace-surface); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
   nebula-browser .workspace-devtools-log { white-space: pre-wrap; word-break: break-word; padding: 3px 6px; border-radius: 6px; }
   nebula-browser .workspace-devtools-log[data-level="warn"] { color: #fbbf24; }

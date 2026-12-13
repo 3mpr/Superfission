@@ -39,6 +39,8 @@ import * as accentPalettes from '../src/utils/features/accentPalettes.ts';
 import * as newTabPersonalization from '../src/utils/features/newTabPersonalization.ts';
 import * as fontCustomization from '../src/utils/features/fontCustomization.ts';
 import * as motionPrefs from '../src/utils/features/motionPrefs.ts';
+import * as aiElementCode from '../src/utils/features/aiElementCode.ts';
+import * as aiPartner from '../src/utils/aiPartner.ts';
 import * as tilingLayouts from '../src/utils/features/tilingLayouts.ts';
 import * as taskManager from '../src/utils/features/taskManager.ts';
 import * as devtools from '../src/utils/features/devtools.ts';
@@ -248,6 +250,8 @@ async function startWorkspace(xml, route) {
 		'./features/newTabPersonalization': newTabPersonalization,
 		'./features/fontCustomization': fontCustomization,
 		'./features/motionPrefs': motionPrefs,
+		'./features/aiElementCode': aiElementCode,
+		'./aiPartner': aiPartner,
 		'./features/tilingLayouts': tilingLayouts,
 		'./features/taskManager': taskManager,
 		'./features/devtools': devtools,

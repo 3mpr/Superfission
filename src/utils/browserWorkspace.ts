@@ -87,6 +87,8 @@ import { parseAnimatedBackgroundSettings, buildAnimatedBackgroundCss, ANIMATED_B
 import { parseWallpaperSetting, getWallpaperPreset, wallpaperCssForUrl } from "./features/wallpapers";
 import { sanitizeCustomCss, wrapScopedCss, CUSTOM_CSS_STORAGE_KEY, CUSTOM_CSS_STYLE_ID } from "./features/customCss";
 import { parseNewTabSettings, greetingForHour, formatClock } from "./features/newTabPersonalization";
+import { buildElementCodeMessages, extractGeneratedCode, sanitizeElementCodeKind, sanitizeElementCodePrompt, sanitizeElementCodeContext, type ElementCodeKind } from "./features/aiElementCode";
+import { AI_PARTNER } from "./aiPartner";
 import type { CdpTargetAdapter } from "./extensions/cdp";
 import {
     assembleTabMediaStream,
@@ -597,6 +599,8 @@ export function defineBrowserWorkspace(): void {
         private devtoolsSelectedElement: Element | null = null;
         private devtoolsSelectedIndex = -1;
         private devtoolsSelectedNetworkIndex = -1;
+        private devtoolsAiCode = "";
+        private devtoolsAiKind: ElementCodeKind = "css";
         private devtoolsPasteAllowed = false;
         private devtoolsPasteWarned = false;
         private pendingTabMessages = new Map<string, { resolve: (value: unknown) => void; reject: (err: Error) => void; sourceWin: Window; timer: ReturnType<typeof setTimeout> }>();
@@ -11773,6 +11777,188 @@ export function defineBrowserWorkspace(): void {
             }
         }
 
+        private setDevtoolsAiStatus(text: string): void {
+            const el = this.querySelector<HTMLElement>("[data-devtools-ai-status]");
+            if (el) el.textContent = text;
+        }
+
+        private devtoolsAiElementContext(): ReturnType<typeof sanitizeElementCodeContext> | null {
+            const tab = this.active();
+            const iframe = tab?.iframe;
+            let el: Element | null = null;
+            try {
+                const selected = this.devtoolsSelectedElement;
+                el = selected && selected.isConnected ? selected : null;
+            } catch {}
+            if (!el) {
+                try { el = iframe?.contentDocument?.body ?? iframe?.contentDocument?.documentElement ?? null; } catch {}
+            }
+            if (!el) return null;
+            const attributes: Record<string, string> = {};
+            try {
+                const attrs = el.attributes;
+                if (attrs) {
+                    for (let i = 0; i < attrs.length; i += 1) {
+                        const attr = attrs[i];
+                        if (attr) attributes[attr.name] = attr.value;
+                    }
+                }
+            } catch {}
+            let url = "";
+            try {
+                url = (tab ? this.unproxyFrameUrl(tab, tab.url, iframe?.contentWindow ?? null) : null) ?? tab?.url ?? "";
+            } catch {
+                url = tab?.url ?? "";
+            }
+            return sanitizeElementCodeContext({
+                tagName: el.tagName,
+                id: el.id || "",
+                className: typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "",
+                attributes,
+                outerHTML: (() => { try { return el.outerHTML ?? ""; } catch { return ""; } })(),
+                text: (() => { try { return el.textContent ?? ""; } catch { return ""; } })(),
+                url,
+            });
+        }
+
+        private async generateDevtoolsAiCode(): Promise<void> {
+            const jp = this.isJapanese();
+            const keyEl = this.querySelector<HTMLInputElement>("[data-devtools-ai-key]");
+            const modelEl = this.querySelector<HTMLInputElement>("[data-devtools-ai-model]");
+            const baseEl = this.querySelector<HTMLInputElement>("[data-devtools-ai-base]");
+            const promptEl = this.querySelector<HTMLInputElement>("[data-devtools-ai-prompt]");
+            const kindEl = this.querySelector<HTMLSelectElement>("[data-devtools-ai-kind]");
+            const apiKey = (keyEl?.value ?? "").trim();
+            const model = (modelEl?.value ?? "").trim();
+            const prompt = sanitizeElementCodePrompt(promptEl?.value ?? "");
+            if (!apiKey) {
+                this.setDevtoolsAiStatus(jp
+                    ? "先にcrax-gptのAPIキーを貼り付けてください（このパネル内のみ保持され、保存されません）。"
+                    : "Paste your crax-gpt API key first — it stays in this panel only and is never saved.");
+                keyEl?.focus();
+                return;
+            }
+            if (!model) {
+                this.setDevtoolsAiStatus(jp
+                    ? "モデルIDを入力してください。AI Chatで「モデルを読み込む」とID一覧が得られます。"
+                    : "Enter a model ID — open AI Chat and use “Load models” to see the IDs available for your key.");
+                modelEl?.focus();
+                return;
+            }
+            const context = this.devtoolsAiElementContext();
+            if (!context) {
+                this.setDevtoolsAiStatus(jp
+                    ? "要素を取得できませんでした。ページタブを開いてください。"
+                    : "No element available — open a page tab first.");
+                return;
+            }
+            const kind = sanitizeElementCodeKind(kindEl?.value);
+            const baseUrl = ((baseEl?.value ?? "").trim() || AI_PARTNER.apiBase).replace(/\/+$/, "");
+            const genBtn = this.querySelector<HTMLButtonElement>("[data-devtools-ai-gen-btn]");
+            if (genBtn) genBtn.disabled = true;
+            this.setDevtoolsAiStatus(jp ? "生成中…" : "Generating…");
+            try {
+                const mod = await import("./aiChat");
+                const client = mod.createAIChatClient();
+                const reply = await client.requestAIChat(
+                    { baseUrl, apiKey, model },
+                    buildElementCodeMessages({ prompt, kind, context }),
+                );
+                const { code } = extractGeneratedCode(reply, kind);
+                if (!code) {
+                    this.setDevtoolsAiStatus(jp
+                        ? "モデルからコードが返ってきませんでした。依頼を言い換えて再試行してください。"
+                        : "The model returned no code — try rephrasing the request.");
+                    return;
+                }
+                this.devtoolsAiCode = code;
+                this.devtoolsAiKind = kind;
+                const output = this.querySelector<HTMLElement>("[data-devtools-ai-output]");
+                if (output) {
+                    output.hidden = false;
+                    output.textContent = code;
+                }
+                const actions = this.querySelector<HTMLElement>("[data-devtools-ai-actions]");
+                if (actions) actions.hidden = false;
+                const applyBtn = this.querySelector<HTMLElement>("[data-devtools-ai-apply-btn]");
+                if (applyBtn) {
+                    applyBtn.textContent = kind === "css"
+                        ? (jp ? "ページにCSSを適用" : "Apply CSS to page")
+                        : kind === "html"
+                            ? (jp ? "要素のHTMLを置換" : "Replace element HTML")
+                            : (jp ? "JavaScriptを実行" : "Run JavaScript");
+                }
+                this.setDevtoolsAiStatus(jp
+                    ? "生成しました。内容を確認してからコピーまたは適用してください。"
+                    : "Generated. Review the code, then copy or apply it.");
+            } catch (error) {
+                const message = error instanceof Error && error.message ? error.message : "";
+                this.setDevtoolsAiStatus(
+                    (jp ? "生成に失敗しました。" : "Generation failed.")
+                    + (message ? ` ${message}` : (jp ? " キー・モデル・ベースURLを確認してください。" : " Check the key, model, and base URL.")),
+                );
+            } finally {
+                if (genBtn) genBtn.disabled = false;
+            }
+        }
+
+        private applyDevtoolsAiCode(): void {
+            const jp = this.isJapanese();
+            const code = this.devtoolsAiCode;
+            if (!code) {
+                this.setDevtoolsAiStatus(jp ? "適用するコードがありません。先に生成してください。" : "Nothing to apply yet — generate code first.");
+                return;
+            }
+            if (this.devtoolsAiKind === "css") {
+                const doc = this.active()?.iframe?.contentDocument;
+                if (!doc) {
+                    this.setDevtoolsAiStatus(jp ? "ページタブがありません。" : "No page tab is open.");
+                    return;
+                }
+                try {
+                    let style = doc.getElementById("sf-ai-generated-css") as HTMLStyleElement | null;
+                    if (!style) {
+                        style = doc.createElement("style");
+                        style.id = "sf-ai-generated-css";
+                        (doc.head ?? doc.documentElement).appendChild(style);
+                    }
+                    style.textContent = code;
+                    this.setDevtoolsAiStatus(jp
+                        ? "CSSをこのタブのページに適用しました（保存されません。元に戻すにはタブを再読み込み）。"
+                        : "CSS applied to this tab's page (not saved anywhere — reload the tab to undo).");
+                } catch {
+                    this.setDevtoolsAiStatus(jp ? "CSSを適用できませんでした。" : "Could not apply the CSS to the page.");
+                }
+                return;
+            }
+            if (this.devtoolsAiKind === "html") {
+                const el = this.devtoolsSelectedElement;
+                let connected = false;
+                try { connected = Boolean(el?.isConnected); } catch {}
+                if (!el || !connected) {
+                    this.setDevtoolsAiStatus(jp
+                        ? "置換する要素が選択されていません。要素を選んでから再生成してください。"
+                        : "No element is selected to replace — select one and generate again.");
+                    return;
+                }
+                try {
+                    el.outerHTML = code;
+                    this.devtoolsSelectedElement = null;
+                    this.devtoolsSelectedIndex = -1;
+                    this.refreshDevtoolsElements();
+                    this.renderDevtoolsElements();
+                    this.setDevtoolsAiStatus(jp ? "要素のHTMLを置換しました。" : "Element HTML replaced.");
+                } catch {
+                    this.setDevtoolsAiStatus(jp ? "HTMLを置換できませんでした。" : "Could not replace the element HTML.");
+                }
+                return;
+            }
+            void this.executeDevtoolsConsole(code);
+            this.setDevtoolsAiStatus(jp
+                ? "JavaScriptをコンソールに送信しました。"
+                : "JavaScript sent to the DevTools console.");
+        }
+
         private handleDevtoolsAction(action: string, target: HTMLElement): void {
             const jp = this.isJapanese();
             switch (action) {
@@ -11821,6 +12007,15 @@ export function defineBrowserWorkspace(): void {
                 case "devtools-scroll-element":
                     try { this.devtoolsSelectedElement?.scrollIntoView({ block: "center" }); } catch {}
                     this.status(jp ? "要素へスクロールしました。" : "Scrolled the element into view.");
+                    break;
+                case "devtools-ai-generate":
+                    void this.generateDevtoolsAiCode();
+                    break;
+                case "devtools-ai-copy":
+                    if (this.devtoolsAiCode) void this.copyTextToClipboard(this.devtoolsAiCode, "Generated code");
+                    break;
+                case "devtools-ai-apply":
+                    this.applyDevtoolsAiCode();
                     break;
                 case "devtools-refresh-network":
                     this.renderDevtoolsNetwork();

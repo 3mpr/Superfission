@@ -34,6 +34,8 @@ import * as accentPalettes from "./features/accentPalettes.ts";
 import * as newTabPersonalization from "./features/newTabPersonalization.ts";
 import * as fontCustomization from "./features/fontCustomization.ts";
 import * as motionPrefs from "./features/motionPrefs.ts";
+import * as aiElementCode from "./features/aiElementCode.ts";
+import * as aiPartner from "./aiPartner.ts";
 import * as tilingLayouts from "./features/tilingLayouts.ts";
 import * as taskManager from "./features/taskManager.ts";
 import * as devtools from "./features/devtools.ts";
@@ -133,6 +135,8 @@ async function fixture(options = {}) {
         "./features/newTabPersonalization": newTabPersonalization,
         "./features/fontCustomization": fontCustomization,
         "./features/motionPrefs": motionPrefs,
+        "./features/aiElementCode": aiElementCode,
+        "./aiPartner": aiPartner,
         "./features/tilingLayouts": tilingLayouts,
         "./features/taskManager": taskManager,
         "./features/devtools": devtools,
