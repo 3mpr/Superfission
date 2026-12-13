@@ -1991,7 +1991,10 @@ test("AI panel agent executor reads, clicks, and fills the proxied tab", async (
         const frameElement = app.state.frames[0]?.element ?? app.query("iframe");
         const doc = frameElement?.contentDocument;
         assert.ok(doc?.body, "proxied iframe should expose a writable document");
-        doc.body.innerHTML = `<button type="button">Agent Click</button><input placeholder="Agent input">`;
+        // Regression fixture for the Google-homepage failure: a huge
+        // stylesheet+script payload must not flood read_tab's text or
+        // push the element refs past the 12000-char tool-output cap.
+        doc.body.innerHTML = `<style>.x{content:"STYLEMARKER";background:red}</style><script>var SCRIPTMARKER=1;</script><button type="button">Agent Click</button><input placeholder="Agent input">`;
         const button = doc.body.querySelector("button");
         const input = doc.body.querySelector("input");
         assert.ok(button && input, "fixture iframe content should contain a button and an input");
@@ -2017,6 +2020,10 @@ test("AI panel agent executor reads, clicks, and fills the proxied tab", async (
         });
         assert.ok(buttonEntry, "read_tab elements should contain the button");
         assert.ok(inputEntry, "read_tab elements should contain the input");
+        assert.equal(read.output?.text?.includes("STYLEMARKER"), false, "read_tab text must exclude stylesheet text");
+        assert.equal(read.output?.text?.includes("SCRIPTMARKER"), false, "read_tab text must exclude script text");
+        assert.equal(inputEntry?.placeholder, "Agent input", "form entries carry their placeholder for identification");
+        assert.ok((read.output?.elements?.[0]?.tag === "input"), "form controls are listed before buttons/links");
         const buttonRef = agentEntryRef(buttonEntry);
         const inputRef = agentEntryRef(inputEntry);
         assert.ok(buttonRef !== undefined && buttonRef !== null && buttonRef !== "", "button element should have a ref");
@@ -2039,6 +2046,24 @@ test("AI panel agent executor reads, clicks, and fills the proxied tab", async (
         assert.ok(!filled.error, `fill should not error: ${filled.error}`);
         assert.equal(input.value, "agent filled");
         assert.ok(inputEvents.includes("agent filled"), "fill should fire an input event");
+
+        // fill + submit (the "search for hi" flow): describe forces approval,
+        // execute fills and submits (Enter fallback without a form ancestor).
+        const enterEvents = [];
+        input.addEventListener("keydown", (event) => { if (event.key === "Enter") enterEvents.push("enter"); });
+        const fillSubmitDescribe = await executeAgentTool(
+            { id: "agent-fill-submit", name: "fill", args: { ...tabArgs, ref: inputRef, value: "hi", submit: true } },
+            "describe",
+        );
+        assert.ok(!fillSubmitDescribe.error, `fill+submit describe should not error: ${fillSubmitDescribe.error}`);
+        assert.equal(fillSubmitDescribe.requiresApproval, true, "fill+submit always needs approval");
+        const filledSubmit = await executeAgentTool(
+            { id: "agent-fill-submit", name: "fill", args: { ...tabArgs, ref: inputRef, value: "hi", submit: true } },
+            "execute",
+        );
+        assert.ok(!filledSubmit.error, `fill+submit should not error: ${filledSubmit.error}`);
+        assert.equal(filledSubmit.output?.submitted, true, "fill+submit reports submission");
+        assert.deepEqual(enterEvents, ["enter"], "fill+submit dispatches Enter when no form submits");
 
         const unknownRef = typeof buttonRef === "number" ? buttonRef + 10000 : `${buttonRef}-missing`;
         const unknown = await executeAgentTool(

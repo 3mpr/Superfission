@@ -76,6 +76,10 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
 					value: {
 						type: 'string',
 						description: 'Text to enter into the referenced field.'
+					},
+					submit: {
+						type: 'boolean',
+						description: 'When true, submit the enclosing form after filling (e.g. press Enter in a search box). Always needs approval.'
 					}
 				},
 				required: ['ref', 'value'],

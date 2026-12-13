@@ -5177,6 +5177,14 @@ export function defineBrowserWorkspace(): void {
             return undefined;
         }
 
+        private agentDecodedUrl(tab: BrowserTab): string {
+            try {
+                return this.unproxyFrameUrl(tab, tab.url, tab.iframe?.contentWindow ?? null) ?? tab.url ?? "";
+            } catch {
+                return tab.url ?? "";
+            }
+        }
+
         private agentHost(url: string): string {
             try { return new URL(url).hostname; } catch { return ""; }
         }
@@ -5274,7 +5282,8 @@ export function defineBrowserWorkspace(): void {
                     const host = this.agentHost(tab.url);
                     const callName = call?.name ?? "";
                     let target: string | undefined;
-                    let requiresApproval = callName === "navigate";
+                    let requiresApproval = callName === "navigate"
+                        || (callName === "fill" && args.submit === true);
                     if (callName === "click" || callName === "fill") {
                         const resolved = this.resolveAgentRef(tab, args);
                         if ("error" in resolved) return { error: resolved.error };
@@ -5336,8 +5345,24 @@ export function defineBrowserWorkspace(): void {
                     });
                     const refs = new Map<number, Element>();
                     const fingerprints = new Map<number, string>();
-                    const elements: Array<{ ref: number; tag: string; text: string; type?: string; href?: string }> = [];
-                    for (const [index, el] of visible.slice(0, 80).entries()) {
+                    const elements: Array<{ ref: number; tag: string; text: string; label?: string; name?: string; placeholder?: string; type?: string; href?: string }> = [];
+                    // Form controls first (so the search box survives the cap),
+                    // then buttons, then links — document order within each
+                    // group. The old flat slice plus a 12000-char text field
+                    // meant the refs were truncated away before the model
+                    // ever saw them (tools truncate output at 12000 chars total).
+                    const groupOf = (el: Element): number => {
+                        const tag = el.tagName.toLowerCase();
+                        if (tag === "input" || tag === "textarea" || tag === "select" || el.hasAttribute?.("contenteditable")) return 0;
+                        if (tag === "button" || el.getAttribute?.("role") === "button") return 1;
+                        return 2;
+                    };
+                    const ordered = [
+                        ...visible.filter((el) => groupOf(el) === 0),
+                        ...visible.filter((el) => groupOf(el) === 1),
+                        ...visible.filter((el) => groupOf(el) === 2),
+                    ];
+                    for (const [index, el] of ordered.slice(0, 60).entries()) {
                         const ref = index + 1;
                         refs.set(ref, el);
                         fingerprints.set(ref, this.agentFingerprint(el));
@@ -5346,29 +5371,45 @@ export function defineBrowserWorkspace(): void {
                         } catch {}
                         const elAny = el as unknown as Record<string, unknown>;
                         const tag = el.tagName.toLowerCase();
-                        const entry: { ref: number; tag: string; text: string; type?: string; href?: string } = {
+                        const entry: { ref: number; tag: string; text: string; label?: string; name?: string; placeholder?: string; type?: string; href?: string } = {
                             ref,
                             tag,
                             text: this.agentElementText(el),
                         };
+                        const ariaLabel = el.getAttribute?.("aria-label") ?? "";
+                        if (ariaLabel) entry.label = ariaLabel.slice(0, 60);
+                        const nameAttr = (typeof elAny.name === "string" && elAny.name) || el.getAttribute?.("name") || "";
+                        if (nameAttr && groupOf(el) === 0) entry.name = String(nameAttr).slice(0, 60);
+                        const placeholder = (typeof elAny.placeholder === "string" && elAny.placeholder) || el.getAttribute?.("placeholder") || "";
+                        if (placeholder) entry.placeholder = String(placeholder).slice(0, 60);
                         if (tag === "input" && typeof elAny.type === "string" && elAny.type) entry.type = elAny.type;
                         if (tag === "a") {
                             const href = typeof elAny.href === "string" && elAny.href ? elAny.href : el.getAttribute("href") ?? "";
-                            if (href) entry.href = href;
+                            if (href) entry.href = (this.unproxyFrameUrl(tab, href, tab.iframe?.contentWindow ?? null) ?? href).slice(0, 300);
                         }
                         elements.push(entry);
                     }
                     tab.agentRefs = refs;
                     tab.agentFingerprints = fingerprints;
-                    const body = doc.body as (HTMLElement & { innerText?: string }) | null;
-                    const rawBodyText = typeof body?.innerText === "string" ? body.innerText : body?.textContent ?? "";
+                    // Visible text only: clone the body without script/style/
+                    // template/svg subtrees. Raw textContent of script-heavy
+                    // pages (Google especially) is mostly stylesheet text,
+                    // which floods the context and pushes refs past the cap.
+                    let text = "";
+                    try {
+                        const clone = doc.body?.cloneNode(true) as HTMLElement | null;
+                        clone?.querySelectorAll?.("script,style,noscript,template,svg,iframe,[hidden]").forEach((node) => { try { node.remove(); } catch {} });
+                        text = String(clone?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 3000);
+                    } catch { text = ""; }
                     const title = doc.title?.trim() ? doc.title.trim() : tab.title;
-                    const url = tab.url || doc.URL || doc.location?.href || "";
+                    const url = this.agentDecodedUrl(tab) || doc.URL || "";
                     return {
                         tabId: tab.id,
                         url,
                         title,
-                        output: { url, title, text: String(rawBodyText ?? "").trim().slice(0, 12000), elements },
+                        // elements BEFORE text: tool output is truncated at
+                        // 12000 chars from the tail, so refs must come first.
+                        output: { url, title, elements, text },
                     };
                 }
                 if (name === "click") {
@@ -5391,7 +5432,7 @@ export function defineBrowserWorkspace(): void {
                         tabId: tab.id,
                         url: tab.url,
                         title: tab.title,
-                        output: { clicked: resolved.ref, url: tab.url, title: tab.title },
+                        output: { clicked: resolved.ref, url: this.agentDecodedUrl(tab), title: tab.title },
                     };
                 }
                 if (name === "fill") {
@@ -5452,12 +5493,32 @@ export function defineBrowserWorkspace(): void {
                         if (!inserted) (el as HTMLElement).textContent = value;
                         this.dispatchAgentEvent(el, "input");
                     }
+                    let submitted = false;
+                    if (args.submit === true) {
+                        try {
+                            const form = (elAny.form as HTMLFormElement | undefined) ?? el.closest?.("form");
+                            if (form && typeof form.requestSubmit === "function") {
+                                form.requestSubmit();
+                                submitted = true;
+                            }
+                        } catch {}
+                        if (!submitted) {
+                            try {
+                                const view = el.ownerDocument?.defaultView as (Window & { KeyboardEvent?: typeof KeyboardEvent }) | null | undefined;
+                                const KeyCtor = view?.KeyboardEvent ?? KeyboardEvent;
+                                for (const type of ["keydown", "keypress", "keyup"]) {
+                                    el.dispatchEvent(new KeyCtor(type, { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+                                }
+                                submitted = true;
+                            } catch {}
+                        }
+                    }
                     this.agentDescribes.delete(String(call.id ?? ""));
                     return {
                         tabId: tab.id,
-                        url: tab.url,
+                        url: this.agentDecodedUrl(tab),
                         title: tab.title,
-                        output: { filled: resolved.ref },
+                        output: submitted ? { filled: resolved.ref, submitted: true } : { filled: resolved.ref },
                     };
                 }
                 if (name === "scroll") {
@@ -5488,7 +5549,7 @@ export function defineBrowserWorkspace(): void {
                         tabId: tab.id,
                         url: tab.url,
                         title: tab.title,
-                        output: { scrollY: win.scrollY },
+                        output: { scrollY: win.scrollY, url: this.agentDecodedUrl(tab) },
                     };
                 }
                 if (name === "navigate") {
