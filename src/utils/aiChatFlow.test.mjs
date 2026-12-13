@@ -53,7 +53,13 @@ test("AI chat UI discovers models and sends a conversation through the real Wisp
     try {
         await load("./proxyContext-ready");
         await load("./agentTools");
+        await load("./features/chatStreamParse");
         await load("./aiChat");
+        await load("./features/chatMarkdown");
+        await load("./features/agentTimeline");
+        await load("./features/composerState");
+        await load("./features/chatScroll");
+        await load("./features/agentStatus");
         const workspace = await load("./aiChatWorkspace");
         workspace.defineAIChat();
         await settle();
@@ -83,7 +89,9 @@ test("AI chat UI discovers models and sends a conversation through the real Wisp
         assert.equal(requests[1].url, "https://gpt.crax.lol/v1/chat/completions");
         const payload = JSON.parse(requests[2].init.body);
         assert.equal(payload.model, "test-chat-model");
-        assert.equal(payload.stream, false);
+        // Chat now streams by default; the fake endpoint answers plain JSON,
+        // which the streaming client falls back to parsing as a normal reply.
+        assert.equal(payload.stream, true);
         assert.deepEqual(payload.messages, [
             { role: "user", content: "First message" },
             { role: "assistant", content: "A reply received through Wisp." },

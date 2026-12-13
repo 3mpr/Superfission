@@ -4,6 +4,11 @@ import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
 import { JSDOM } from "jsdom";
+import * as chatMarkdown from "./features/chatMarkdown.ts";
+import * as agentTimeline from "./features/agentTimeline.ts";
+import * as composerState from "./features/composerState.ts";
+import * as chatScroll from "./features/chatScroll.ts";
+import * as agentStatus from "./features/agentStatus.ts";
 
 const source = await readFile(new URL("./aiChatWorkspace.ts", import.meta.url), "utf8");
 const component = await readFile(new URL("../components/AIChat.astro", import.meta.url), "utf8");
@@ -61,6 +66,11 @@ async function fixture(options = {}) {
                 return options.turns ? options.turns(connection, messages, tools, signal) : Promise.resolve({ content: "Done", toolCalls: [] });
             },
         },
+        "./features/chatMarkdown": chatMarkdown,
+        "./features/agentTimeline": agentTimeline,
+        "./features/composerState": composerState,
+        "./features/chatScroll": chatScroll,
+        "./features/agentStatus": agentStatus,
         "./agentTools": {
             AGENT_TOOLS: [
                 { type: "function", function: { name: "click", description: "Click an element by ref.", parameters: { type: "object", properties: { ref: { type: "integer" } }, required: ["ref"], additionalProperties: false } } },
@@ -368,7 +378,7 @@ test("safe transport errors expose actionable authentication and rate-limit feed
     } finally { app.close(); }
 });
 
-test("manual-model sends include only successful history and render both roles literally", async () => {
+test("manual-model sends include only successful history and render both roles safely as Markdown", async () => {
     const prompt = '<img src=x onerror="alert(1)">\n**not Markdown**';
     const response = '<script>alert("unsafe")</script>\n[link](javascript:alert(1))';
     const app = await fixture({ chat: async () => response });
@@ -379,8 +389,16 @@ test("manual-model sends include only successful history and render both roles l
         assert.equal(app.state.models.length, 0);
         assert.deepEqual(app.state.chats[0].connection, { baseUrl: "https://api.example/v1", apiKey: "trim-this-key", model: "manual-model" });
         assert.deepEqual(app.state.chats[0].messages, [{ role: "user", content: prompt }]);
-        assert.deepEqual(contents(app), [prompt, response]);
-        assert.equal(app.query("[data-thread] img, [data-thread] script, [data-thread] a, [data-thread] strong"), null);
+        // Markdown is rendered (emphasis becomes <strong>, paragraphs split),
+        // but raw HTML and javascript: links stay inert text — no elements are
+        // created from them. textContent therefore drops the ** markers and
+        // the paragraph-joining newline.
+        assert.deepEqual(contents(app), [
+            '<img src=x onerror="alert(1)">not Markdown',
+            '<script>alert("unsafe")</script>[link](javascript:alert(1))',
+        ]);
+        assert.equal(app.query("[data-thread] img, [data-thread] script, [data-thread] a"), null);
+        assert.ok(app.query("[data-thread] strong"), "markdown emphasis renders as <strong>");
         assert.equal(app.query("[data-message]").value, "");
         assert.equal(app.query("[data-empty]").hidden, true);
         assert.equal(app.query("[data-thread]").scrollTop, 240);
@@ -958,6 +976,44 @@ test("agent mode prompts once when this tab is allowed for repeated identical ac
         );
         assert.deepEqual(contents(app), ["Click the button twice", "Called click", "\"clicked\"", "Called click", "\"clicked\"", "Clicked both."]);
         assertBusy(app, false);
+    } finally { app.close(); }
+});
+
+test("composer sends on Enter but not Shift+Enter, and committed tool calls render as blocks", async () => {
+    let turn = 0;
+    const app = await fixture({
+        turns: async () => (++turn === 1
+            ? { content: null, toolCalls: [{ id: "c1", name: "click", args: { ref: 3 } }] }
+            : { content: "Clicked it.", toolCalls: [] }),
+    });
+    try {
+        await app.configure();
+        // Shift+Enter inserts a newline instead of sending.
+        app.query("[data-message]").value = "draft";
+        app.query("[data-message]").dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
+        await settle();
+        assert.equal(app.state.turns.length, 0, "Shift+Enter must not send");
+
+        // Agent flow completes through the approval banner.
+        await app.setAgentMode(true);
+        app.setAgentExecutor(async (call, phase) => (phase === "describe"
+            ? { tabId: "tab-1", url: "https://example.com/page", host: "example.com", target: 'button "Submit"' }
+            : { tabId: "tab-1", url: "https://example.com/page", output: "clicked" }));
+        app.query("[data-message]").value = "Please click the submit button";
+        app.query("[data-message]").dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        const banner = await waitForApprovalBanner(app);
+        assert.ok(banner, "approval banner appeared after Enter-to-send");
+        await app.click("agent-allow-once");
+        await settle();
+        await settle();
+        const block = app.query(".ai-toolcall");
+        assert.ok(block, "committed tool call renders as a block");
+        assert.equal(block.querySelector(".ai-toolcall-name").textContent, "click");
+        assert.match(block.querySelector(".ai-toolcall-args").textContent, /ref=3/);
+        assert.equal(block.querySelector(".ai-toolcall-status").dataset.state, "done");
+        assert.match(block.querySelector(".ai-toolcall-result").textContent, /"clicked"/);
+        assert.equal(app.query("[data-agent-live]").hidden, true, "live step region cleared after commit");
+        assert.deepEqual(contents(app), ["Please click the submit button", "Called click", "\"clicked\"", "Clicked it."]);
     } finally { app.close(); }
 });
 

@@ -1,4 +1,9 @@
 import type { BareCompatibleClient } from '@mercuryworkshop/proxy-transports';
+import {
+	assembleStreamedTurn,
+	createChatStreamParser,
+	type ChatStreamEvent
+} from './features/chatStreamParse';
 import { waitForProxyController } from './proxyContext-ready';
 
 export type AIConnection = {
@@ -482,6 +487,89 @@ async function readBoundedJson(response: Response, operation: Operation) {
 	}
 }
 
+/**
+ * Streaming counterpart of `readBoundedJson`: reads an SSE response
+ * body incrementally under the same `MAX_BODY_BYTES` bound (an
+ * oversized `Content-Length` is rejected up front, and the running
+ * byte count is checked before each chunk is decoded, so memory
+ * stays bounded by the cap plus one chunk). Bytes are decoded with a
+ * streaming `TextDecoder` (fatal, like `readBoundedJson`, so invalid
+ * UTF-8 is an invalid-response error rather than replacement text)
+ * and fed to `createChatStreamParser`. Every collected event is
+ * returned for assembly; content events are additionally reported
+ * through `onDelta` as they arrive, in order.
+ */
+async function readBoundedSse(
+	response: Response,
+	operation: Operation,
+	onDelta: AIChatStreamHandler
+): Promise<ChatStreamEvent[]> {
+	if (!response.body) {
+		throw new AIChatError(ERRORS.invalidResponse);
+	}
+	const length = response.headers.get('content-length');
+	if (length && /^\d+$/.test(length) && Number(length) > MAX_BODY_BYTES) {
+		throw new AIChatError(ERRORS.largeResponse);
+	}
+	const reader = response.body.getReader();
+	const removeCancellation = operation.onCancel(() => reader.cancel());
+	const parser = createChatStreamParser();
+	const decoder = new TextDecoder('utf-8', { fatal: true });
+	const events: ChatStreamEvent[] = [];
+	let bytes = 0;
+	const collect = (incoming: ChatStreamEvent[]): void => {
+		for (const event of incoming) {
+			events.push(event);
+			if (event.type === 'content' && event.text) {
+				operation.check();
+				onDelta({ text: event.text });
+				operation.check();
+			}
+		}
+	};
+	try {
+		while (true) {
+			let chunk: ReadableStreamReadResult<Uint8Array>;
+			try {
+				chunk = await operation.wait(() => reader.read());
+			} catch {
+				operation.check();
+				throw new AIChatError(ERRORS.network);
+			}
+			const { done, value } = chunk;
+			if (done) break;
+			if (!(value instanceof Uint8Array)) {
+				throw new AIChatError(ERRORS.invalidResponse);
+			}
+			if (bytes + value.byteLength > MAX_BODY_BYTES) {
+				throw new AIChatError(ERRORS.largeResponse);
+			}
+			bytes += value.byteLength;
+			let text: string;
+			try {
+				text = decoder.decode(value, { stream: true });
+			} catch {
+				throw new AIChatError(ERRORS.invalidResponse);
+			}
+			if (text) collect(parser.push(text));
+		}
+		let tail: string;
+		try {
+			tail = decoder.decode();
+		} catch {
+			throw new AIChatError(ERRORS.invalidResponse);
+		}
+		if (tail) collect(parser.push(tail));
+		collect(parser.finish());
+		operation.check();
+		return events;
+	} finally {
+		removeCancellation();
+		bestEffort(() => reader.cancel());
+		bestEffort(() => reader.releaseLock());
+	}
+}
+
 function httpError(status: number): AIChatError {
 	if (status === 401) {
 		return new AIChatError(
@@ -629,6 +717,22 @@ function timeoutOption(value: number | undefined, fallback: number): number {
 }
 
 /**
+ * One content delta from a streamed chat completion: `{ text }` is the
+ * text of a single provider content event, in stream order. Tool-call
+ * fragments and `done` markers never invoke the handler. For a
+ * non-SSE (plain JSON) response exactly one delta is emitted with the
+ * full content when the parsed turn has content, and none otherwise.
+ * If the handler is not a function (untyped callers) it is treated as
+ * a no-op; if it throws, the stream is abandoned and the error is
+ * sanitized like any other request failure (see `createAIChatClient`).
+ */
+export type AIChatStreamDelta = {
+	text: string;
+};
+
+export type AIChatStreamHandler = (delta: AIChatStreamDelta) => void;
+
+/**
  * Dependency injection is only for testing; production uses the existing page's
  * BareCompatibleClient. There is deliberately no native fetch or retry path.
  *
@@ -721,6 +825,143 @@ export function createAIChatClient(options: AIChatClientOptions = {}) {
 		}
 	}
 
+	/**
+	 * Streaming counterpart of `requestJson` for a chat-completions
+	 * body already built with `stream: true`. The readiness, deadline,
+	 * cancellation, redirect, and error plumbing mirrors `requestJson`
+	 * exactly, as do the request headers. When the response is
+	 * `text/event-stream` the body is read incrementally (see
+	 * `readBoundedSse`) and the collected events are assembled with
+	 * `assembleStreamedTurn`, then mapped onto `parseChatTurn`'s
+	 * result shape: whitespace-only content becomes `null`, and a
+	 * stream with neither usable content nor a named tool call is an
+	 * invalid-chat error. Any other 2xx content type takes the
+	 * existing bounded-JSON path (`readBoundedJson` +
+	 * `parseChatTurn`) and emits a single content delta with the full
+	 * content when the turn has one.
+	 */
+	async function requestStreamedChatTurn(
+		connection: { baseUrl: string; apiKey: string },
+		body: string,
+		signal: AbortSignal | undefined,
+		onDelta: AIChatStreamHandler
+	): Promise<AIChatTurn> {
+		const operation = createOperation(signal, readyTimeoutMs);
+		try {
+			const win = getWindow();
+			if (!win) throw new AIChatError(ERRORS.proxyUnavailable);
+			try {
+				await operation.wait(() => waitForController(win, readyTimeoutMs));
+			} catch {
+				operation.check();
+				throw new AIChatError(ERRORS.proxyReady);
+			}
+			operation.check();
+			const client = (
+				win as unknown as { client?: Pick<BareCompatibleClient, 'fetch'> }
+			).client;
+			if (!client || typeof client.fetch !== 'function') {
+				throw new AIChatError(ERRORS.proxyUnavailable);
+			}
+			operation.phase(requestTimeoutMs, ERRORS.requestTimeout);
+			const headers: [string, string][] = [
+				['Authorization', `Bearer ${connection.apiKey}`],
+				['Accept', 'application/json'],
+				['Content-Type', 'application/json']
+			];
+			const response = await operation.wait(
+				async () => {
+					try {
+						return await client.fetch(`${connection.baseUrl}/chat/completions`, {
+							method: 'POST',
+							headers,
+							body,
+							// As in requestJson: never let the transport follow a
+							// redirect while reusing Authorization.
+							redirect: 'error'
+						});
+					} catch {
+						operation.check();
+						throw new AIChatError(ERRORS.network);
+					}
+				},
+				cancelResponse
+			);
+			const removeCancellation = operation.onCancel(() => cancelResponse(response));
+			try {
+				const status = response.status;
+				if (!Number.isInteger(status) || status < 100 || status > 599) {
+					throw new AIChatError(ERRORS.invalidResponse);
+				}
+				if (response.redirected || (status >= 300 && status < 400)) {
+					throw new AIChatError(ERRORS.redirect);
+				}
+				if (status < 200 || status >= 300) throw httpError(status);
+				const contentType = response.headers.get('content-type') || '';
+				if (/\btext\/event-stream\b/i.test(contentType)) {
+					const events = await readBoundedSse(response, operation, onDelta);
+					operation.check();
+					const assembled = assembleStreamedTurn(events);
+					const toolCalls: AIToolCall[] = assembled.toolCalls.map(call => ({
+						id: call.id,
+						name: call.name,
+						args: call.args
+					}));
+					const content = assembled.content.trim() ? assembled.content : null;
+					if (!content && toolCalls.length === 0) {
+						throw new AIChatError(ERRORS.invalidChat);
+					}
+					operation.check();
+					return { content, toolCalls };
+				}
+				const value = await readBoundedJson(response, operation);
+				operation.check();
+				const turn = parseChatTurn(value);
+				operation.check();
+				if (turn.content) {
+					onDelta({ text: turn.content });
+					operation.check();
+				}
+				return turn;
+			} finally {
+				removeCancellation();
+				cancelResponse(response);
+			}
+		} catch (error) {
+			operation.check();
+			if (error instanceof AIChatError) throw error;
+			throw new AIChatError(ERRORS.network);
+		} finally {
+			operation.dispose();
+		}
+	}
+
+	async function requestChatTurnStream(
+		connection: AIConnection,
+		messages: AIMessage[],
+		tools: readonly unknown[] | null | undefined,
+		onDelta: AIChatStreamHandler,
+		signal: AbortSignal | undefined
+	): Promise<AIChatTurn> {
+		checkAbort(signal);
+		const validated = validateConnection(connection);
+		const model = modelName(connection.model);
+		if (!model) throw new AIChatError(ERRORS.model);
+		const payload: Record<string, unknown> = {
+			model,
+			messages: validateMessages(messages),
+			stream: true
+		};
+		if (Array.isArray(tools) && tools.length > 0) {
+			payload.tools = tools;
+			payload.tool_choice = 'auto';
+		}
+		const body = JSON.stringify(payload);
+		const handler: AIChatStreamHandler =
+			typeof onDelta === 'function' ? onDelta : () => {};
+		return requestStreamedChatTurn(validated, body, signal, handler);
+	}
+
 	async function requestChatTurn(
 		connection: AIConnection,
 		messages: AIMessage[],
@@ -804,6 +1045,43 @@ export function createAIChatClient(options: AIChatClientOptions = {}) {
 				effectiveTools as readonly unknown[] | null | undefined,
 				effectiveSignal as AbortSignal | undefined
 			);
+		},
+		async requestAIChatStream(
+			connection: AIConnection,
+			messages: AIMessage[],
+			onDelta: AIChatStreamHandler,
+			signal?: AbortSignal
+		): Promise<string> {
+			const turn = await requestChatTurnStream(
+				connection,
+				messages,
+				undefined,
+				onDelta,
+				signal
+			);
+			return turn.content ?? '';
+		},
+		async requestAIChatTurnStream(
+			connection: AIConnection,
+			messages: AIMessage[],
+			tools?: readonly unknown[] | AbortSignal | null,
+			onDelta?: AIChatStreamHandler,
+			signal?: AbortSignal
+		): Promise<AIChatTurn> {
+			// Tolerate a signal passed in the tools position by untyped callers.
+			let effectiveTools: unknown = tools;
+			let effectiveSignal: unknown = signal;
+			if (isAbortSignalLike(effectiveTools)) {
+				if (effectiveSignal === undefined) effectiveSignal = effectiveTools;
+				effectiveTools = undefined;
+			}
+			return requestChatTurnStream(
+				connection,
+				messages,
+				effectiveTools as readonly unknown[] | null | undefined,
+				onDelta as AIChatStreamHandler,
+				effectiveSignal as AbortSignal | undefined
+			);
 		}
 	};
 }
@@ -833,4 +1111,29 @@ export async function requestAIChatTurn(
 	signal?: AbortSignal
 ): Promise<AIChatTurn> {
 	return defaultClient.requestAIChatTurn(connection, messages, tools, signal);
+}
+
+export async function requestAIChatStream(
+	connection: AIConnection,
+	messages: AIMessage[],
+	onDelta: AIChatStreamHandler,
+	signal?: AbortSignal
+): Promise<string> {
+	return defaultClient.requestAIChatStream(connection, messages, onDelta, signal);
+}
+
+export async function requestAIChatTurnStream(
+	connection: AIConnection,
+	messages: AIMessage[],
+	tools?: readonly unknown[] | AbortSignal | null,
+	onDelta?: AIChatStreamHandler,
+	signal?: AbortSignal
+): Promise<AIChatTurn> {
+	return defaultClient.requestAIChatTurnStream(
+		connection,
+		messages,
+		tools,
+		onDelta,
+		signal
+	);
 }

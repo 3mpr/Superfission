@@ -1,4 +1,9 @@
-import { AIChatError, fetchAIModels, requestAIChat, requestAIChatTurn, type AIConnection, type AIMessage } from "./aiChat";
+import { AIChatError, fetchAIModels, requestAIChat, requestAIChatTurn, requestAIChatStream, requestAIChatTurnStream, type AIConnection, type AIMessage } from "./aiChat";
+import { renderChatMarkdown } from "./features/chatMarkdown";
+import { formatToolArgs, startToolStep, completeToolStep, failToolStep, denyToolStep, type AgentStep } from "./features/agentTimeline";
+import { shouldSendOnEnter, computeComposerRows } from "./features/composerState";
+import { isNearBottom, nextScrollTopOnAppend } from "./features/chatScroll";
+import { formatAgentStatus, spinnerFrameAt, shortenModelLabel, buildApprovalCopy, type AgentActivity, type AgentApprovalRisk } from "./features/agentStatus";
 import { AGENT_SYSTEM_PROMPT, AGENT_TOOLS, getAgentExecutor, isDestructiveText, summarizeToolCall, truncateToolOutput } from "./agentTools";
 
 interface PendingOperation {
@@ -33,6 +38,11 @@ export function defineAIChat(): void {
         private pendingImages: string[] = [];
         private approvedTabs = new Set<string>();
         private pendingApproval?: (decision: AgentApprovalDecision) => void;
+        private agentSteps: AgentStep[] = [];
+        private agentStepCounter = 0;
+        private operationStartedAt = 0;
+        private streamPlaceholder?: HTMLElement;
+        private liveStreamText = "";
         // The agent executor is looked up through the agentTools WeakMap
         // registry (never a DOM property) so same-origin proxied page
         // scripts cannot reach it.
@@ -86,7 +96,16 @@ export function defineAIChat(): void {
                 input.addEventListener("change", changed, { signal });
             }
             this.element<HTMLTextAreaElement>("[data-message]").addEventListener("input", (event) => {
-                (event.target as HTMLTextAreaElement).setCustomValidity("");
+                const target = event.target as HTMLTextAreaElement;
+                target.setCustomValidity("");
+                const cols = Math.max(16, Math.floor((target.clientWidth || 560) / 7));
+                target.rows = computeComposerRows(target.value, { cols });
+            }, { signal });
+            this.element<HTMLTextAreaElement>("[data-message]").addEventListener("keydown", (event) => {
+                if (shouldSendOnEnter(event)) {
+                    event.preventDefault();
+                    void this.send();
+                }
             }, { signal });
             // The browser workspace attaches captured tab images here
             // (property queue before connect, event afterwards).
@@ -115,6 +134,7 @@ export function defineAIChat(): void {
                 this.applyLensQuery(detail);
             }, { signal });
             this.renderAttachments();
+            this.updateModelPill();
             // Full-document navigation can put this page in the back/forward
             // cache without disconnecting its custom element. Do not revive a
             // previous page's credentials or conversation when it is restored.
@@ -134,6 +154,9 @@ export function defineAIChat(): void {
             this.pendingImages = [];
             this.approvedTabs.clear();
             this.hideApproval();
+            this.agentSteps = [];
+            this.liveStreamText = "";
+            this.renderLiveSteps();
             const key = this.element<HTMLInputElement>("[data-api-key]");
             key.value = "";
             key.defaultValue = "";
@@ -160,6 +183,7 @@ export function defineAIChat(): void {
             const previous = this.connection;
             if (previous && next.baseUrl === previous.baseUrl && next.apiKey === previous.apiKey && next.model === previous.model) return;
             this.connection = next;
+            this.updateModelPill();
             this.cancelOperation();
             if (!previous || next.baseUrl !== previous.baseUrl || next.apiKey !== previous.apiKey) {
                 // Never carry a conversation or another provider's model list to new credentials.
@@ -184,6 +208,7 @@ export function defineAIChat(): void {
                 const input = this.element<HTMLInputElement>(selector);
                 input.setCustomValidity(input.value.trim() ? "" : message);
                 if (!input.reportValidity()) {
+                    try { (this.querySelector<HTMLDetailsElement>("[data-connection-details]") as HTMLDetailsElement | null)?.setAttribute("open", ""); } catch {}
                     this.status("Check your connection settings before continuing.", true);
                     return;
                 }
@@ -198,6 +223,7 @@ export function defineAIChat(): void {
         private begin(kind: PendingOperation["kind"], connection: AIConnection): PendingOperation {
             const operation = { kind, connection, controller: new AbortController() };
             this.operation = operation;
+            this.operationStartedAt = Date.now();
             this.busy(true);
             return operation;
         }
@@ -217,6 +243,7 @@ export function defineAIChat(): void {
             if (this.operation !== operation) return;
             this.operation = undefined;
             this.busy(false);
+            this.clearLiveSteps();
             if (operation.kind === "chat" && this.isConnected) this.element("[data-message]").focus();
         }
 
@@ -255,6 +282,7 @@ export function defineAIChat(): void {
                     input.setCustomValidity("");
                 }
                 this.connection = this.readConnection();
+                this.updateModelPill();
                 this.status(models.length ? `Loaded ${models.length} ${models.length === 1 ? "model" : "models"}. You can also enter a model ID manually.` : "No models were returned. Enter a model ID manually to continue.");
             } catch (error) {
                 if (this.current(operation)) {
@@ -304,7 +332,25 @@ export function defineAIChat(): void {
                     firstNewMessage += 1;
                 }
                 if (!agentMode) {
-                    const response = await requestAIChat(connection, history, operation.controller.signal);
+                    let response: string;
+                    if (typeof requestAIChatStream === "function") {
+                        const placeholder = this.appendStreamPlaceholder();
+                        let streamed = "";
+                        try {
+                            response = await requestAIChatStream(connection, history, (delta) => {
+                                streamed += delta.text;
+                                this.updateStreamPlaceholder(streamed);
+                            }, operation.controller.signal);
+                        } catch (error) {
+                            placeholder.remove();
+                            this.streamPlaceholder = undefined;
+                            throw error;
+                        }
+                        placeholder.remove();
+                        this.streamPlaceholder = undefined;
+                    } else {
+                        response = await requestAIChat(connection, history, operation.controller.signal);
+                    }
                     if (!this.current(operation)) return;
                     // Only commit complete pairs. Failed or stopped drafts stay retryable, without duplicate turns.
                     this.messages.push({ role: "user", content: userContent }, { role: "assistant", content: response });
@@ -336,6 +382,9 @@ export function defineAIChat(): void {
         }
 
         private async runAgentLoop(operation: PendingOperation, connection: AIConnection, history: AIMessage[]): Promise<boolean> {
+            this.agentSteps = [];
+            this.liveStreamText = "";
+            this.renderLiveSteps();
             for (let round = 0; round < 10; round++) {
                 if (!this.current(operation)) return false;
                 if (!this.agentEnabled()) {
@@ -345,8 +394,17 @@ export function defineAIChat(): void {
                     this.hideApproval();
                     return false;
                 }
-                this.status(round === 0 ? "Waiting for a response through Wisp…" : `Working… (round ${round + 1})`);
-                const turn = await requestAIChatTurn(connection, history, AGENT_TOOLS, operation.controller.signal);
+                this.setActivityStatus({ phase: "thinking", round: round + 1, maxRounds: 10 });
+                let turn: Awaited<ReturnType<typeof requestAIChatTurn>>;
+                if (typeof requestAIChatTurnStream === "function") {
+                    turn = await requestAIChatTurnStream(connection, history, AGENT_TOOLS, (delta) => {
+                        this.liveStreamText = (this.liveStreamText + delta.text).slice(-4000);
+                        this.renderLiveSteps();
+                    }, operation.controller.signal);
+                } else {
+                    turn = await requestAIChatTurn(connection, history, AGENT_TOOLS, operation.controller.signal);
+                }
+                this.liveStreamText = "";
                 if (!this.current(operation)) return false;
                 const toolCalls = turn.toolCalls ?? [];
                 const assistant: AIMessage = {
@@ -375,7 +433,17 @@ export function defineAIChat(): void {
                         this.hideApproval();
                         return false;
                     }
-                    this.status(`Running ${call.name}…`);
+                    this.setActivityStatus({ phase: "tool", toolName: call.name, round: round + 1, maxRounds: 10 });
+                    this.agentSteps = startToolStep(this.agentSteps, {
+                        toolName: call.name,
+                        summary: summarizeToolCall(call),
+                        callId: call.id,
+                        round,
+                        now: Date.now(),
+                        counter: this.agentStepCounter++,
+                        argsText: typeof call.args === "string" ? call.args : JSON.stringify(call.args ?? {}),
+                    });
+                    this.renderLiveSteps();
                     const executor = getAgentExecutor(this);
                     if (!executor) {
                         history.push({
@@ -383,6 +451,8 @@ export function defineAIChat(): void {
                             tool_call_id: call.id,
                             content: JSON.stringify({ error: "Agent execution unavailable: open AI chat inside the Superfission browser and open a web page tab." }),
                         });
+                        this.agentSteps = failToolStep(this.agentSteps, call.id, "Agent execution unavailable");
+                        this.renderLiveSteps();
                         continue;
                     }
                     let described: AgentExecutorResult;
@@ -395,6 +465,8 @@ export function defineAIChat(): void {
                     if (!this.current(operation)) return false;
                     if (described.error) {
                         history.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: described.error }) });
+                        this.agentSteps = failToolStep(this.agentSteps, call.id, described.error);
+                        this.renderLiveSteps();
                         continue;
                     }
                     let origin = "";
@@ -409,10 +481,15 @@ export function defineAIChat(): void {
                     if (forced || !this.approvedTabs.has(key)) {
                         const host = described.host || origin || described.url || described.title || "this tab";
                         const where = described.target ? `${host} — ${described.target}` : host;
+                        const risk: AgentApprovalRisk = isDestructiveText(described.target ?? "") ? "destructive" : forced ? "sensitive" : "standard";
+                        this.applyApprovalCopy({ summary: summarizeToolCall(call), host, target: described.target ?? "", toolName: call.name, risk });
+                        this.setActivityStatus({ phase: "approval", toolName: call.name, round: round + 1, maxRounds: 10 });
                         const decision = await this.requestApproval(`${summarizeToolCall(call)} on ${where}`);
                         if (!this.current(operation)) return false;
                         if (decision === "deny") {
                             history.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: "User denied this action" }) });
+                            this.agentSteps = denyToolStep(this.agentSteps, call.id, "User denied this action");
+                            this.renderLiveSteps();
                             continue;
                         }
                         if (decision === "tab" && !forced) this.approvedTabs.add(key);
@@ -424,15 +501,145 @@ export function defineAIChat(): void {
                         result = { error: "Agent tool failed." };
                     }
                     if (!this.current(operation)) return false;
+                    const resultContent = truncateToolOutput(result.error ? { error: result.error } : result.output);
+                    this.agentSteps = result.error
+                        ? failToolStep(this.agentSteps, call.id, result.error)
+                        : completeToolStep(this.agentSteps, call.id, resultContent);
+                    this.renderLiveSteps();
                     history.push({
                         role: "tool",
                         tool_call_id: call.id,
-                        content: truncateToolOutput(result.error ? { error: result.error } : result.output),
+                        content: resultContent,
                     });
                 }
             }
             if (!this.current(operation)) return false;
             throw new AIChatError("The agent reached the maximum of 10 rounds without a final response.");
+        }
+
+        private setActivityStatus(activity: AgentActivity): void {
+            const elapsedMs = this.operationStartedAt ? Date.now() - this.operationStartedAt : 0;
+            const formatted = formatAgentStatus({ ...activity, elapsedMs });
+            this.status(formatted.text, formatted.tone === "error");
+        }
+
+        private updateModelPill(): void {
+            const pill = this.querySelector<HTMLElement>("[data-model-pill]");
+            const input = this.querySelector<HTMLInputElement>("[data-model]");
+            if (pill && input) pill.textContent = shortenModelLabel(input.value);
+        }
+
+        private applyApprovalCopy(input: { summary: string; host: string; target: string; toolName: string; risk: AgentApprovalRisk }): void {
+            try {
+                const copy = buildApprovalCopy(input);
+                const title = this.querySelector<HTMLElement>("#ai-agent-approval-title");
+                if (title) title.textContent = copy.title;
+                const risk = this.querySelector<HTMLElement>("[data-agent-approval-risk]");
+                if (risk) risk.textContent = copy.riskLabel;
+                const allowTab = this.querySelector<HTMLElement>('[data-action="agent-allow-tab"]');
+                if (allowTab) allowTab.textContent = copy.allowTab;
+            } catch {}
+        }
+
+        private appendStreamPlaceholder(): HTMLElement {
+            const item = document.createElement("article");
+            item.className = "ai-message ai-message-assistant ai-message-streaming";
+            const label = document.createElement("span");
+            label.className = "ai-message-label";
+            label.textContent = "Assistant";
+            const content = document.createElement("div");
+            content.className = "ai-message-content";
+            item.append(label, content);
+            const thread = this.element("[data-thread]");
+            this.element("[data-empty]").hidden = true;
+            thread.append(item);
+            thread.scrollTop = thread.scrollHeight;
+            this.streamPlaceholder = item;
+            return item;
+        }
+
+        private updateStreamPlaceholder(text: string): void {
+            const content = this.streamPlaceholder?.querySelector<HTMLElement>(".ai-message-content");
+            if (content) content.textContent = text;
+            const thread = this.querySelector<HTMLElement>("[data-thread]");
+            if (thread) thread.scrollTop = thread.scrollHeight;
+        }
+
+        private renderLiveSteps(): void {
+            const box = this.querySelector<HTMLElement>("[data-agent-live]");
+            if (!box) return;
+            box.replaceChildren();
+            const elapsed = this.operationStartedAt ? Date.now() - this.operationStartedAt : 0;
+            for (const step of this.agentSteps) {
+                const row = document.createElement("div");
+                row.className = "ai-live-step";
+                row.dataset.status = step.status;
+                const mark = document.createElement("span");
+                mark.className = "ai-live-mark";
+                mark.textContent = step.status === "running"
+                    ? spinnerFrameAt(elapsed)
+                    : step.status === "done" ? "✓" : step.status === "error" ? "✗" : step.status === "denied" ? "⊘" : "…";
+                const text = document.createElement("span");
+                text.textContent = step.title + (step.argsText ? ` ${step.argsText}` : "");
+                row.append(mark, text);
+                box.append(row);
+            }
+            if (this.liveStreamText) {
+                const stream = document.createElement("div");
+                stream.className = "ai-live-stream";
+                stream.textContent = this.liveStreamText.slice(-600);
+                box.append(stream);
+            }
+            box.hidden = this.agentSteps.length === 0 && !this.liveStreamText;
+        }
+
+        private clearLiveSteps(): void {
+            this.agentSteps = [];
+            this.liveStreamText = "";
+            this.renderLiveSteps();
+        }
+
+        private buildToolCallBlocks(message: AIMessage): HTMLElement[] {
+            const blocks: HTMLElement[] = [];
+            for (const call of message.tool_calls ?? []) {
+                const shaped = call as unknown as { id?: string; function?: { name?: string; arguments?: string } };
+                const name = shaped.function?.name ?? "tool";
+                const argsText = formatToolArgs(shaped.function?.arguments ?? "");
+                const result = this.messages.find((entry) => entry.role === "tool" && (entry as unknown as { tool_call_id?: string }).tool_call_id === shaped.id);
+                const resultText = result && typeof result.content === "string" ? result.content : null;
+                let state: "pending" | "done" | "error" = "pending";
+                if (resultText !== null) {
+                    try {
+                        const parsed: unknown = JSON.parse(resultText);
+                        state = parsed && typeof parsed === "object" && "error" in (parsed as Record<string, unknown>) ? "error" : "done";
+                    } catch {
+                        state = "done";
+                    }
+                }
+                const details = document.createElement("details");
+                details.className = "ai-toolcall";
+                const summary = document.createElement("summary");
+                const nameEl = document.createElement("span");
+                nameEl.className = "ai-toolcall-name";
+                nameEl.textContent = name;
+                const argsEl = document.createElement("span");
+                argsEl.className = "ai-toolcall-args";
+                argsEl.textContent = argsText;
+                const statusEl = document.createElement("span");
+                statusEl.className = "ai-toolcall-status";
+                statusEl.dataset.state = state;
+                statusEl.textContent = state === "done" ? "✓" : state === "error" ? "✗" : "…";
+                summary.append(nameEl, argsEl, statusEl);
+                details.append(summary);
+                if (resultText !== null) {
+                    const pre = document.createElement("pre");
+                    pre.className = "ai-toolcall-result";
+                    pre.textContent = resultText;
+                    details.append(pre);
+                }
+                blocks.push(details);
+            }
+            return blocks;
         }
 
         private requestApproval(text: string): Promise<AgentApprovalDecision> {
@@ -460,6 +667,10 @@ export function defineAIChat(): void {
         private hideApproval(): void {
             const banner = this.querySelector<HTMLElement>("[data-agent-approval]");
             if (banner) banner.hidden = true;
+            const allowTab = this.querySelector<HTMLElement>('[data-action="agent-allow-tab"]');
+            if (allowTab) allowTab.textContent = "Allow for this tab";
+            const risk = this.querySelector<HTMLElement>("[data-agent-approval-risk]");
+            if (risk) risk.textContent = "";
         }
 
         private stop(): void {
@@ -475,6 +686,9 @@ export function defineAIChat(): void {
             this.pendingImages = [];
             this.approvedTabs.clear();
             this.hideApproval();
+            this.agentSteps = [];
+            this.liveStreamText = "";
+            this.renderLiveSteps();
             const input = this.element<HTMLTextAreaElement>("[data-message]");
             input.value = "";
             input.setCustomValidity("");
@@ -561,6 +775,9 @@ export function defineAIChat(): void {
 
         private renderMessages(start = 0): void {
             const thread = this.element("[data-thread]");
+            const wasNearBottom = start === 0
+                ? true
+                : isNearBottom({ scrollTop: thread.scrollTop, scrollHeight: thread.scrollHeight, clientHeight: thread.clientHeight });
             // Completed turns are immutable. Keep their nodes (and any text
             // selection) instead of rebuilding the entire transcript per reply.
             if (start === 0) thread.replaceChildren();
@@ -573,7 +790,7 @@ export function defineAIChat(): void {
                 const label = document.createElement("span");
                 label.className = "ai-message-label";
                 label.textContent = message.role === "user" ? "You" : message.role === "tool" ? "Tool result" : message.role === "system" ? "System" : "Assistant";
-                const content = document.createElement("p");
+                const content = document.createElement("div");
                 content.className = "ai-message-content";
                 if (typeof message.content === "string") {
                     const toolCalls = message.tool_calls ?? [];
@@ -584,7 +801,7 @@ export function defineAIChat(): void {
                         });
                         content.textContent = `Called ${names.join(", ")}`;
                     } else {
-                        content.textContent = message.content;
+                        content.innerHTML = renderChatMarkdown(message.content);
                     }
                 } else {
                     const images = message.content.filter(
@@ -611,11 +828,17 @@ export function defineAIChat(): void {
                     continue;
                 }
                 item.append(label, content);
+                if (message.role === "assistant" && (message.tool_calls?.length ?? 0) > 0) {
+                    item.append(...this.buildToolCallBlocks(message));
+                }
                 additions.append(item);
             }
             thread.append(additions);
             this.element("[data-empty]").hidden = this.messages.length > 0;
-            thread.scrollTop = thread.scrollHeight;
+            thread.scrollTop = nextScrollTopOnAppend(
+                { scrollTop: thread.scrollTop, scrollHeight: thread.scrollHeight, clientHeight: thread.clientHeight },
+                wasNearBottom,
+            );
         }
     }
 
