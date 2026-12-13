@@ -40,6 +40,11 @@ import * as newTabPersonalization from '../src/utils/features/newTabPersonalizat
 import * as fontCustomization from '../src/utils/features/fontCustomization.ts';
 import * as motionPrefs from '../src/utils/features/motionPrefs.ts';
 import * as aiElementCode from '../src/utils/features/aiElementCode.ts';
+import * as shields from '../src/utils/features/shields.ts';
+import * as credentialVault from '../src/utils/features/credentialVault.ts';
+import * as feedReader from '../src/utils/features/feedReader.ts';
+import * as browserBackup from '../src/utils/features/browserBackup.ts';
+import * as keymap from '../src/utils/features/keymap.ts';
 import * as aiPartner from '../src/utils/aiPartner.ts';
 import * as tilingLayouts from '../src/utils/features/tilingLayouts.ts';
 import * as taskManager from '../src/utils/features/taskManager.ts';
@@ -251,6 +256,11 @@ async function startWorkspace(xml, route) {
 		'./features/fontCustomization': fontCustomization,
 		'./features/motionPrefs': motionPrefs,
 		'./features/aiElementCode': aiElementCode,
+		'./features/shields': shields,
+		'./features/credentialVault': credentialVault,
+		'./features/feedReader': feedReader,
+		'./features/browserBackup': browserBackup,
+		'./features/keymap': keymap,
 		'./aiPartner': aiPartner,
 		'./features/tilingLayouts': tilingLayouts,
 		'./features/taskManager': taskManager,

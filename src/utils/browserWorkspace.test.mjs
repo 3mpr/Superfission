@@ -37,6 +37,11 @@ import * as newTabPersonalization from "./features/newTabPersonalization.ts";
 import * as fontCustomization from "./features/fontCustomization.ts";
 import * as motionPrefs from "./features/motionPrefs.ts";
 import * as aiElementCode from "./features/aiElementCode.ts";
+import * as shields from "./features/shields.ts";
+import * as credentialVault from "./features/credentialVault.ts";
+import * as feedReader from "./features/feedReader.ts";
+import * as browserBackup from "./features/browserBackup.ts";
+import * as keymap from "./features/keymap.ts";
 import * as aiPartner from "./aiPartner.ts";
 import * as tilingLayouts from "./features/tilingLayouts.ts";
 import * as taskManager from "./features/taskManager.ts";
@@ -165,6 +170,11 @@ async function fixture(initial = null, options = {}) {
         "./features/fontCustomization": fontCustomization,
         "./features/motionPrefs": motionPrefs,
         "./features/aiElementCode": aiElementCode,
+        "./features/shields": shields,
+        "./features/credentialVault": credentialVault,
+        "./features/feedReader": feedReader,
+        "./features/browserBackup": browserBackup,
+        "./features/keymap": keymap,
         "./aiPartner": aiPartner,
         "./features/tilingLayouts": tilingLayouts,
         "./features/taskManager": taskManager,
@@ -3373,6 +3383,46 @@ test("devtools ai: elements pane validates the crax-gpt key and applies generate
         assert.ok(style, "generated CSS style element injected into the page");
         assert.match(style.textContent, /color: rgb\(1, 2, 3\)/);
         assert.match(app.query("[data-devtools-ai-status]").textContent, /CSS applied/);
+    } finally { app.close(); }
+});
+
+test("toolkit renders the new sections and shields settings persist per site", async () => {
+    const app = await fixture();
+    try {
+        await app.go("https://example.com/");
+        await app.click("open-toolkit");
+        await settle();
+        const text = app.query("[data-toolkit-body]").textContent;
+        for (const label of ["Shields", "Passwords", "Feeds", "Backup", "Keyboard shortcuts"]) {
+            assert.ok(text.includes(label), `toolkit should render the ${label} section`);
+        }
+        // Per-site shield toggle persists to localStorage.
+        app.query('[data-action="tk-shields-site"]').click();
+        await settle();
+        const stored = JSON.parse(app.window.localStorage.getItem("superfission-shields-sites"));
+        assert.ok(Array.isArray(stored) && stored.some((site) => site.host === "example.com" && site.enabled === false),
+            "site shields setting stored as disabled");
+        // Keymap capture input is present for every default shortcut.
+        assert.ok(app.root.querySelectorAll("[data-km-capture]").length >= 10, "shortcut capture inputs rendered");
+    } finally { app.close(); }
+});
+
+test("keyboard shortcut overrides rebind actions and disable their defaults", async () => {
+    const app = await fixture(null, {
+        localStorage: { "superfission-keymap-overrides": JSON.stringify({ "new-tab": "Alt+N" }) },
+    });
+    try {
+        await settle();
+        const tabs = () => app.root.querySelectorAll(".workspace-tab").length;
+        const before = tabs();
+        // The default combo of a rebound action no longer runs it.
+        app.window.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "t", ctrlKey: true, bubbles: true, cancelable: true }));
+        await settle();
+        assert.equal(tabs(), before, "Mod+T is disabled after rebinding new-tab");
+        // The new combo runs it.
+        app.window.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "n", altKey: true, bubbles: true, cancelable: true }));
+        await settle();
+        assert.equal(tabs(), before + 1, "Alt+N opens a tab");
     } finally { app.close(); }
 });
 

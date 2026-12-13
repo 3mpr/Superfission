@@ -88,6 +88,24 @@ import { parseWallpaperSetting, getWallpaperPreset, wallpaperCssForUrl } from ".
 import { sanitizeCustomCss, wrapScopedCss, CUSTOM_CSS_STORAGE_KEY, CUSTOM_CSS_STYLE_ID } from "./features/customCss";
 import { parseNewTabSettings, greetingForHour, formatClock } from "./features/newTabPersonalization";
 import { buildElementCodeMessages, extractGeneratedCode, sanitizeElementCodeKind, sanitizeElementCodePrompt, sanitizeElementCodeContext, type ElementCodeKind } from "./features/aiElementCode";
+import {
+    DEFAULT_AD_RULES, DEFAULT_TRACKER_RULES, createShieldsState, getShieldsSettingsForHost, parseShieldsSettings,
+    recordShieldBlock, resetShieldsCounters, serializeShieldsSettings, setShieldsSettings, summarizeShields,
+    type ShieldsState, type SiteShieldsSettings,
+} from "./features/shields";
+import {
+    VaultError, decryptVault, encryptVault, entriesForOrigin, parseVaultEntries, redactEntry, sanitizeVaultEntry, validateMasterPassword,
+    type VaultEntry,
+} from "./features/credentialVault";
+import {
+    buildOpml, mergeFeedItems, parseFeed, parseFeedReadState, parseOpml, parseSubscriptions,
+    serializeFeedReadState, serializeSubscriptions, type FeedSubscription,
+} from "./features/feedReader";
+import { DEFAULT_BACKUP_ITEMS, createBackup, parseBackup, planRestore, summarizeBackup } from "./features/browserBackup";
+import {
+    DEFAULT_SHORTCUTS as DEFAULT_KEYMAP_SHORTCUTS, detectConflicts, formatCombo, matchShortcut, parseKeymap, resetKeyBinding, resolveKeymap,
+    serializeKeymap, setKeyBinding, type ResolvedKeymap,
+} from "./features/keymap";
 import { AI_PARTNER } from "./aiPartner";
 import type { CdpTargetAdapter } from "./extensions/cdp";
 import {
@@ -163,6 +181,14 @@ const MOTION_PREFS_KEY = "superfission-motion-prefs";
 const ANIMATED_BG_KEY = "superfission-animated-background";
 const WALLPAPER_SETTING_KEY = "superfission-wallpaper";
 const NEWTAB_SETTINGS_KEY = "superfission-newtab-settings";
+const SHIELDS_SITES_KEY = "superfission-shields-sites";
+const SHIELDS_ENABLED_KEY = "superfission-shields-enabled";
+const SHIELDS_BLOCKS_KEY = "superfission-shields-blocks";
+const VAULT_STORE_KEY = "superfission-vault";
+const FEEDS_SUBS_KEY = "superfission-feeds";
+const FEEDS_STATE_KEY = "superfission-feeds-state";
+const FEEDS_ITEMS_KEY = "superfission-feeds-items";
+const KEYMAP_OVERRIDES_KEY = "superfission-keymap-overrides";
 const TAB_GROUPS_COLLAPSED_KEY = "superfission-collapsed-tab-groups";
 const MAX_CLOSED_TABS = 15;
 const PROXY_FRAME_LOAD_TIMEOUT_MS = 30_000;
@@ -578,6 +604,15 @@ export function defineBrowserWorkspace(): void {
         private toolkitActiveProfileId = "";
         private toolkitSearchEngines: SearchEngineShortcut[] = [];
         private toolkitAutofill: AutofillProfile[] = [];
+        private shieldsSites: SiteShieldsSettings[] = [];
+        private shieldsEnabled = true;
+        private shieldsCounters: ShieldsState = createShieldsState();
+        private vaultEntries: VaultEntry[] | null = null;
+        private vaultMasterPassword = "";
+        private feedSubscriptions: FeedSubscription[] = [];
+        private feedReadState: Record<string, { read: string[]; starred: string[] }> = {};
+        private feedItems: Record<string, Array<{ id: string; title: string; link: string; summary: string; publishedAt: number }>> = {};
+        private keymapOverrides: ResolvedKeymap = {};
         private toolkitTranslateRules: TranslateRule[] = [];
         private toolkitTranslatePrefs: TranslatePrefs = parseTranslatePrefs(null);
         private toolkitReadingProgress: ReadingProgress[] = [];
@@ -638,6 +673,8 @@ export function defineBrowserWorkspace(): void {
             this.events = undefined;
             clearInterval(this.interval);
             this.interval = undefined;
+            this.vaultEntries = null;
+            this.vaultMasterPassword = "";
             try {
                 this.extensionHost?.dispose();
             } catch {
@@ -782,6 +819,7 @@ export function defineBrowserWorkspace(): void {
             } catch {}
             this.applyVerticalTabs(this.verticalTabs, false);
             this.applyAppearanceCustomization();
+            this.syncShieldsToServiceWorker();
             this.newTab();
             this.renderSavedPages();
             this.addEventListener("click", (event) => this.handleClick(event), { signal });
@@ -3678,6 +3716,353 @@ export function defineBrowserWorkspace(): void {
             }
         }
 
+        /** Mirror the shield policy into the service worker that sees subresources. */
+        private syncShieldsToServiceWorker(): void {
+            try {
+                const controller = navigator.serviceWorker?.controller;
+                if (!controller) return;
+                const pack = (rules: typeof DEFAULT_AD_RULES) => rules.map((rule) => ({
+                    allow: rule.allow, domain: rule.domain, pattern: rule.pattern,
+                }));
+                controller.postMessage({
+                    type: "superfission:shields-sync",
+                    enabled: this.shieldsEnabled,
+                    sites: this.shieldsSites.map((site) => ({
+                        host: site.host, enabled: site.enabled, blockAds: site.blockAds, blockTrackers: site.blockTrackers,
+                    })),
+                    adRules: pack(DEFAULT_AD_RULES),
+                    trackerRules: pack(DEFAULT_TRACKER_RULES),
+                });
+            } catch {}
+        }
+
+        private recordShieldReport(details: unknown): void {
+            const record = details && typeof details === "object" ? details as Record<string, unknown> : null;
+            const host = typeof record?.host === "string" ? record.host.slice(0, 255) : "";
+            if (!host) return;
+            this.shieldsCounters = recordShieldBlock(this.shieldsCounters, {
+                host,
+                reason: record?.reason === "tracker" ? "tracker" : "ad",
+                now: Date.now(),
+            });
+            this.toolkitStore(SHIELDS_BLOCKS_KEY, JSON.stringify(this.shieldsCounters.blocks));
+            if (this.toolkitOpen) this.renderToolkit();
+        }
+
+        private latestFeedItems(limit: number): Array<{
+            sub: FeedSubscription;
+            item: { id: string; title: string; link: string; summary: string; publishedAt: number };
+        }> {
+            const rows: Array<{
+                sub: FeedSubscription;
+                item: { id: string; title: string; link: string; summary: string; publishedAt: number };
+            }> = [];
+            for (const sub of this.feedSubscriptions) {
+                const read = new Set(this.feedReadState[sub.id]?.read ?? []);
+                for (const item of this.feedItems[sub.id] ?? []) {
+                    if (!read.has(item.id)) rows.push({ sub, item });
+                }
+            }
+            rows.sort((a, b) => (b.item.publishedAt || 0) - (a.item.publishedAt || 0));
+            return rows.slice(0, limit);
+        }
+
+        private async refreshFeeds(): Promise<void> {
+            const client = (window as unknown as { client?: { fetch?: (url: string) => Promise<Response> } }).client;
+            if (!client || typeof client.fetch !== "function") {
+                this.status("Open a proxied tab first: feeds load through the Wisp connection.");
+                return;
+            }
+            let updated = 0;
+            for (const sub of this.feedSubscriptions.slice(0, 20)) {
+                try {
+                    const response = await client.fetch(sub.url);
+                    if (!response || response.status !== 200) continue;
+                    const parsed = parseFeed(await response.text());
+                    if (!parsed.items.length) continue;
+                    const merged = mergeFeedItems(this.feedItems[sub.id] ?? [], parsed.items, this.feedReadState, sub.id);
+                    this.feedItems[sub.id] = merged.map((item) => ({
+                        id: item.id,
+                        title: item.title,
+                        link: item.link,
+                        summary: item.summary,
+                        publishedAt: item.publishedAt,
+                    }));
+                    updated += 1;
+                } catch {}
+            }
+            this.saveToolkitStores();
+            this.renderToolkit();
+            this.status(updated
+                ? `Refreshed ${updated} feed${updated === 1 ? "" : "s"}.`
+                : "No feeds could be refreshed. Check the URLs and your connection.");
+        }
+
+        private async importOpmlFile(input: HTMLInputElement): Promise<void> {
+            const file = input.files?.[0];
+            input.value = "";
+            if (!file) return;
+            try {
+                const imported = parseOpml(await file.text());
+                const before = this.feedSubscriptions.length;
+                this.feedSubscriptions = parseSubscriptions([...this.feedSubscriptions, ...imported]);
+                this.saveToolkitStores();
+                this.renderToolkit();
+                const added = this.feedSubscriptions.length - before;
+                this.status(`Imported ${Math.max(0, added)} feed${added === 1 ? "" : "s"}.`);
+            } catch {
+                this.status("Could not read that OPML file.");
+            }
+        }
+
+        private toolkitHasVault(): boolean {
+            return Boolean(this.toolkitRead(VAULT_STORE_KEY));
+        }
+
+        private async persistVault(): Promise<void> {
+            if (this.vaultEntries === null || !this.vaultMasterPassword) return;
+            try {
+                const envelope = await encryptVault(this.vaultEntries, this.vaultMasterPassword);
+                this.toolkitStore(VAULT_STORE_KEY, JSON.stringify(envelope));
+            } catch {
+                this.status("Could not save the vault (encryption unavailable).");
+            }
+        }
+
+        private async unlockVault(password: string): Promise<void> {
+            const policy = validateMasterPassword(password);
+            if (!policy.ok) {
+                this.status(`Master password: ${policy.reason ?? "too weak"}.`);
+                return;
+            }
+            const raw = this.toolkitRead(VAULT_STORE_KEY);
+            if (!raw) {
+                try {
+                    const envelope = await encryptVault([], password);
+                    this.toolkitStore(VAULT_STORE_KEY, JSON.stringify(envelope));
+                    this.vaultEntries = [];
+                    this.vaultMasterPassword = password;
+                    this.renderToolkit();
+                    this.status("Vault created. Add a login for this site.");
+                } catch {
+                    this.status("Encryption is unavailable in this browser context.");
+                }
+                return;
+            }
+            try {
+                const parsed: unknown = JSON.parse(raw);
+                this.vaultEntries = await decryptVault(parsed, password);
+                this.vaultMasterPassword = password;
+                this.renderToolkit();
+                this.status("Vault unlocked.");
+            } catch (error) {
+                this.status(error instanceof VaultError && error.code === "bad-password"
+                    ? "Wrong master password (or the vault was modified)."
+                    : "Could not open the vault.");
+            }
+        }
+
+        /** Fill the active page's login form from a saved vault entry. */
+        private fillVaultEntry(id: string): void {
+            const entry = this.vaultEntries?.find((item) => item.id === id);
+            const tab = this.active();
+            if (!entry || !tab?.iframe) {
+                this.status("Open the site tab first.");
+                return;
+            }
+            let doc: Document | null = null;
+            try { doc = tab.iframe.contentDocument; } catch { doc = null; }
+            if (!doc) {
+                this.status("The page cannot be read.");
+                return;
+            }
+            const allInputs = Array.from(doc.querySelectorAll("input"));
+            const password = allInputs.find(
+                (el): el is HTMLInputElement => el instanceof HTMLInputElement
+                    && el.type === "password" && !el.disabled && (el.getClientRects?.().length ?? 0) !== 0,
+            ) ?? allInputs.find((el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === "password");
+            if (!password) {
+                this.status("No password field on this page.");
+                return;
+            }
+            const setValue = (el: HTMLInputElement, next: string): void => {
+                const view = el.ownerDocument?.defaultView;
+                const setter = Object.getOwnPropertyDescriptor(view?.HTMLInputElement?.prototype ?? HTMLInputElement.prototype, "value")?.set;
+                if (setter) setter.call(el, next);
+                else el.value = next;
+                for (const type of ["input", "change"]) {
+                    try { el.dispatchEvent(new (view?.Event ?? Event)(type, { bubbles: true })); } catch {}
+                }
+            };
+            const passwordIndex = allInputs.indexOf(password);
+            const username = allInputs
+                .slice(0, passwordIndex)
+                .filter((el): el is HTMLInputElement => el instanceof HTMLInputElement
+                    && (el.type === "text" || el.type === "email" || el.type === ""))
+                .pop();
+            if (username && entry.username) setValue(username, entry.username);
+            setValue(password, entry.password);
+            this.closeToolkit();
+            this.status(`Filled the saved login for ${entry.username || entry.origin}.`);
+        }
+
+        private localStorageRecord(): Record<string, string | null> {
+            const record: Record<string, string | null> = {};
+            try {
+                for (let index = 0; index < localStorage.length; index += 1) {
+                    const key = localStorage.key(index);
+                    if (key) record[key] = localStorage.getItem(key);
+                }
+            } catch {}
+            return record;
+        }
+
+        private downloadTextFile(filename: string, text: string, mime = "application/json"): void {
+            try {
+                const blob = new Blob([text], { type: mime });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = filename;
+                (document.body ?? document.documentElement).append(link);
+                link.click();
+                link.remove();
+                setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 1000);
+            } catch {
+                this.status("Download is not available in this browser context.");
+            }
+        }
+
+        private exportBackup(): void {
+            const backup = createBackup(this.localStorageRecord(), { includeSecrets: false });
+            const summary = summarizeBackup(backup);
+            const stamp = new Date(summary.createdAt).toISOString().slice(0, 10);
+            this.downloadTextFile(`superfission-backup-${stamp}.json`, JSON.stringify(backup, null, 2));
+            this.status(`Exported ${summary.itemCount} settings (${Math.max(1, Math.round(summary.bytes / 1024))} KB). AI keys are not included.`);
+        }
+
+        private async importBackupFile(input: HTMLInputElement): Promise<void> {
+            const file = input.files?.[0];
+            input.value = "";
+            if (!file) return;
+            try {
+                const parsed = parseBackup(JSON.parse(await file.text()));
+                const hasSecrets = Object.keys(parsed.backup.items).some(
+                    (key) => DEFAULT_BACKUP_ITEMS.find((item) => item.key === key)?.secret === true,
+                );
+                const includeSecrets = hasSecrets
+                    ? window.confirm("This backup contains saved AI settings or keys. Restore them too?")
+                    : false;
+                const plan = planRestore(parsed.backup, this.localStorageRecord(), { includeSecrets });
+                for (const [key, value] of Object.entries(plan.writes)) {
+                    try { localStorage.setItem(key, value); } catch {}
+                }
+                this.loadToolkitStores();
+                this.applyAppearanceCustomization();
+                this.renderToolkit();
+                this.status(`Restored ${Object.keys(plan.writes).length} settings${plan.skipped.length ? `, skipped ${plan.skipped.length}` : ""}.`);
+            } catch {
+                this.status("Could not restore that backup file (invalid or unsupported JSON).");
+            }
+        }
+
+        private keymapPlatform(): "mac" | "other" {
+            const hint = `${navigator.platform ?? ""} ${navigator.userAgent ?? ""}`;
+            return /mac/i.test(hint) ? "mac" : "other";
+        }
+
+        /** Capture the next key combination in a shortcut input and rebind it. */
+        private captureKeymapShortcut(event: KeyboardEvent, input: HTMLInputElement): void {
+            event.preventDefault();
+            event.stopPropagation();
+            const id = input.dataset.kmCapture ?? "";
+            if (!id) return;
+            if (event.key === "Escape") {
+                input.blur();
+                return;
+            }
+            if (["Control", "Meta", "Alt", "Shift"].includes(event.key)) return;
+            const platform = this.keymapPlatform();
+            const parts: string[] = [];
+            if (event.ctrlKey) parts.push("Ctrl");
+            if (event.metaKey) parts.push("Meta");
+            if (event.altKey) parts.push("Alt");
+            if (event.shiftKey) parts.push("Shift");
+            parts.push(event.key.length === 1 ? event.key.toLowerCase() : event.key);
+            const result = setKeyBinding(this.keymapOverrides, id, parts.join("+"), { platform });
+            if (!result.ok) {
+                this.status(`Shortcut not changed: ${result.error}${result.conflicts?.length ? ` (${result.conflicts.join(", ")})` : ""}.`);
+                return;
+            }
+            this.keymapOverrides = result.overrides;
+            this.saveToolkitStores();
+            this.renderToolkit();
+            this.status(`Shortcut updated: ${formatCombo(resolveKeymap(this.keymapOverrides)[id] ?? "", platform)}`);
+        }
+
+        /**
+         * Custom shortcut dispatch. Returns true when the event was consumed:
+         * either it matched a resolved binding, or it used the default combo
+         * of an action that has been rebound (so the old binding is off).
+         */
+        private handleKeymapShortcut(event: KeyboardEvent): boolean {
+            if (!Object.keys(this.keymapOverrides).length) return false;
+            const platform = this.keymapPlatform();
+            const input = {
+                key: event.key,
+                ctrlKey: event.ctrlKey,
+                metaKey: event.metaKey,
+                altKey: event.altKey,
+                shiftKey: event.shiftKey,
+                isComposing: event.isComposing,
+            };
+            const resolved = resolveKeymap(this.keymapOverrides);
+            for (const [id, combo] of Object.entries(resolved)) {
+                if (!matchShortcut(input, combo, platform)) continue;
+                event.preventDefault();
+                this.runKeymapAction(id);
+                return true;
+            }
+            for (const def of DEFAULT_KEYMAP_SHORTCUTS) {
+                const override = this.keymapOverrides[def.id];
+                if (override && override !== def.combo && matchShortcut(input, def.combo, platform)) {
+                    event.preventDefault();
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private runKeymapAction(id: string): void {
+            const activeTab = this.active();
+            switch (id) {
+                case "command-palette": this.openCommandPalette(); break;
+                case "devtools": this.toggleDevTools(); break;
+                case "new-tab":
+                    this.newTab();
+                    this.element<HTMLInputElement>("[data-address]").focus();
+                    break;
+                case "close-tab":
+                    if (activeTab) this.closeTabById(activeTab.id);
+                    break;
+                case "reopen-tab": this.reopenClosedTab(); break;
+                case "find": this.openFindBar(); break;
+                case "downloads": this.showLibrary("downloads"); break;
+                case "vertical-tabs": this.applyVerticalTabs(!this.verticalTabs, true); break;
+                case "ai-chat":
+                    if (this.events) this.openInternal(this.internalUrl("ai"), this.events.signal, "ai");
+                    break;
+                case "settings":
+                    if (this.events) this.openInternal(this.internalUrl("settings"), this.events.signal, undefined);
+                    break;
+                case "tab-search": this.toggleTabSearch(); break;
+                case "back": this.traverseNav(activeTab, "back"); break;
+                case "forward": this.traverseNav(activeTab, "forward"); break;
+                case "reload": this.reloadTab(); break;
+                default: break;
+            }
+        }
+
         private handleWorkspaceKeydown(event: KeyboardEvent): void {
             const mod = event.ctrlKey || event.metaKey;
             const key = event.key.toLowerCase();
@@ -3690,6 +4075,7 @@ export function defineBrowserWorkspace(): void {
                     return;
                 }
             } catch {}
+            if ((!inEditable || mod || event.altKey) && this.handleKeymapShortcut(event)) return;
             if (mod && event.shiftKey && key === "l") {
                 event.preventDefault();
                 if (this.lensActive) this.cancelLens();
@@ -5686,6 +6072,11 @@ export function defineBrowserWorkspace(): void {
                     if (!data || typeof data !== "object") return;
                     if (data.type === "superfission:dnr-hello") {
                         try { host.syncNetworkToServiceWorker?.(); } catch {}
+                        this.syncShieldsToServiceWorker();
+                        return;
+                    }
+                    if (data.type === "superfission:shields-blocked") {
+                        this.recordShieldReport(data.details);
                         return;
                     }
                     if (data.type === "superfission:webrequest-notify") {
@@ -10119,6 +10510,47 @@ export function defineBrowserWorkspace(): void {
                 : (this.toolkitProfiles.find((profile) => profile.isDefault)?.id ?? this.toolkitProfiles[0]?.id ?? "");
             this.toolkitSearchEngines = parseSearchEngines(this.toolkitReadJson(TOOLKIT_SEARCH_ENGINES_KEY));
             this.toolkitAutofill = parseAutofillProfiles(this.toolkitReadJson(TOOLKIT_AUTOFILL_KEY));
+            this.shieldsSites = parseShieldsSettings(this.toolkitReadJson(SHIELDS_SITES_KEY));
+            this.shieldsEnabled = this.toolkitRead(SHIELDS_ENABLED_KEY) !== "0";
+            this.shieldsCounters = createShieldsState();
+            const savedBlocks = this.toolkitReadJson(SHIELDS_BLOCKS_KEY);
+            if (Array.isArray(savedBlocks)) {
+                for (const entry of savedBlocks.slice(-1000)) {
+                    if (!entry || typeof entry !== "object") continue;
+                    const block = entry as Record<string, unknown>;
+                    const host = typeof block.host === "string" ? block.host.slice(0, 255) : "";
+                    if (!host) continue;
+                    this.shieldsCounters = recordShieldBlock(this.shieldsCounters, {
+                        host,
+                        reason: block.reason === "tracker" ? "tracker" : "ad",
+                        now: typeof block.at === "number" && Number.isFinite(block.at) ? block.at : 0,
+                    });
+                }
+            }
+            this.keymapOverrides = parseKeymap(this.toolkitRead(KEYMAP_OVERRIDES_KEY));
+            this.feedSubscriptions = parseSubscriptions(this.toolkitRead(FEEDS_SUBS_KEY));
+            this.feedReadState = parseFeedReadState(this.toolkitRead(FEEDS_STATE_KEY));
+            this.feedItems = {};
+            const savedFeedItems = this.toolkitReadJson(FEEDS_ITEMS_KEY);
+            if (savedFeedItems && typeof savedFeedItems === "object" && !Array.isArray(savedFeedItems)) {
+                for (const [feedId, list] of Object.entries(savedFeedItems as Record<string, unknown>)) {
+                    if (!Array.isArray(list)) continue;
+                    const items: Array<{ id: string; title: string; link: string; summary: string; publishedAt: number }> = [];
+                    for (const item of list.slice(0, 300)) {
+                        if (!item || typeof item !== "object") continue;
+                        const record = item as Record<string, unknown>;
+                        if (typeof record.id !== "string" || typeof record.link !== "string") continue;
+                        items.push({
+                            id: record.id.slice(0, 256),
+                            title: typeof record.title === "string" ? record.title.slice(0, 300) : "",
+                            link: record.link.slice(0, 2048),
+                            summary: typeof record.summary === "string" ? record.summary.slice(0, 2000) : "",
+                            publishedAt: typeof record.publishedAt === "number" && Number.isFinite(record.publishedAt) ? record.publishedAt : 0,
+                        });
+                    }
+                    this.feedItems[feedId.slice(0, 128)] = items;
+                }
+            }
             this.toolkitTranslateRules = parseTranslateRules(this.toolkitReadJson(TOOLKIT_TRANSLATE_RULES_KEY));
             this.toolkitTranslatePrefs = parseTranslatePrefs(this.toolkitReadJson(TOOLKIT_TRANSLATE_PREFS_KEY));
             this.toolkitReadingProgress = parseReadingProgressList(this.toolkitReadJson(TOOLKIT_READING_PROGRESS_KEY));
@@ -10149,6 +10581,13 @@ export function defineBrowserWorkspace(): void {
             this.toolkitStore(TOOLKIT_GESTURES_KEY, JSON.stringify(this.toolkitGestureBindings));
             this.toolkitStore(TOOLKIT_GESTURES_ENABLED_KEY, this.gesturesEnabled ? "1" : "0");
             this.toolkitStore(TOOLKIT_NATIVE_HOSTS_KEY, serializeNativeHostRegistry(this.toolkitNativeHosts));
+            this.toolkitStore(SHIELDS_SITES_KEY, serializeShieldsSettings(this.shieldsSites));
+            this.toolkitStore(SHIELDS_ENABLED_KEY, this.shieldsEnabled ? "1" : "0");
+            this.toolkitStore(SHIELDS_BLOCKS_KEY, JSON.stringify(this.shieldsCounters.blocks ?? []));
+            this.toolkitStore(FEEDS_SUBS_KEY, serializeSubscriptions(this.feedSubscriptions));
+            this.toolkitStore(FEEDS_STATE_KEY, serializeFeedReadState(this.feedReadState));
+            this.toolkitStore(FEEDS_ITEMS_KEY, JSON.stringify(this.feedItems));
+            this.toolkitStore(KEYMAP_OVERRIDES_KEY, serializeKeymap(this.keymapOverrides));
             this.persistStorageAccessGrants();
         }
 
@@ -11002,6 +11441,210 @@ export function defineBrowserWorkspace(): void {
                 frag.append(section);
             }
 
+            // Customizable keyboard shortcuts
+            {
+                const { section, body: sec } = this.tkSection(jp ? "キーボードショートカット" : "Keyboard shortcuts");
+                const platform = this.keymapPlatform();
+                const resolved = resolveKeymap(this.keymapOverrides);
+                const conflicts = detectConflicts(resolved, platform).filter((group) => group.length > 1);
+                if (conflicts.length) {
+                    this.tkPara(sec, `${jp ? "競合" : "Conflicts"}: ${conflicts.map((group) => group.join(" / ")).join(" · ")}`);
+                }
+                for (const def of DEFAULT_KEYMAP_SHORTCUTS) {
+                    const row = document.createElement("div");
+                    row.className = "workspace-toolkit-row";
+                    const main = document.createElement("span");
+                    main.className = "workspace-toolkit-row-main";
+                    main.textContent = def.label;
+                    const small = document.createElement("small");
+                    small.textContent = resolved[def.id] === def.combo
+                        ? (jp ? "既定" : "Default")
+                        : `${jp ? "既定" : "Default"}: ${formatCombo(def.combo, platform)}`;
+                    main.append(small);
+                    const capture = document.createElement("input");
+                    capture.className = "workspace-toolkit-capture";
+                    capture.readOnly = true;
+                    capture.value = formatCombo(resolved[def.id] ?? def.combo, platform);
+                    capture.placeholder = jp ? "キーを押す" : "Press keys";
+                    capture.dataset.kmCapture = def.id;
+                    capture.setAttribute("aria-label", `${def.label}: ${jp ? "新しいキーを押す" : "press new keys"}`);
+                    const reset = this.tkBtn(jp ? "リセット" : "Reset", "tk-km-reset", { id: def.id });
+                    row.append(main, capture, reset);
+                    sec.append(row);
+                    capture.addEventListener("keydown", (event) => this.captureKeymapShortcut(event as KeyboardEvent, capture));
+                }
+                const resetAll = this.tkBtn(jp ? "すべてリセット" : "Reset all", "tk-km-reset-all");
+                sec.append(resetAll);
+                frag.append(section);
+            }
+
+            // Backup & restore of localStorage namespaces.
+            {
+                const { section, body: sec } = this.tkSection(jp ? "バックアップと復元" : "Backup & restore");
+                this.tkPara(sec, jp
+                    ? "外観と設定をJSONで書き出し・復元します。AIキーは既定で除外され、含まれる場合は復元前に確認します。"
+                    : "Export or restore appearance and preferences as JSON. AI keys are excluded by default and need confirmation when present.");
+                const chips = document.createElement("div");
+                chips.className = "workspace-toolkit-chips";
+                chips.append(
+                    this.tkBtn(jp ? "バックアップを書き出す" : "Export backup", "tk-backup-export"),
+                    this.tkBtn(jp ? "ファイルから復元" : "Restore from file", "tk-backup-import"),
+                );
+                sec.append(chips);
+                const file = document.createElement("input");
+                file.type = "file";
+                file.accept = "application/json,.json";
+                file.hidden = true;
+                file.dataset.backupFile = "";
+                file.addEventListener("change", () => { void this.importBackupFile(file); });
+                sec.append(file);
+                frag.append(section);
+            }
+
+            // Encrypted credential vault (opt-in; memory-only while unlocked).
+            {
+                const { section, body: sec } = this.tkSection(jp ? "パスワード（暗号化ボールト）" : "Passwords (encrypted vault)");
+                if (this.vaultEntries === null) {
+                    this.tkPara(sec, jp
+                        ? "この端末にAES-GCMで暗号化して保存されます。マスターパスワードは保存されません。"
+                        : "Stored encrypted with AES-GCM on this device. Your master password is never saved.");
+                    const form = document.createElement("form");
+                    form.className = "workspace-toolkit-form";
+                    form.dataset.tkForm = "vault-unlock";
+                    const password = document.createElement("input");
+                    password.type = "password";
+                    password.name = "password";
+                    password.placeholder = jp ? "マスターパスワード" : "Master password";
+                    password.autocomplete = "off";
+                    const submit = document.createElement("button");
+                    submit.type = "submit";
+                    submit.textContent = this.toolkitHasVault()
+                        ? (jp ? "ロック解除" : "Unlock")
+                        : (jp ? "ボールトを作成" : "Create vault");
+                    form.append(password, submit);
+                    sec.append(form);
+                } else {
+                    const count = this.vaultEntries.length;
+                    this.tkPara(sec, jp ? `ロック解除済み · ${count} 件` : `Unlocked · ${count} ${count === 1 ? "entry" : "entries"}`);
+                    sec.append(this.tkBtn(jp ? "ロック" : "Lock", "tk-vault-lock"));
+                    const matches = entriesForOrigin(this.vaultEntries, currentUrl);
+                    for (const entry of matches.slice(0, 6)) {
+                        const redacted = redactEntry(entry);
+                        this.tkRow(sec, `${redacted.username || (jp ? "（ユーザー名なし）" : "(no username)")} · ${entry.title || this.hostOf(entry.origin)}`, entry.origin, [
+                            this.tkBtn(jp ? "入力" : "Fill", "tk-vault-fill", { id: entry.id }),
+                            this.tkBtn(jp ? "削除" : "Delete", "tk-vault-delete", { id: entry.id }),
+                        ]);
+                    }
+                    if (!matches.length) this.tkPara(sec, jp ? "このサイトの保存済みログインはありません。" : "No saved logins for this site.");
+                    const form = document.createElement("form");
+                    form.className = "workspace-toolkit-form";
+                    form.dataset.tkForm = "vault-add";
+                    for (const [name, placeholder, type] of [
+                        ["title", jp ? "ラベル（任意）" : "Label (optional)", "text"],
+                        ["username", jp ? "ユーザー名" : "Username", "text"],
+                        ["password", jp ? "パスワード" : "Password", "password"],
+                    ] as Array<[string, string, string]>) {
+                        const input = document.createElement("input");
+                        input.name = name;
+                        input.placeholder = placeholder;
+                        input.type = type;
+                        input.autocomplete = "off";
+                        form.append(input);
+                    }
+                    const submit = document.createElement("button");
+                    submit.type = "submit";
+                    submit.textContent = jp ? "このサイトに保存" : "Save for this site";
+                    form.append(submit);
+                    sec.append(form);
+                }
+                frag.append(section);
+            }
+
+            // RSS/Atom feeds.
+            {
+                const { section, body: sec } = this.tkSection(jp ? "フィード（RSS / Atom）" : "Feeds (RSS / Atom)");
+                if (!this.feedSubscriptions.length) {
+                    this.tkPara(sec, jp ? "購読はまだありません。URLを追加してください。" : "No subscriptions yet. Add a feed URL.");
+                }
+                for (const sub of this.feedSubscriptions.slice(0, 12)) {
+                    const items = this.feedItems[sub.id] ?? [];
+                    const read = new Set(this.feedReadState[sub.id]?.read ?? []);
+                    const unread = items.filter((item) => !read.has(item.id)).length;
+                    this.tkRow(sec, sub.title, `${sub.url}${items.length ? ` · ${unread} ${jp ? "未読" : "unread"}` : ""}`, [
+                        this.tkBtn(jp ? "サイトを開く" : "Open site", "tk-feed-site", { url: sub.url }),
+                        this.tkBtn(jp ? "削除" : "Remove", "tk-feed-remove", { id: sub.id }),
+                    ]);
+                }
+                const latest = this.latestFeedItems(8);
+                if (latest.length) {
+                    const list = document.createElement("div");
+                    list.className = "workspace-toolkit-chips";
+                    for (const { sub, item } of latest) {
+                        const title = item.title || item.link;
+                        list.append(this.tkBtn(title.length > 68 ? `${title.slice(0, 67)}…` : title, "tk-feed-open", {
+                            url: item.link, feed: sub.id, id: item.id,
+                        }));
+                    }
+                    sec.append(list);
+                }
+                const form = document.createElement("form");
+                form.className = "workspace-toolkit-form";
+                form.dataset.tkForm = "feed-add";
+                const urlInput = document.createElement("input");
+                urlInput.name = "url";
+                urlInput.placeholder = "https://example.com/feed.xml";
+                urlInput.type = "url";
+                const submit = document.createElement("button");
+                submit.type = "submit";
+                submit.textContent = jp ? "購読" : "Subscribe";
+                form.append(urlInput, submit);
+                sec.append(form);
+                const chips = document.createElement("div");
+                chips.className = "workspace-toolkit-chips";
+                chips.append(
+                    this.tkBtn(jp ? "更新" : "Refresh", "tk-feed-refresh"),
+                    this.tkBtn(jp ? "OPMLを読み込む" : "Import OPML", "tk-feed-import"),
+                    this.tkBtn(jp ? "OPMLを書き出す" : "Export OPML", "tk-feed-export"),
+                );
+                sec.append(chips);
+                const file = document.createElement("input");
+                file.type = "file";
+                file.accept = ".opml,.xml,text/xml,application/xml";
+                file.hidden = true;
+                file.dataset.opmlFile = "";
+                file.addEventListener("change", () => { void this.importOpmlFile(file); });
+                sec.append(file);
+                frag.append(section);
+            }
+
+            // Shields: built-in ad/tracker blocking with per-site controls.
+            {
+                const { section, body: sec } = this.tkSection(jp ? "シールド（広告・トラッカー遮断）" : "Shields (ad & tracker blocking)");
+                const host = this.hostOf(currentUrl);
+                const site = getShieldsSettingsForHost(this.shieldsSites, host);
+                const summary = summarizeShields(this.shieldsCounters);
+                this.tkPara(sec, jp
+                    ? `遮断 ${summary.total} 件（広告 ${summary.ads} / トラッカー ${summary.trackers}）`
+                    : `${summary.total} blocked (${summary.ads} ads / ${summary.trackers} trackers)`);
+                const chips = document.createElement("div");
+                chips.className = "workspace-toolkit-chips";
+                const toggle = this.tkBtn(this.shieldsEnabled ? (jp ? "全体: オン" : "All sites: on") : (jp ? "全体: オフ" : "All sites: off"), "tk-shields-toggle");
+                toggle.setAttribute("aria-pressed", String(this.shieldsEnabled));
+                const siteToggle = this.tkBtn(site.enabled ? (jp ? "このサイト: オン" : "This site: on") : (jp ? "このサイト: オフ" : "This site: off"), "tk-shields-site", { host });
+                siteToggle.setAttribute("aria-pressed", String(site.enabled));
+                const ads = this.tkBtn(jp ? `広告 ${site.blockAds ? "オン" : "オフ"}` : `Ads ${site.blockAds ? "on" : "off"}`, "tk-shields-ads", { host });
+                ads.setAttribute("aria-pressed", String(site.blockAds));
+                const trackers = this.tkBtn(jp ? `トラッカー ${site.blockTrackers ? "オン" : "オフ"}` : `Trackers ${site.blockTrackers ? "on" : "off"}`, "tk-shields-trackers", { host });
+                trackers.setAttribute("aria-pressed", String(site.blockTrackers));
+                chips.append(toggle, siteToggle, ads, trackers, this.tkBtn(jp ? "カウンターをリセット" : "Reset counters", "tk-shields-reset"));
+                sec.append(chips);
+                if (summary.topHosts.length) {
+                    this.tkPara(sec, summary.topHosts.map((entry) => `${entry.host} ×${entry.count}`).join(" · "));
+                }
+                if (!host) this.tkPara(sec, jp ? "サイト別の設定はウェブページのタブで使えます。" : "Per-site settings apply on webpage tabs.");
+                frag.append(section);
+            }
+
             body.replaceChildren(frag);
         }
 
@@ -11154,6 +11797,103 @@ export function defineBrowserWorkspace(): void {
                     this.toolkitAutofill = this.toolkitAutofill.filter((item) => item.id !== target.dataset.id);
                     rerender();
                     break;
+                case "tk-shields-toggle":
+                    this.shieldsEnabled = !this.shieldsEnabled;
+                    this.syncShieldsToServiceWorker();
+                    rerender();
+                    break;
+                case "tk-shields-site":
+                case "tk-shields-ads":
+                case "tk-shields-trackers": {
+                    const host = target.dataset.host ?? "";
+                    if (!host) break;
+                    const current = getShieldsSettingsForHost(this.shieldsSites, host);
+                    const patch = action === "tk-shields-site"
+                        ? { enabled: !current.enabled }
+                        : action === "tk-shields-ads"
+                            ? { blockAds: !current.blockAds }
+                            : { blockTrackers: !current.blockTrackers };
+                    this.shieldsSites = setShieldsSettings(this.shieldsSites, host, patch);
+                    this.syncShieldsToServiceWorker();
+                    rerender();
+                    break;
+                }
+                case "tk-shields-reset":
+                    this.shieldsCounters = resetShieldsCounters(this.shieldsCounters);
+                    this.saveToolkitStores();
+                    this.renderToolkit();
+                    break;
+                case "tk-feed-refresh":
+                    void this.refreshFeeds();
+                    break;
+                case "tk-feed-import":
+                    this.querySelector<HTMLInputElement>("[data-opml-file]")?.click();
+                    break;
+                case "tk-feed-export":
+                    this.downloadTextFile("superfission-feeds.opml", buildOpml(this.feedSubscriptions), "text/x-opml");
+                    this.status(`Exported ${this.feedSubscriptions.length} feed${this.feedSubscriptions.length === 1 ? "" : "s"}.`);
+                    break;
+                case "tk-feed-remove": {
+                    const id = target.dataset.id ?? "";
+                    this.feedSubscriptions = this.feedSubscriptions.filter((item) => item.id !== id);
+                    delete this.feedItems[id];
+                    delete this.feedReadState[id];
+                    rerender();
+                    break;
+                }
+                case "tk-feed-open": {
+                    const feedId = target.dataset.feed ?? "";
+                    const itemId = target.dataset.id ?? "";
+                    if (feedId && itemId) {
+                        const entry = this.feedReadState[feedId] ?? { read: [], starred: [] };
+                        entry.read = [...new Set([itemId, ...entry.read])].slice(0, 1000);
+                        this.feedReadState = { ...this.feedReadState, [feedId]: entry };
+                        this.saveToolkitStores();
+                    }
+                    if (target.dataset.url) {
+                        this.closeToolkit();
+                        void this.navigate(target.dataset.url);
+                    }
+                    break;
+                }
+                case "tk-feed-site":
+                    if (target.dataset.url) {
+                        this.closeToolkit();
+                        void this.navigate(target.dataset.url);
+                    }
+                    break;
+                case "tk-vault-lock":
+                    this.vaultEntries = null;
+                    this.vaultMasterPassword = "";
+                    this.renderToolkit();
+                    this.status("Vault locked.");
+                    break;
+                case "tk-vault-fill":
+                    this.fillVaultEntry(target.dataset.id ?? "");
+                    break;
+                case "tk-vault-delete":
+                    if (this.vaultEntries) {
+                        this.vaultEntries = this.vaultEntries.filter((entry) => entry.id !== target.dataset.id);
+                        void this.persistVault();
+                        this.renderToolkit();
+                        this.status("Saved login deleted.");
+                    }
+                    break;
+                case "tk-backup-export":
+                    this.exportBackup();
+                    break;
+                case "tk-backup-import":
+                    this.querySelector<HTMLInputElement>("[data-backup-file]")?.click();
+                    break;
+                case "tk-km-reset":
+                    this.keymapOverrides = resetKeyBinding(this.keymapOverrides, target.dataset.id ?? "");
+                    rerender();
+                    break;
+                case "tk-km-reset-all":
+                    this.keymapOverrides = {};
+                    rerender();
+                    this.status("Keyboard shortcuts reset to defaults.");
+                    break;
                 case "tk-native-delete":
                     this.toolkitNativeHosts = this.toolkitNativeHosts.filter((item) => item.application !== target.dataset.application);
                     rerender();
@@ -11199,6 +11939,7 @@ export function defineBrowserWorkspace(): void {
             const kind = form?.dataset.tkForm;
             if (!form || !kind) return;
             event.preventDefault();
+            const jp = this.isJapanese();
             const value = (name: string): string => {
                 const field = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
                 return field?.value ?? "";
@@ -11224,6 +11965,47 @@ export function defineBrowserWorkspace(): void {
                         const [engine] = parsed;
                         this.toolkitSearchEngines = [engine, ...this.toolkitSearchEngines.filter((item) => item.keyword !== engine.keyword)];
                     }
+                    break;
+                }
+                case "feed-add": {
+                    const parsed = parseSubscriptions([{ url: value("url").trim(), addedAt: Date.now() }]);
+                    if (!parsed.length) { this.status(jp ? "http(s)のフィードURLを入力してください。" : "Enter an http(s) feed URL."); break; }
+                    const [sub] = parsed;
+                    if (this.feedSubscriptions.some((item) => item.url === sub.url)) {
+                        this.status(jp ? "すでに購読しています。" : "Already subscribed.");
+                        break;
+                    }
+                    this.feedSubscriptions = [...this.feedSubscriptions, sub];
+                    break;
+                }
+                case "vault-unlock":
+                    void this.unlockVault(value("password"));
+                    break;
+                case "vault-add": {
+                    const origin = (() => {
+                        try {
+                            const url = new URL(tab?.url ?? "");
+                            return url.protocol === "https:" ? url.origin : "";
+                        } catch { return ""; }
+                    })();
+                    if (!origin) { this.status(jp ? "HTTPSのページを開いてください。" : "Open an HTTPS page first."); break; }
+                    const now = Date.now();
+                    const entry = sanitizeVaultEntry({
+                        origin,
+                        username: value("username"),
+                        password: value("password"),
+                        title: value("title"),
+                        createdAt: now,
+                        updatedAt: now,
+                    }, now);
+                    if (!entry) { this.status(jp ? "ユーザー名とパスワードを入力してください。" : "Enter a username and password."); break; }
+                    this.vaultEntries = [
+                        entry,
+                        ...(this.vaultEntries ?? []).filter((item) => !(item.origin === entry.origin && item.username === entry.username)),
+                    ];
+                    void this.persistVault();
+                    this.renderToolkit();
+                    this.status(jp ? "このサイトのログインを暗号化して保存しました。" : "Saved an encrypted login for this site.");
                     break;
                 }
                 case "autofill": {

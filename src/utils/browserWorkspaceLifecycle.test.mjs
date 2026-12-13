@@ -35,6 +35,11 @@ import * as newTabPersonalization from "./features/newTabPersonalization.ts";
 import * as fontCustomization from "./features/fontCustomization.ts";
 import * as motionPrefs from "./features/motionPrefs.ts";
 import * as aiElementCode from "./features/aiElementCode.ts";
+import * as shields from "./features/shields.ts";
+import * as credentialVault from "./features/credentialVault.ts";
+import * as feedReader from "./features/feedReader.ts";
+import * as browserBackup from "./features/browserBackup.ts";
+import * as keymap from "./features/keymap.ts";
 import * as aiPartner from "./aiPartner.ts";
 import * as tilingLayouts from "./features/tilingLayouts.ts";
 import * as taskManager from "./features/taskManager.ts";
@@ -136,6 +141,11 @@ async function fixture(options = {}) {
         "./features/fontCustomization": fontCustomization,
         "./features/motionPrefs": motionPrefs,
         "./features/aiElementCode": aiElementCode,
+        "./features/shields": shields,
+        "./features/credentialVault": credentialVault,
+        "./features/feedReader": feedReader,
+        "./features/browserBackup": browserBackup,
+        "./features/keymap": keymap,
         "./aiPartner": aiPartner,
         "./features/tilingLayouts": tilingLayouts,
         "./features/taskManager": taskManager,

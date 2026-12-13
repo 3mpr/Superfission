@@ -452,6 +452,19 @@ self.addEventListener('message', event => {
 		}
 		return;
 	}
+	if (data.type === 'superfission:shields-sync') {
+		try {
+			sfShields = {
+				enabled: data.enabled !== false,
+				sites: Array.isArray(data.sites) ? data.sites.slice(0, 500) : [],
+				adRules: Array.isArray(data.adRules) ? data.adRules.slice(0, 2000) : [],
+				trackerRules: Array.isArray(data.trackerRules)
+					? data.trackerRules.slice(0, 2000)
+					: []
+			};
+		} catch {}
+		return;
+	}
 	if (data.type === 'superfission:webrequest-sync') {
 		try {
 			sfWebRequestArmed.clear();
@@ -525,6 +538,105 @@ const ROUTE_TIMEOUT_MS = 25000;
 let sfDnrEngine = null;
 const sfWebRequestArmed = new Set();
 let sfWebRequestHosts = [];
+
+// --- Built-in Shields (ad/tracker blocking) ---
+// The page owns the policy (per-site settings, rule parsing and counters);
+// this worker only mirrors a compact rule shape and enforces it on
+// subresources before scramjet routing. Matching mirrors the page engine's
+// domain-anchor and wildcard-substring semantics (the trailing separator
+// hint is ignored here). Blocks are reported back to the page for counters.
+let sfShields = { enabled: true, sites: [], adRules: [], trackerRules: [] };
+
+function sfWithinHost(host, parent) {
+	return !!parent && (host === parent || host.endsWith('.' + parent));
+}
+
+function sfShieldRuleMatches(targetUrl, rule) {
+	try {
+		if (!rule || typeof rule !== 'object') return false;
+		const url = new URL(targetUrl);
+		const host = url.hostname.toLowerCase();
+		const domain = typeof rule.domain === 'string' ? rule.domain.toLowerCase() : '';
+		if (domain) return sfWithinHost(host, domain);
+		const pattern = typeof rule.pattern === 'string' ? rule.pattern.toLowerCase() : '';
+		if (!pattern) return false;
+		const href = url.href.toLowerCase();
+		let at = 0;
+		for (const part of pattern.split('*')) {
+			if (!part) continue;
+			const index = href.indexOf(part, at);
+			if (index < 0) return false;
+			at = index + part.length;
+		}
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function sfFirstShieldMatch(targetUrl, rules) {
+	if (!Array.isArray(rules)) return null;
+	let block = null;
+	for (const rule of rules) {
+		if (!rule || typeof rule.allow !== 'boolean' || (block && !rule.allow)) continue;
+		if (!sfShieldRuleMatches(targetUrl, rule)) continue;
+		if (rule.allow) return rule;
+		block = rule;
+	}
+	return block;
+}
+
+function sfShieldSettingsForHost(host) {
+	let best = null;
+	for (const site of sfShields.sites) {
+		const siteHost = typeof site?.host === 'string' ? site.host.toLowerCase() : '';
+		if (!siteHost || !sfWithinHost(host, siteHost)) continue;
+		if (!best || siteHost.length > best.host.length) best = { ...site, host: siteHost };
+	}
+	return best;
+}
+
+function sfShieldVerdict(targetUrl, initiator, resourceType) {
+	if (!sfShields.enabled) return null;
+	if (resourceType === 'main_frame' || resourceType === 'document') return null;
+	let targetHost = '';
+	let documentHost = '';
+	try {
+		targetHost = new URL(targetUrl).hostname.toLowerCase();
+	} catch {
+		return null;
+	}
+	try {
+		documentHost = initiator ? new URL(initiator).hostname.toLowerCase() : '';
+	} catch {
+		documentHost = '';
+	}
+	if (documentHost && targetHost === documentHost) return null;
+	const site = documentHost ? sfShieldSettingsForHost(documentHost) : null;
+	if (site && site.enabled === false) return null;
+	const blockAds = !site || site.blockAds !== false;
+	const blockTrackers = !site || site.blockTrackers !== false;
+	const ad = sfFirstShieldMatch(targetUrl, sfShields.adRules);
+	if (ad && ad.allow) return null;
+	const tracker = sfFirstShieldMatch(targetUrl, sfShields.trackerRules);
+	if (tracker && tracker.allow) return null;
+	if (blockAds && ad) return { host: targetHost, reason: 'ad' };
+	if (blockTrackers && tracker && !(documentHost && sfWithinHost(targetHost, documentHost))) {
+		return { host: targetHost, reason: 'tracker' };
+	}
+	return null;
+}
+
+async function sfReportShieldBlock(block) {
+	try {
+		const clients = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+		for (const client of clients) {
+			try {
+				client.postMessage({ type: 'superfission:shields-blocked', details: block });
+			} catch {}
+		}
+	} catch {}
+}
 
 function sfHeadersToArray(headers) {
 	try {
@@ -691,7 +803,7 @@ async function sfInterceptedRoute(event) {
 	const plain = () => routePlain(event);
 	try {
 		if (typeof SF_DNR === 'undefined') return plain();
-		if (!sfDnrEngine && !sfWebRequestArmed.size) return plain();
+		if (!sfDnrEngine && !sfWebRequestArmed.size && !sfShields.enabled) return plain();
 		const req = event.request;
 		if (!req) return plain();
 		const decoded = SF_DNR.decodeProxiedUrl(req.url);
@@ -726,6 +838,11 @@ async function sfInterceptedRoute(event) {
 			tabId: -1,
 			requestHeaders: sfHeadersToArray(req.headers)
 		};
+		const shield = sfShieldVerdict(decoded, initiator, resourceType);
+		if (shield) {
+			if (typeof event.waitUntil === 'function') event.waitUntil(sfReportShieldBlock(shield));
+			return sfBlockedResponse();
+		}
 		const prefiltered = sfHostPrefilter(decoded);
 		if (sfWebRequestArmed.has('onBeforeRequest') && prefiltered) {
 			const decision = await sfBridgeWebRequest(
