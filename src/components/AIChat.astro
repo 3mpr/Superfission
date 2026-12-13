@@ -119,16 +119,16 @@ const agentInputTitle = isJp
         font-family: var(--font-family), Roboto, system-ui, sans-serif;
         background: var(--background-primary);
     }
-    .ai-shell { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
+    .ai-shell { display: flex; flex-direction: column; width: 100%; max-width: 52rem; height: 100%; margin-inline: auto; padding-inline: 16px; box-sizing: border-box; }
     .ai-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     h1 { margin: 0; }
     small { display: block; font-size: 11px; line-height: 1.5; opacity: 0.72; }
     .ai-muted { opacity: 0.65; }
 
     /* Top bar: ChatGPT keeps this to a model label and a couple of icon actions. */
-    .ai-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
-    .ai-topbar-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
-    .ai-model-pill { max-width: 42ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; padding: 6px 10px; border-radius: 10px; color: var(--input-text-color); }
+    .ai-topbar { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
+    .ai-topbar-right { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+    .ai-model-pill { flex: 0 1 auto; min-width: 0; max-width: 42ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; padding: 6px 10px; border-radius: 10px; color: var(--input-text-color); }
     .ai-model-pill:hover { background: color-mix(in srgb, var(--input-background-color) 60%, transparent); }
     .ai-agent-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .ai-agent-toggle:hover { background: color-mix(in srgb, var(--input-background-color) 60%, transparent); }
@@ -145,9 +145,9 @@ const agentInputTitle = isJp
     .ai-connection summary:hover { background: color-mix(in srgb, var(--input-background-color) 45%, transparent); }
     .ai-connection summary:focus-visible { outline: 2px solid var(--navbar-link-color); outline-offset: -2px; }
     .ai-connection-body { padding: 4px 12px 12px; }
-    .ai-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; align-items: start; }
+    .ai-field-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; max-width: 44rem; }
     .ai-field { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
-    .ai-field-grid small { grid-column: span 1; align-self: center; }
+    .ai-field-grid small { grid-column: auto; align-self: auto; }
     .ai-remember { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .ai-remember input { width: auto; min-width: auto; padding: 0; margin: 0; accent-color: var(--navbar-link-color); cursor: pointer; }
     .ai-partner-line, .ai-privacy { margin-top: 10px; font-size: 12px; line-height: 1.55; }
@@ -255,7 +255,6 @@ const agentInputTitle = isJp
     .ai-thread :global(.ai-toolcall-result) { margin: 0; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, var(--border-color) 45%, transparent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
 
     @media (max-width: 700px) {
-        .ai-field-grid { grid-template-columns: 1fr; }
         .ai-thread, .ai-composer, .ai-status, .ai-agent-live, .ai-agent-approval { padding-left: 10px; padding-right: 10px; }
         .ai-agent-approval { margin-left: 10px; margin-right: 10px; }
         .ai-thread :global(.ai-message-user) { max-width: 88%; }
