@@ -145,6 +145,42 @@ try {
         });
       } catch {};
 
+try {
+        if (window === window.top) {
+          var sfStaleShown = false;
+          var showStale = function () {
+            if (sfStaleShown) return;
+            sfStaleShown = true;
+            var banner = document.createElement('div');
+            banner.id = 'sf-stale-banner';
+            banner.setAttribute('role', 'alert');
+            banner.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);padding:10px 14px;border:1px solid color-mix(in srgb,var(--border-color,#424c63) 70%,transparent);border-radius:12px;background:var(--navbar-color,#171b24);color:var(--input-text-color,#edf2ff);font:13px/1.4 Roboto,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45)';
+            var text = document.createElement('span');
+            text.textContent = 'Superfission was updated while this page was open. Reload to get the latest version.';
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Reload';
+            button.style.cssText = 'flex:0 0 auto;padding:6px 12px;border:0;border-radius:8px;background:var(--navbar-link-color,#7cc4ff);color:var(--background-primary,#14171f);font:600 12px Roboto,system-ui,sans-serif;cursor:pointer';
+            button.onclick = function () { location.reload(); };
+            banner.appendChild(text);
+            banner.appendChild(button);
+            (document.body || document.documentElement).appendChild(banner);
+          };
+          window.addEventListener('error', function (event) {
+            var target = event.target;
+            if (!target || target === window) return;
+            var tag = target.tagName ? String(target.tagName).toLowerCase() : '';
+            if (tag === 'script') showStale();
+            else if (tag === 'link' && (target.rel === 'stylesheet' || target.rel === 'modulepreload' || target.rel === 'preload')) showStale();
+          }, true);
+          window.addEventListener('unhandledrejection', function (event) {
+            var reason = event.reason;
+            var message = reason && reason.message ? String(reason.message) : '';
+            if (/dynamically imported module|module script failed|Importing a module/i.test(message)) showStale();
+          });
+        }
+      } catch (e) {};
+
 (function() {
   var ns = "http://www.w3.org/1999/xhtml";
   var d = document;
