@@ -593,11 +593,11 @@ const tips = locale === "jp"
       </div>
       <div data-devtools-tree class="workspace-devtools-tree" role="tree" aria-label="Page elements"></div>
       <div data-devtools-detail class="workspace-devtools-detail"></div>
-      <div class="workspace-devtools-ai">
-        <div class="workspace-devtools-ai-head">
+      <details class="workspace-devtools-ai" data-devtools-ai>
+        <summary class="workspace-devtools-ai-head">
           <strong>Generate code with AI</strong>
-          <span class="workspace-devtools-note">crax-gpt · the key stays in this panel only — never saved, sent only to the API base below</span>
-        </div>
+          <span class="workspace-devtools-note">crax-gpt · key stays in this panel only</span>
+        </summary>
         <div class="workspace-devtools-ai-row">
           <input data-devtools-ai-key type="password" placeholder="crax-gpt API key" aria-label="crax-gpt API key" autocomplete="off" spellcheck="false" autocapitalize="off" />
           <input data-devtools-ai-model type="text" placeholder="Model ID (see AI Chat → Load models)" aria-label="Model ID" autocomplete="off" spellcheck="false" />
@@ -618,7 +618,8 @@ const tips = locale === "jp"
           <button type="button" class="workspace-toolkit-btn" data-action="devtools-ai-copy">Copy code</button>
           <button type="button" class="workspace-toolkit-btn" data-action="devtools-ai-apply" data-devtools-ai-apply-btn>Apply CSS to page</button>
         </div>
-      </div>
+        <p class="workspace-devtools-note">The key is never saved; requests go only to the API base above.</p>
+      </details>
     </section>
     <section data-devtools-pane="network" class="workspace-devtools-pane" hidden>
       <div class="workspace-devtools-subbar">
@@ -1018,6 +1019,10 @@ const tips = locale === "jp"
   nebula-browser .workspace-tab-group-chip-count { color: var(--workspace-muted); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
   nebula-browser .workspace-toolbar { position: relative; display: flex; flex: 0 0 48px; align-items: center; gap: 4px; min-width: 0; padding: 6px 8px; background: var(--workspace-toolbar); }
+  /* Fixed-size toolbar controls must never shrink below their hit target;
+     only the address form flexes. */
+  nebula-browser .workspace-toolbar > * { flex-shrink: 0; }
+  nebula-browser .workspace-toolbar > [data-address-form] { flex-shrink: 1; }
   nebula-browser .workspace-ext-popup { position: absolute; top: calc(100% + 8px); right: 8px; z-index: 30; display: flex; flex-direction: column; width: min(400px,calc(100vw - 16px)); max-height: min(600px,calc(100dvh - 120px)); overflow: hidden; border: 1px solid var(--workspace-border); border-radius: 12px; background: var(--workspace-surface); color: var(--workspace-text); box-shadow: 0 12px 32px #0006; }
   nebula-browser .workspace-ext-popup-close { position: absolute; top: 6px; right: 6px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 6px; border: 0; border-radius: 50%; background: var(--workspace-hover); color: var(--workspace-text); }
   nebula-browser .workspace-ext-popup-close svg { width: 14px; height: 14px; }
@@ -1031,10 +1036,11 @@ const tips = locale === "jp"
   nebula-browser .workspace-ext-sidepanel-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   nebula-browser .workspace-ext-sidepanel-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
   nebula-browser .workspace-ext-sidepanel-body iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--workspace-surface); }
-  nebula-browser .workspace-ext-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
+  nebula-browser .workspace-ext-actions { display: flex; flex: 0 1 auto; align-items: center; gap: 2px; max-width: 168px; overflow-x: auto; scrollbar-width: none; }
+  nebula-browser .workspace-ext-actions::-webkit-scrollbar { display: none; }
   nebula-browser .workspace-ext-actions:empty { display: none; }
-  nebula-browser .workspace-ext-action { font-size: 12px; font-weight: 600; line-height: 1; }
-  nebula-browser [data-address-form] { position: relative; display: flex; flex: 1; align-items: center; gap: 2px; height: 36px; min-width: 0; margin: 0 4px; padding: 2px 4px; border: 2px solid transparent; border-radius: 24px; background: var(--workspace-input); }
+  nebula-browser .workspace-ext-action { flex: 0 0 auto; padding: 6px 8px; font-size: 12px; font-weight: 600; line-height: 1; }
+  nebula-browser [data-address-form] { position: relative; display: flex; flex: 1 1 auto; align-items: center; gap: 2px; height: 36px; min-width: min(200px, 34vw); margin: 0 4px; padding: 2px 4px; border: 2px solid transparent; border-radius: 24px; background: var(--workspace-input); }
   nebula-browser [data-address-form]:hover { background: color-mix(in srgb, var(--workspace-input) 94%, var(--workspace-text)); }
   nebula-browser [data-address-form]:focus-within { border-color: var(--workspace-accent); background: var(--workspace-input); }
   nebula-browser .workspace-site-icon { display: grid; flex: 0 0 28px; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: var(--workspace-hover); color: var(--workspace-muted); cursor: pointer; }
@@ -1129,7 +1135,7 @@ const tips = locale === "jp"
   nebula-browser .workspace-toolkit-form button { flex: 0 0 auto; min-height: 30px; padding: 5px 12px; border: 1px solid var(--workspace-border); border-radius: 999px; background: var(--workspace-toolbar); font-size: 11px; font-weight: 600; }
   nebula-browser .workspace-toolkit-form button:hover { border-color: var(--workspace-accent); color: var(--workspace-accent); }
   nebula-browser .workspace-devtools { position: fixed; top: 94px; bottom: 12px; right: 16px; z-index: 47; display: flex; flex-direction: column; gap: 8px; width: min(470px, calc(100vw - 24px)); overflow: hidden; padding: 10px 12px; border: 1px solid var(--workspace-border); border-radius: 14px; background: color-mix(in srgb, var(--workspace-toolbar) 97%, black); backdrop-filter: blur(14px); box-shadow: 0 14px 36px rgb(0 0 0 / 48%); font-size: 12px; }
-  nebula-browser .workspace-devtools-head { display: flex; align-items: center; gap: 8px; }
+  nebula-browser .workspace-devtools-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   nebula-browser .workspace-devtools-tabs { display: inline-flex; gap: 4px; flex: 1; }
   nebula-browser .workspace-devtools-tabs button { min-height: 28px; padding: 4px 10px; border: 1px solid var(--workspace-border); border-radius: 999px; background: var(--workspace-surface); font-size: 11px; font-weight: 600; }
   nebula-browser .workspace-devtools-tabs button[aria-pressed="true"] { border-color: var(--workspace-accent); color: var(--workspace-accent); }
@@ -1141,9 +1147,12 @@ const tips = locale === "jp"
   nebula-browser .workspace-devtools-ai { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--workspace-border); border-radius: 10px; background: var(--workspace-surface); }
   nebula-browser .workspace-devtools-ai-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 11px; }
   nebula-browser .workspace-devtools-ai-head strong { color: var(--workspace-accent); }
-  nebula-browser .workspace-devtools-ai-row { display: flex; gap: 6px; }
-  nebula-browser .workspace-devtools-ai-row input, nebula-browser .workspace-devtools-ai-row select { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--workspace-border); border-radius: 8px; background: var(--workspace-input); color: var(--workspace-text); font-size: 11px; }
-  nebula-browser .workspace-devtools-ai-row select { flex: 0 0 110px; }
+  nebula-browser .workspace-devtools-ai-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  nebula-browser .workspace-devtools-ai-row input, nebula-browser .workspace-devtools-ai-row select { flex: 1 1 180px; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--workspace-border); border-radius: 8px; background: var(--workspace-input); color: var(--workspace-text); font-size: 11px; }
+  nebula-browser .workspace-devtools-ai-row select { flex: 0 0 104px; }
+  nebula-browser .workspace-devtools-ai-row .workspace-toolkit-btn { flex: 0 0 auto; }
+  nebula-browser .workspace-devtools-ai summary { cursor: pointer; list-style-position: inside; }
+  nebula-browser .workspace-devtools-ai summary:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: -2px; border-radius: 6px; }
   nebula-browser .workspace-devtools-ai-output { margin: 0; max-height: 180px; overflow: auto; padding: 8px; border: 1px solid var(--workspace-border); border-radius: 8px; background: var(--workspace-input); color: var(--workspace-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; white-space: pre-wrap; word-break: break-word; }
   nebula-browser .workspace-devtools-logs { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--workspace-border); border-radius: 10px; background: var(--workspace-surface); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
   nebula-browser .workspace-devtools-log { white-space: pre-wrap; word-break: break-word; padding: 3px 6px; border-radius: 6px; }
@@ -1477,15 +1486,21 @@ const tips = locale === "jp"
   nebula-browser .workspace-lens-dock-actions { display: inline-flex; align-items: center; gap: 6px; }
   nebula-browser .workspace-ai-panel.is-docked { display: flex; flex-direction: column; left: auto; right: 0; width: var(--lens-dock-width, clamp(320px, 37%, 480px)); border-left: 1px solid var(--workspace-border); box-shadow: -8px 0 28px rgb(0 0 0 / 24%); z-index: 14; }
   nebula-browser .workspace-ai-panel.is-docked .workspace-lens-dock-header { display: flex; }
-  nebula-browser .workspace-ai-panel.is-docked .ai-chat { flex: 1; min-height: 0; height: auto !important; padding: 12px !important; }
-  nebula-browser .workspace-ai-panel.is-docked .ai-heading { display: none; }
-  nebula-browser .workspace-ai-panel.is-docked .ai-layout { display: flex; flex-direction: column; gap: 12px; }
-  nebula-browser .workspace-ai-panel.is-docked .ai-conversation { order: -1; min-height: 360px; height: auto; padding: 14px; }
-  nebula-browser .workspace-ai-panel.is-docked .ai-sidebar { position: static; grid-template-columns: 1fr; }
-  nebula-browser .workspace-ai-panel.is-docked .ai-partner { display: none; }
-  nebula-browser .workspace-ai-panel.is-docked .ai-card { padding: 14px; border-radius: 14px; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-chat { flex: 1; min-height: 0; height: auto !important; padding: 0 !important; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-shell { padding: 8px; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-topbar { padding: 4px 6px 8px; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-connection { margin: 0 2px 6px; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-field-grid { grid-template-columns: 1fr; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-conversation { min-height: 0; padding: 0; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-thread,
+  nebula-browser .workspace-ai-panel.is-docked .ai-composer,
+  nebula-browser .workspace-ai-panel.is-docked .ai-status,
+  nebula-browser .workspace-ai-panel.is-docked .ai-agent-live { padding-left: 6px; padding-right: 6px; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-agent-approval { margin-left: 6px; margin-right: 6px; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-empty-title { font-size: 18px; }
+  nebula-browser .workspace-ai-panel.is-docked .ai-empty-sub { font-size: 12px; }
 
-  nebula-browser .workspace-mobile-bar { display: none; flex: 0 0 auto; align-items: center; justify-content: space-around; gap: 4px; padding: 4px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--workspace-border); background: var(--workspace-toolbar); }
+  nebula-browser .workspace-mobile-bar { display: none; flex: 0 0 auto; align-items: center; justify-content: space-around; gap: 4px; padding: 4px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--workspace-border); background: var(--workspace-toolbar); }
   nebula-browser .workspace-mobile-btn { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; max-width: 68px; height: 42px; padding: 8px; border-radius: 14px; color: var(--workspace-text); }
   nebula-browser .workspace-mobile-btn svg { width: 21px; height: 21px; }
   nebula-browser .workspace-mobile-lens { color: var(--workspace-accent); background: color-mix(in srgb, var(--workspace-accent) 12%, transparent); }
@@ -1499,6 +1514,9 @@ const tips = locale === "jp"
   @media (max-width: 820px) {
     nebula-browser .workspace-window-label { display: none; }
     nebula-browser .workspace-toolbar > .workspace-secondary-tool { display: none; }
+    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-palette-btn,
+    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-toolkit-btn,
+    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-devtools-btn { display: none; }
   }
 
   @media (max-width: 720px) {
@@ -1531,10 +1549,15 @@ const tips = locale === "jp"
       padding: 6px max(6px, env(safe-area-inset-right)) 6px max(6px, env(safe-area-inset-left));
     }
     nebula-browser .workspace-toolbar > .workspace-desktop-nav,
-    nebula-browser .workspace-toolbar > .workspace-lens-btn { display: none; }
+    nebula-browser .workspace-toolbar > .workspace-lens-btn,
+    nebula-browser .workspace-toolbar > .workspace-palette-btn,
+    nebula-browser .workspace-toolbar > .workspace-toolkit-btn,
+    nebula-browser .workspace-toolbar > .workspace-devtools-btn { display: none; }
+    nebula-browser [data-address-form] { position: static; min-width: 140px; }
+    nebula-browser .workspace-omnibox-list { left: 8px; right: 8px; top: calc(100% + 6px); }
     nebula-browser .workspace-toolbar > .workspace-icon-button,
     nebula-browser .workspace-menu > summary.workspace-icon-button { width: 38px; height: 38px; padding: 8px; }
-    nebula-browser [data-address-form] { height: 40px; margin-inline: 2px; padding: 2px 4px 2px 8px; }
+    nebula-browser [data-address-form] { height: 42px; margin-inline: 2px; padding: 2px 4px 2px 8px; }
     nebula-browser .workspace-site-icon { flex-basis: 34px; width: 34px; height: 34px; }
     nebula-browser [data-address] { height: 34px; padding-inline: 6px; font-size: 16px; }
     nebula-browser [data-address-form] .workspace-icon-button { width: 34px; height: 34px; padding: 7px; }
@@ -1554,7 +1577,7 @@ const tips = locale === "jp"
     nebula-browser .workspace-menu nav a, nebula-browser .workspace-menu nav button { min-height: 44px; font-size: 14px; }
     nebula-browser .workspace-ext-popup { left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 130px); }
     nebula-browser .workspace-ai-panel.is-docked { width: 100%; border-left: 0; }
-    nebula-browser .workspace-ai-panel.is-docked .ai-conversation { min-height: 260px; }
+    nebula-browser .workspace-ai-panel.is-docked .ai-conversation { min-height: 0; }
     nebula-browser .workspace-lens-banner { top: 10px; gap: 6px; padding: 6px 10px; }
     nebula-browser .workspace-lens-hint { display: none; }
     nebula-browser .workspace-lens-pill { min-height: 34px; padding: 5px 12px; font-size: 12px; }

@@ -12,7 +12,10 @@ type ToastPosition = "top"
     | "bottom-end";
 
 interface Props {
-    TType: TType;
+    // Matches actual usage: Toast.svelte switches on toastProp.toastType
+    // and every call site passes toastType. The old required `TType`
+    // field was never read and made the component untypable.
+    toastType: TType;
     text: string;
     class: string;
     id?: string;
