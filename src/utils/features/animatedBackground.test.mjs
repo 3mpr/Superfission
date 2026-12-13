@@ -37,8 +37,8 @@ const DEFAULTS = {
     id: "default",
     kind: "none",
     speed: 1,
-    opacity: 0.55,
-    dim: 0.45,
+    opacity: 0.85,
+    dim: 0.15,
     seed: DEFAULT_SEED,
     forceStatic: false,
     colorA: null,
@@ -359,7 +359,7 @@ test("CSS: every animated kind emits keyframes, a class rule, theme vars, and it
         assert.ok(css.includes("var(--sf-bg-b"), `${kind} uses --sf-bg-b`);
         assert.ok(css.includes(`animation:sf-bg-${kind} `), `${kind} animation shorthand`);
         assert.ok(!css.includes("animation:none"), `${kind} is actually animated`);
-        assert.ok(css.includes("opacity:0.55"), `${kind} carries default opacity`);
+        assert.ok(css.includes("opacity:0.85"), `${kind} carries default opacity`);
     }
     assert.ok(
         buildAnimatedBackgroundCss({ kind: "stars", seed: 3 }).includes(

@@ -25,7 +25,7 @@
  *   slow base per preset divided by speed (aurora 42s, mesh 36s,
  *   grid-drift 30s, stars 28s, embers 18s at speed 1). `speed: 0` is a
  *   request for no motion and yields the static fallback.
- * - `opacity` (0..1, default 0.55) is canonical; `dim` is its derived
+ * - `opacity` (0..1, default 0.85) is canonical; `dim` is its derived
  *   inverse (`dim = 1 - opacity`) kept in sync on output for UI sliders
  *   labelled "dim". On input, a numeric `dim` without a numeric `opacity`
  *   converts to `opacity = 1 - dim`; when both are present, opacity wins.
@@ -58,10 +58,10 @@ export const DEFAULT_SPEED = 1;
 /** Opacity range; lower is dimmer. `dim` is the derived inverse 1 - opacity. */
 export const MIN_OPACITY = 0;
 export const MAX_OPACITY = 1;
-export const DEFAULT_OPACITY = 0.55;
+export const DEFAULT_OPACITY = 0.85;
 export const MIN_DIM = 0;
 export const MAX_DIM = 1;
-export const DEFAULT_DIM = 0.45;
+export const DEFAULT_DIM = 0.15;
 
 /** Seeds wrap into unsigned 32-bit range; invalid seeds use DEFAULT_SEED. */
 export const MAX_SEED = 4294967295;
@@ -225,8 +225,14 @@ export const ANIMATED_BACKGROUND_PRESETS: readonly AnimatedBackgroundPreset[] = 
     )
 );
 
-const FALLBACK_COLOR_A = "#182231";
-const FALLBACK_COLOR_B = "#26374a";
+// Theme-derived fallbacks: mixing the theme's own accent/text colors into
+// the page background keeps the gradient clearly visible on every theme
+// (the previous near-black slate pair was indistinguishable from
+// --background-primary, which made every preset look blank).
+const FALLBACK_COLOR_A =
+    "color-mix(in srgb, var(--navbar-text-color, #7cc4ff) 42%, var(--background-primary, #14171f))";
+const FALLBACK_COLOR_B =
+    "color-mix(in srgb, var(--highlight-color, var(--navbar-link-hover-color, #38bdf8)) 40%, var(--background-primary, #14171f))";
 const VAR_A = `var(--sf-bg-a, ${FALLBACK_COLOR_A})`;
 const VAR_B = `var(--sf-bg-b, ${FALLBACK_COLOR_B})`;
 
@@ -544,14 +550,14 @@ function generateField(
     for (let index = 0; index < total; index += 1) {
         const x = roundTo(random() * 100, 2);
         const y = roundTo(random() * 100, 2);
-        const size = isStars ? roundTo(0.8 + random() * 1.4, 2) : roundTo(1.6 + random() * 2.2, 2);
+        const size = isStars ? roundTo(1.2 + random() * 1.8, 2) : roundTo(2.0 + random() * 2.6, 2);
         const durationSeconds = isStars
             ? roundTo(5 + random() * 5, 2)
             : roundTo(9 + random() * 9, 2);
         const delaySeconds = roundTo(random() * durationSeconds, 2);
         const opacity = isStars
-            ? roundTo(0.35 + random() * 0.5, 2)
-            : roundTo(0.25 + random() * 0.45, 2);
+            ? roundTo(0.55 + random() * 0.45, 2)
+            : roundTo(0.45 + random() * 0.45, 2);
         dots.push({ x, y, size, opacity, durationSeconds, delaySeconds });
     }
     return dots;
@@ -622,7 +628,7 @@ function dotLayersCss(kind: "stars" | "embers", dots: AnimatedBackgroundDot[]): 
             const color =
                 kind === "stars"
                     ? `rgba(226,232,240,${formatNumber(dot.opacity, 2)})`
-                    : `rgba(216,164,116,${formatNumber(roundTo(dot.opacity * 0.75, 2), 2)})`;
+                    : `rgba(216,164,116,${formatNumber(roundTo(dot.opacity * 0.9, 2), 2)})`;
             return `radial-gradient(circle at ${formatNumber(dot.x)}% ${formatNumber(dot.y)}%,${color} 0px,${color} ${formatNumber(dot.size)}px,transparent ${formatNumber(roundTo(dot.size + 1.2, 2))}px)`;
         })
         .join(",");
@@ -701,17 +707,17 @@ export function buildAnimatedBackgroundCss(
     switch (parsed.kind) {
         case "aurora":
             return [
-                `${classSelector}{${customProps}opacity:${opacityCss};background:radial-gradient(90% 60% at 15% 0%,color-mix(in srgb,${VAR_A} 55%,transparent),transparent 70%),radial-gradient(80% 55% at 85% 15%,color-mix(in srgb,${VAR_B} 55%,transparent),transparent 70%),linear-gradient(160deg,${VAR_A},${VAR_B});background-size:180% 180%,180% 180%,100% 100%;animation:sf-bg-aurora ${animatedDuration} ease-in-out infinite alternate;}`,
+                `${classSelector}{${customProps}opacity:${opacityCss};background:radial-gradient(90% 60% at 15% 0%,color-mix(in srgb,${VAR_A} 85%,transparent),transparent 70%),radial-gradient(80% 55% at 85% 15%,color-mix(in srgb,${VAR_B} 85%,transparent),transparent 70%),linear-gradient(160deg,${VAR_A},${VAR_B});background-size:180% 180%,180% 180%,100% 100%;animation:sf-bg-aurora ${animatedDuration} ease-in-out infinite alternate;}`,
                 `@keyframes sf-bg-aurora{from{background-position:0% 0%,100% 0%,0% 0%}to{background-position:35% 25%,65% 30%,0% 0%}}`
             ].join("\n");
         case "mesh":
             return [
-                `${classSelector}{${customProps}opacity:${opacityCss};background:radial-gradient(60% 50% at 20% 20%,color-mix(in srgb,${VAR_A} 65%,transparent),transparent 70%),radial-gradient(55% 45% at 80% 75%,color-mix(in srgb,${VAR_B} 65%,transparent),transparent 70%),${gradient};background-size:160% 160%,160% 160%,100% 100%;animation:sf-bg-mesh ${animatedDuration} ease-in-out infinite alternate;}`,
+                `${classSelector}{${customProps}opacity:${opacityCss};background:radial-gradient(60% 50% at 20% 20%,color-mix(in srgb,${VAR_A} 90%,transparent),transparent 70%),radial-gradient(55% 45% at 80% 75%,color-mix(in srgb,${VAR_B} 90%,transparent),transparent 70%),${gradient};background-size:160% 160%,160% 160%,100% 100%;animation:sf-bg-mesh ${animatedDuration} ease-in-out infinite alternate;}`,
                 `@keyframes sf-bg-mesh{from{background-position:0% 0%,100% 100%,0% 0%}to{background-position:30% 20%,70% 80%,0% 0%}}`
             ].join("\n");
         case "grid-drift":
             return [
-                `${classSelector}{${customProps}opacity:${opacityCss};background-image:linear-gradient(var(--sf-bg-line,color-mix(in srgb,${VAR_B} 20%,transparent)) 1px,transparent 1px),linear-gradient(90deg,var(--sf-bg-line,color-mix(in srgb,${VAR_B} 20%,transparent)) 1px,transparent 1px),${gradient};background-size:44px 44px,44px 44px,100% 100%;animation:sf-bg-grid-drift ${animatedDuration} linear infinite;}`,
+                `${classSelector}{${customProps}opacity:${opacityCss};background-image:linear-gradient(var(--sf-bg-line,color-mix(in srgb,${VAR_B} 45%,transparent)) 1px,transparent 1px),linear-gradient(90deg,var(--sf-bg-line,color-mix(in srgb,${VAR_B} 45%,transparent)) 1px,transparent 1px),${gradient};background-size:44px 44px,44px 44px,100% 100%;animation:sf-bg-grid-drift ${animatedDuration} linear infinite;}`,
                 `@keyframes sf-bg-grid-drift{from{background-position:0px 0px,0px 0px,0% 0%}to{background-position:44px 22px,-22px 44px,0% 0%}}`
             ].join("\n");
         case "stars":
