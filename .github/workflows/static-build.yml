@@ -123,6 +123,31 @@ jobs:
           name: superfission-static-${{ github.sha }}
           path: ${{ runner.temp }}/superfission-static
 
+      # dist is served from a moving pointer (jsDelivr @latest), so a page
+      # cached from the previous deploy references hashed chunks the new
+      # artifact no longer contains. Hashed chunks are immutable: keep
+      # exactly the previous generation's referenced assets so those pages
+      # keep booting, and let the next run drop them again (bounded growth).
+      - name: Collect currently referenced hashed assets
+        if: steps.current.outputs.publish == 'true'
+        run: |
+          previous="$RUNNER_TEMP/superfission-previous-astro"
+          rm -rf "$previous"
+          mkdir -p "$previous"
+          : > "$RUNNER_TEMP/superfission-previous-refs.txt"
+          if [ -d dist ] && [ ! -L dist ]; then
+            find dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.svg' -o -name '*.xml' -o -name '*.xhtml' -o -name '*.xsl' -o -name '*.json' \) \
+              -exec grep -hoE '_astro/[A-Za-z0-9._-]+\.(css|m?js|woff2?|ttf|otf|png|jpe?g|gif|webp|avif|svg|ico)' {} + \
+              | sort -u > "$RUNNER_TEMP/superfission-previous-refs.txt" || true
+            while IFS= read -r ref; do
+              if [ -f "dist/$ref" ]; then
+                mkdir -p "$previous/$(dirname "$ref")"
+                cp -p "dist/$ref" "$previous/$ref"
+              fi
+            done < "$RUNNER_TEMP/superfission-previous-refs.txt"
+          fi
+          echo "carrying $(find "$previous" -type f | wc -l) previously referenced asset(s)"
+
       - name: Validate and replace generated dist directory
         if: steps.current.outputs.publish == 'true'
         run: |
@@ -148,6 +173,19 @@ jobs:
           # Sync only workflow-owned output, including deletions of old hashes/routes.
           rsync -a --checksum --delete "$artifact/" dist/
           diff -qr "$artifact" dist
+
+      - name: Restore previously referenced hashed assets
+        if: steps.current.outputs.publish == 'true'
+        run: |
+          previous="$RUNNER_TEMP/superfission-previous-astro"
+          if [ -d "$previous" ]; then
+            (cd "$previous" && find . -type f | sed 's|^\./||') | while IFS= read -r file; do
+              if [ ! -e "dist/$file" ]; then
+                mkdir -p "dist/$(dirname "$file")"
+                cp -p "$previous/$file" "dist/$file"
+              fi
+            done
+          fi
 
       - name: Commit generated dist directory
         if: steps.current.outputs.publish == 'true'

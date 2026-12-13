@@ -79,6 +79,8 @@ async function inventory(root, prefix = '') {
 }
 
 const replace = script('Validate and replace generated dist directory');
+const collectHashed = script('Collect currently referenced hashed assets');
+const restoreHashed = script('Restore previously referenced hashed assets');
 const checkCurrent = script('Check artifact is still current');
 const commit = script('Commit generated dist directory');
 
@@ -148,6 +150,42 @@ for (const invalid of ['empty', 'missing route', 'missing JavaScript', 'client',
 		assert.equal(await readFile(join(checkout, 'dist/index.html'), 'utf8'), 'old root\n');
 	});
 }
+
+test('carries exactly the previous generation of referenced hashed assets', async t => {
+	const { checkout, runnerTemp, artifact } = await fixture(t);
+	await validArtifact(artifact);
+	// The old page references two chunks; one is also shipped (rehashed
+	// content aside) by the new artifact. orphan.js is unreferenced, and
+	// client/_astro is SSR-only output that must not leak into dist/_astro.
+	await write(checkout, 'dist/index.html',
+		'<script type="module" src="/_astro/old-referenced.js"></script>\n<script src="/_astro/colliding.js"></script>\n');
+	await write(checkout, 'dist/_astro/old-referenced.js', 'old referenced\n');
+	await write(checkout, 'dist/_astro/colliding.js', 'old colliding\n');
+	await write(checkout, 'dist/_astro/orphan.js', 'orphan\n');
+	await write(checkout, 'dist/client/_astro/ssr-only.js', 'ssr only\n');
+	await write(artifact, '_astro/colliding.js', 'new colliding\n');
+	// The new page references its current chunk, as a real build does.
+	await write(artifact, 'index.html', '<script src="/_astro/BrowserWorkspace.current.js"></script>\n');
+
+	const env = { RUNNER_TEMP: runnerTemp };
+	for (const block of [collectHashed, replace, restoreHashed]) {
+		succeeds(run('bash', ['-e', '-o', 'pipefail', '-c', block], checkout, env));
+	}
+
+	const dist = join(checkout, 'dist');
+	assert.equal(await readFile(join(dist, '_astro/old-referenced.js'), 'utf8'), 'old referenced\n');
+	assert.equal(await readFile(join(dist, '_astro/colliding.js'), 'utf8'), 'new colliding\n', 'new artifact wins on collision');
+	assert.equal(await readFile(join(dist, '_astro/BrowserWorkspace.current.js'), 'utf8'), 'new entry\n');
+	await assert.rejects(readFile(join(dist, '_astro/orphan.js')));
+	await assert.rejects(readFile(join(dist, 'client/_astro/ssr-only.js')));
+
+	// A second run keeps only one generation: the merged tree's pages no
+	// longer reference old-referenced.js, so it is not collected again.
+	succeeds(run('bash', ['-e', '-o', 'pipefail', '-c', collectHashed], checkout, env));
+	const refs = await readFile(join(runnerTemp, 'superfission-previous-refs.txt'), 'utf8');
+	assert.doesNotMatch(refs, /old-referenced/);
+	assert.match(refs, /_astro\/BrowserWorkspace\.current\.js/);
+});
 
 test('refuses a symlink dist target without changing files outside generated output', async t => {
 	const { root, checkout, runnerTemp, artifact } = await fixture(t);
