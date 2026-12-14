@@ -91,10 +91,11 @@ const production = productionCompression();
 const component = readFileSync(new URL('../src/components/BrowserWorkspace.astro', import.meta.url), 'utf8');
 const markup = component.match(/<nebula-browser\b[^>]*>[\s\S]*?<\/nebula-browser>/)?.[0];
 assert.ok(markup, 'the regression uses the real workspace light DOM');
-// The fixture embeds raw component markup without an Astro compile pass, so
-// swap the Logo component for an inline placeholder SVG (the real build
-// compiles it; logo artwork itself is covered by the production build).
-const fixtureMarkup = markup.replaceAll('<Logo />', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z" /></svg>');
+// The fixture skips Astro compilation. Render the guarded catalog button so
+// the raw && operator never reaches the XML parser, and stand in for Logo.
+const fixtureMarkup = markup
+	.replace(/\{MARKETPLACE_ENABLED\s*&&\s*([^{}]+)\}/g, '$1')
+	.replaceAll('<Logo />', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z" /></svg>');
 const css = component.match(/<style\b[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
 const workspace = ts.transpileModule(readFileSync(new URL('../src/utils/browserWorkspace.ts', import.meta.url), 'utf8'), {
 	compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
