@@ -244,6 +244,7 @@ test("workspace starts without contacting or saving any destination", async () =
     try {
         assert.equal(app.root.querySelectorAll('[role="tab"]').length, 1);
         assert.equal(app.root.querySelectorAll("iframe").length, 0);
+        assert.equal(app.query(".workspace-orbit").hidden, false, "new tabs default to the built-in Earth artwork");
         assert.deepEqual(app.state.navigations, []);
         assert.deepEqual(app.state.writes, []);
         assert.equal(app.query("[data-save-visits]").checked, false);

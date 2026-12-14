@@ -42,10 +42,10 @@
  *   `preview` and `previewColors` are the same frozen color list, kept
  *   under both names for call-site convenience.
  * - Settings repair policy in parseWallpaperSetting: unrecognized input
- *   (null, empty, bogus strings/objects, invalid JSON) repairs to
- *   `{ kind: "none" }`. A recognized preset intent (`kind: "preset"`)
- *   with a missing/unknown id repairs to the default preset, preserving
- *   the intent to have a wallpaper. A recognized custom intent
+ *   (null, empty, bogus strings/objects, invalid JSON) repairs to the
+ *   default `{ kind: "none" }`, which leaves the built-in Earth artwork
+ *   visible. A recognized preset intent (`kind: "preset"`) with a
+ *   missing/unknown id also repairs to this default. A recognized custom intent
  *   (`kind: "custom"`) with an unusable URL repairs to none (there is
  *   no safe fallback image). Bare strings may be a preset id, a custom
  *   URL, "none", or a JSON-encoded setting. Objects with an
@@ -58,8 +58,6 @@ export const MAX_WALLPAPER_DATA_URI_LENGTH = 2097152;
 export const MAX_WALLPAPER_DATA_BYTES = 1572864;
 export const MAX_WALLPAPER_BLUR_PX = 40;
 export const MAX_WALLPAPER_DIM_PERCENT = 100;
-
-export const DEFAULT_WALLPAPER_PRESET_ID = "dusk";
 
 export type WallpaperPresetKind = "gradient" | "svg";
 
@@ -89,10 +87,7 @@ export interface WallpaperCssOptions {
     dim?: number;
 }
 
-export const DEFAULT_WALLPAPER_SETTING: WallpaperSetting = Object.freeze<WallpaperSetting>({
-    kind: "preset",
-    id: DEFAULT_WALLPAPER_PRESET_ID
-});
+export const DEFAULT_WALLPAPER_SETTING: WallpaperSetting = Object.freeze<WallpaperSetting>({ kind: "none" });
 
 function definePreset(preset: Omit<WallpaperPreset, "previewColors">): WallpaperPreset {
     const preview = Object.freeze([...preset.preview]);
@@ -374,8 +369,8 @@ export function wallpaperCssForUrl(url: unknown, options?: WallpaperCssOptions):
  * Parse a stored wallpaper setting into a sanitized WallpaperSetting.
  * Accepts the object shape, a JSON string encoding of it, or a bare
  * string (preset id, custom URL, or "none"). Repair policy (see module
- * header): unrecognized input -> `{ kind: "none" }`; a `preset`-kind
- * object with a missing/unknown id -> the default preset; a
+ * header): unrecognized input -> the built-in Earth artwork; a `preset`-kind
+ * object with a missing/unknown id -> the same default; a
  * `custom`-kind object with an unusable URL -> none. Custom URLs are
  * canonicalized via sanitizeWallpaperUrl; unknown fields are stripped.
  */
@@ -399,7 +394,7 @@ export function parseWallpaperSetting(raw: unknown): WallpaperSetting {
     if (!isRecord(raw)) return { kind: "none" };
     if (raw.kind === "preset") {
         const preset = getWallpaperPreset(raw.id ?? raw.presetId);
-        return { kind: "preset", id: preset ? preset.id : DEFAULT_WALLPAPER_PRESET_ID };
+        return preset ? { kind: "preset", id: preset.id } : { ...DEFAULT_WALLPAPER_SETTING };
     }
     if (raw.kind === "custom") {
         const url = sanitizeWallpaperUrl(raw.url);

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-    DEFAULT_WALLPAPER_PRESET_ID,
     DEFAULT_WALLPAPER_SETTING,
     MAX_WALLPAPER_DATA_URI_LENGTH,
     MAX_WALLPAPER_URL_LENGTH,
@@ -331,7 +330,7 @@ test("parseWallpaperSetting accepts objects, JSON strings, and bare strings", ()
     );
 });
 
-test("parseWallpaperSetting repairs junk to none and bad preset ids to the default preset", () => {
+test("parseWallpaperSetting repairs junk and bad preset ids to the built-in Earth artwork", () => {
     const none = { kind: "none" };
     for (const raw of [
         null,
@@ -358,9 +357,8 @@ test("parseWallpaperSetting repairs junk to none and bad preset ids to the defau
     ]) {
         assert.deepEqual(parseWallpaperSetting(raw), none, JSON.stringify(raw));
     }
-    const defaultPreset = { kind: "preset", id: DEFAULT_WALLPAPER_PRESET_ID };
-    assert.equal(DEFAULT_WALLPAPER_PRESET_ID, "dusk");
-    assert.deepEqual(DEFAULT_WALLPAPER_SETTING, defaultPreset);
+    const earthArtwork = { kind: "none" };
+    assert.deepEqual(DEFAULT_WALLPAPER_SETTING, earthArtwork);
     for (const raw of [
         { kind: "preset" },
         { kind: "preset", id: "nope" },
@@ -369,12 +367,12 @@ test("parseWallpaperSetting repairs junk to none and bad preset ids to the defau
         { kind: "preset", id: "DUSK" },
         '{"kind":"preset","id":"gone"}'
     ]) {
-        assert.deepEqual(parseWallpaperSetting(raw), defaultPreset, JSON.stringify(raw));
+        assert.deepEqual(parseWallpaperSetting(raw), earthArtwork, JSON.stringify(raw));
     }
     // Each parse returns a fresh object; mutating one cannot poison later parses.
     const first = parseWallpaperSetting({ kind: "preset", id: "nope" });
     first.id = "hacked";
-    assert.deepEqual(parseWallpaperSetting({ kind: "preset", id: "nope" }), defaultPreset);
+    assert.deepEqual(parseWallpaperSetting({ kind: "preset", id: "nope" }), earthArtwork);
 });
 
 test("serializeWallpaperSetting sanitizes and round-trips through parse", () => {
@@ -403,7 +401,7 @@ test("serializeWallpaperSetting sanitizes and round-trips through parse", () => 
     assert.equal(serializeWallpaperSetting(null), '{"kind":"none"}');
     assert.equal(
         serializeWallpaperSetting({ kind: "preset", id: "gone" }),
-        '{"kind":"preset","id":"dusk"}'
+        '{"kind":"none"}'
     );
     assert.equal(
         serializeWallpaperSetting({ kind: "custom", url: "https://example.com/wall.jpg" }),
