@@ -57,6 +57,7 @@ export function wrapTransportWithFallback(
     options?: TransportFallbackOptions,
 ): ProxyTransport {
     const isRetryable = options?.isRetryable ?? isRetryableTransportError;
+    let primaryInitPromise: Promise<void> | null = null;
     let fallbackPromise: Promise<ProxyTransport> | null = null;
     let fallbackInstance: ProxyTransport | null = null;
     const hostPreference = new Map<string, TransportRole>();
@@ -92,7 +93,17 @@ export function wrapTransportWithFallback(
             return primary.ready;
         },
         async init(): Promise<void> {
-            await primary.init();
+            if (primary.ready) return;
+            if (!primaryInitPromise) {
+                let initializing: Promise<void>;
+                initializing = Promise.resolve()
+                    .then(() => primary.init())
+                    .finally(() => {
+                        if (primaryInitPromise === initializing) primaryInitPromise = null;
+                    });
+                primaryInitPromise = initializing;
+            }
+            await primaryInitPromise;
         },
         async request(remote, method, body, headers, signal) {
             const url = String((remote as URL)?.href ?? remote ?? "");

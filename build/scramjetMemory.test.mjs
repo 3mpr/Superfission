@@ -20,7 +20,9 @@ function runtimePath() {
 
 const path = runtimePath();
 const source = readFileSync(`${path}.js`, 'utf8');
-const script = new vm.Script(dist ? source : limitRewriterMemory(source));
+const runtimeSource = dist ? source : limitRewriterMemory(source);
+assert.doesNotMatch(runtimeSource, /\(\?i:url\)/, 'the shipped browser bundle must parse on the supported Node 22 runtime');
+const script = new vm.Script(runtimeSource);
 const wasm = readFileSync(`${path}.wasm`);
 const MiB = 1024 * 1024;
 
@@ -58,13 +60,24 @@ function loadRuntime() {
 	// Use the inner API: rewriteJs can silently return its input on failure.
 	const rewrite = (input, module = false) =>
 		api.rewriteJsInner(input, base.href, context, { base, origin: base }, module);
-	return { state, context, rewrite };
+	return { state, context, rewrite, api, meta: { base, origin: base } };
 }
 
 // Grow real linear memory to exact page boundaries without a huge JS fixture.
 function growTo(memory, bytes) {
 	memory.grow((bytes - memory.buffer.byteLength) / 65536);
 }
+
+test('rewritten CSS matcher parses on Node 22 and still matches case-insensitive URL functions', () => {
+	const { api, context, meta } = loadRuntime();
+	const css = 'body { background-image: UrL("../assets/game.webp"); }';
+	const rewritten = api.rewriteCss(css, context, meta);
+
+	assert.ok(
+		rewritten.includes(`${context.prefix.href}${encodeURIComponent('https://example.test/assets/game.webp')}`),
+		'CSS url() references are still routed through the proxy'
+	);
+});
 
 test('rewrites reuse 64 MiB but replace the instance one page above it', () => {
 	const { state, context, rewrite } = loadRuntime();

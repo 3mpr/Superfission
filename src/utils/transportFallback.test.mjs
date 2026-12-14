@@ -58,6 +58,33 @@ test("falls back to the other transport on SSL errors and learns per-host prefer
     assert.deepEqual(calls.map((c) => c.transport), ["primary", "fallback"], "other hosts still try primary first");
 });
 
+test("concurrent cold-start requests share the primary transport initialization", async () => {
+    let initialized = 0;
+    let completeInitialization;
+    const primary = {
+        ...fakeTransport("primary"),
+        ready: false,
+        init() {
+            initialized += 1;
+            return new Promise((resolve) => {
+                // The real Libcurl transport exposes one assignable `onload`
+                // callback. Concurrent init calls overwrite one another.
+                completeInitialization = () => {
+                    primary.ready = true;
+                    resolve();
+                };
+            });
+        },
+    };
+    const transport = wrapTransportWithFallback(primary, () => fakeTransport("fallback"));
+    const requests = Array.from({ length: 8 }, () => transport.init());
+    await Promise.resolve();
+    assert.equal(initialized, 1, "only one underlying initializer may own its callback");
+    completeInitialization();
+    await Promise.all(requests);
+    assert.equal(transport.ready, true);
+});
+
 test("does not retry non-retryable errors, streamed bodies, or when aborted", async () => {
     const calls = [];
     const primary = fakeTransport("primary", new Error("HTTP 500 from origin"), calls);

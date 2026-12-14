@@ -4837,6 +4837,8 @@ export function defineBrowserWorkspace(): void {
                     this.agentDescribes.clear();
                     target.loading = false;
                     target.failed = false;
+                    this.renderTabs();
+                    this.syncToolbarNav();
                     this.syncLoadError();
                     this.syncFrame(target);
                     if (target.muted) this.applyTabMute(target);

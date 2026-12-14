@@ -725,6 +725,39 @@ test("a stalled proxy navigation times out visibly and can be retried without re
     } finally { app.close(); }
 });
 
+test("a loaded proxied frame clears its tab spinner when URL and title are already synchronized", async () => {
+    const app = await fixture();
+    try {
+        await app.go("https://same-title.example/");
+        const iframe = app.query("iframe");
+        assert.ok(app.query(".workspace-tab-loading"), "navigation starts with an active tab spinner");
+
+        const framePath = `/study/science/0/${encodeURIComponent("https://same-title.example/")}`;
+        Object.defineProperty(iframe, "contentWindow", {
+            configurable: true,
+            value: {
+                location: {
+                    origin: "https://nebula.example",
+                    pathname: framePath,
+                    href: `https://nebula.example${framePath}`,
+                },
+            },
+        });
+        iframe.contentDocument.title = "same-title.example";
+        iframe.contentDocument.body.textContent = "Loaded site content";
+        iframe.dispatchEvent(new app.window.Event("load"));
+        await settle();
+
+        assert.equal(app.query("[data-load-error]").hidden, true);
+        assert.equal(
+            app.query(".workspace-tab-loading"),
+            null,
+            "frame completion clears the spinner even when syncFrame has no URL/title changes"
+        );
+        assert.match(app.query("[data-status]").textContent, /Page loaded/);
+    } finally { app.close(); }
+});
+
 test("a stalled internal sf:// page times out visibly and re-entering the route retries it", async () => {
     const app = await fixture();
     try {

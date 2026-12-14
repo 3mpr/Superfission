@@ -42,7 +42,11 @@ export function limitRewriterMemory(source: string): string {
 	// Both string and byte rewrites release their box in finally. Include flag
 	// resolution in that block so a throwing site rule can't strand a busy box.
 	const flags = 'for(let e of(0,o.BR)(r.config.flags))h[e]=(0,i.U5)(e,r,a.base);';
-	return source
+	// Scramjet ships inline-regex flags in its CSS matcher. Node 22 cannot
+	// parse that syntax while validating this browser bundle during static CI.
+	// Spell the CSS-token case match in standard ECMAScript regex syntax so the
+	// runtime and Node 22 agree on case-insensitive `url(...)` matching.
+	return source.replaceAll('(?i:url)', '[uU][rR][lL]')
 		.replace('var n=r(5469),o=r(4e3)', `${lifecycle}var o=r(4e3)`)
 		.replace('(0,n.QR)({module:new WebAssembly.Module(i)});',
 			'compiled ??= new WebAssembly.Module(i);runtime ??= instantiate();')
