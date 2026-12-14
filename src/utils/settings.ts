@@ -2,23 +2,28 @@ import { defaultStore } from "./storage";
 import { SettingsVals, WispServers, preferredWispServer } from "./values";
 import { Marketplace } from "./marketplace";
 import { SW } from "./serviceWorker";
+import { browserWorkspaceCloakUrl, escapeHtmlAttribute } from "./blankCloak";
 
 const tab = {
     ab: (redirect: string) => {
         const win = window.open();
         if (!win) return;
+        const browserUrl = browserWorkspaceCloakUrl(window.location.href);
         // The blank cloak window must never carry the app name.
         win.document.title = "";
-        window.location.replace(redirect);
         const iframe = win.document.createElement("iframe") as HTMLIFrameElement;
+        iframe.name = "superfission-embed";
+        iframe.title = "Superfission browser";
         win.document.body.setAttribute('style', 'margin: 0; height: 100vh; width: 100%;');
         iframe.setAttribute('style', 'border: none; width: 100%; height: 100%; margin: 0;');
-        iframe.src = window.location.href;
+        iframe.src = browserUrl;
         win.document.body.appendChild(iframe);
+        window.location.replace(redirect);
     },
     blob: (redirect: string) => {
         const win = window.open();
         if (!win) return;
+        const browserUrl = escapeHtmlAttribute(browserWorkspaceCloakUrl(window.location.href));
         window.location.replace(redirect);
         const content = `
         <!DOCTYPE html>
@@ -36,7 +41,7 @@ const tab = {
                 </style>
             </head>
             <body>
-                <iframe style="border: none; width: 100%; height: 100%;" src="${window.location.href}"></iframe>
+                <iframe name="superfission-embed" title="Superfission browser" style="border: none; width: 100%; height: 100%;" src="${browserUrl}"></iframe>
             </body>
         </html>
     `;

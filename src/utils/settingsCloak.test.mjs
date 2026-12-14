@@ -15,5 +15,9 @@ test('blank cloaks open on the first visit only and never carry the app name', (
 	assert.match(settings, /superfission-blank-seen/);
 	assert.match(settings, /win\.document\.title = ""/);
 	assert.match(settings, /<title><\/title>/);
+	assert.match(settings, /browserWorkspaceCloakUrl\(window\.location\.href\)/);
+	assert.match(settings, /name = "superfission-embed"/);
+	assert.match(settings, /src="\$\{browserUrl\}"/);
 	assert.match(tabPage, /setVal\(SettingsVals\.tab\.ab, val\.value\)/);
+	assert.doesNotMatch(tabPage, /click", async \(\) => \{\s*await defaultStore\.setVal/);
 });
