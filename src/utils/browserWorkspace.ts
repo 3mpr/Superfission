@@ -1751,7 +1751,7 @@ export function defineBrowserWorkspace(): void {
                 this.syncLensDockVisibility(active);
             }
             this.syncExtensionSidePanelVisibility(active);
-            this.element("[data-empty]").hidden = !!active?.iframe || !!active?.panel;
+            this.syncLoadingBackdrop();
             this.element<HTMLInputElement>("[data-address]").value = active ? (this.sfDisplay(active) ?? active.url) : "";
             this.syncLoadError();
             this.syncToolbarNav();
@@ -1772,7 +1772,21 @@ export function defineBrowserWorkspace(): void {
             }
         }
 
+        private syncLoadingBackdrop(): void {
+            const active = this.active();
+            const showBackdrop = !!active?.iframe && !active.panel && !!active.loading;
+            const empty = this.element<HTMLElement>("[data-empty]");
+            empty.hidden = !showBackdrop && (!!active?.iframe || !!active?.panel);
+            empty.inert = showBackdrop;
+            if (showBackdrop) empty.setAttribute("aria-hidden", "true");
+            else empty.removeAttribute("aria-hidden");
+            for (const tab of this.tabs) {
+                tab.iframe?.classList.toggle("is-loading", tab === active && showBackdrop);
+            }
+        }
+
         private renderTabs(): void {
+            this.syncLoadingBackdrop();
             const root = this.element("[data-tabs]");
             const counter = this.element("[data-tab-count]");
             const count = this.tabs.length;
@@ -4874,6 +4888,7 @@ export function defineBrowserWorkspace(): void {
                 }
                 target.frameLoadHandler = onProxyLoad;
                 target.iframe.addEventListener("load", onProxyLoad, { signal });
+                this.syncLoadingBackdrop();
                 target.url = url;
                 target.title = new URL(url).hostname;
                 // Per-host zoom: stored host zoom wins; a seeded tab zoom
@@ -5476,6 +5491,7 @@ export function defineBrowserWorkspace(): void {
                 this.clearProxyLoadTimeout(target);
                 target.loading = false;
                 target.failed = false;
+                this.renderTabs();
                 this.syncLoadError();
                 this.syncFrame(target);
                 void this.captureTabThumbnail(target);

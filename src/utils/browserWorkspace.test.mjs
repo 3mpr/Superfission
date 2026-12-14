@@ -260,7 +260,9 @@ test("the new-tab search uses the same validated proxy navigation as the omnibox
         await settle();
         assert.deepEqual(app.state.navigations, ["https://search.example/?q=a%20new%20tab%20search"]);
         assert.equal(app.query("[data-address]").value, app.state.navigations[0]);
-        assert.equal(app.query("[data-empty]").hidden, true);
+        assert.equal(app.query("[data-empty]").hidden, false, "the new-tab artwork stays visible while the proxy navigation loads");
+        assert.equal(app.query("[data-empty]").inert, true, "the loading backdrop is not interactive");
+        assert.equal(app.query("iframe").classList.contains("is-loading"), true);
         await app.click("new-tab");
         input.value = "javascript:alert(1)";
         form.dispatchEvent(new app.window.Event("submit", { bubbles: true, cancelable: true }));
@@ -708,12 +710,17 @@ test("a stalled proxy navigation times out visibly and can be retried without re
         await app.go("slow.example/path");
         assert.deepEqual(app.state.navigations, ["https://slow.example/path"]);
         assert.equal(app.query("[data-load-error]").hidden, true);
+        assert.equal(app.query("[data-empty]").hidden, false, "the new-tab artwork remains as the loading backdrop");
+        assert.equal(app.query("[data-empty]").inert, true, "backdrop controls are inactive while a page loads");
+        assert.equal(app.query("iframe").classList.contains("is-loading"), true, "the blank frame lets the artwork show through");
         assert.ok(app.state.proxyLoadTimers.length > 0, "proxy navigation has a bounded iframe-load timer");
         app.query("iframe").dispatchEvent(new app.window.Event("load"));
         assert.equal(app.query("[data-load-error]").hidden, true, "an initial about:blank load does not finish the real navigation");
+        assert.equal(app.query("[data-empty]").hidden, false, "an about:blank event leaves the loading backdrop in place");
 
         await app.expireProxyLoad();
         assert.equal(app.query("[data-load-error]").hidden, false);
+        assert.equal(app.query("[data-empty]").hidden, true, "the backdrop is removed when the load times out");
         assert.match(app.query("[data-load-error-message]").textContent, /took too long/);
         assert.match(app.query("[data-status]").textContent, /timed out/);
         assert.equal(app.root.querySelectorAll("[role=\"tab\"]").length, 1, "timeout keeps the workspace tab available");
@@ -721,6 +728,7 @@ test("a stalled proxy navigation times out visibly and can be retried without re
         await app.click("retry-navigation");
         assert.deepEqual(app.state.navigations, ["https://slow.example/path", "https://slow.example/path"]);
         assert.equal(app.query("[data-load-error]").hidden, true);
+        assert.equal(app.query("[data-empty]").hidden, false, "retry restores the loading backdrop");
         assert.ok(app.query(".workspace-tab-loading"), "retry shows an active loading indicator");
     } finally { app.close(); }
 });
@@ -754,6 +762,8 @@ test("a loaded proxied frame clears its tab spinner when URL and title are alrea
             null,
             "frame completion clears the spinner even when syncFrame has no URL/title changes"
         );
+        assert.equal(app.query("[data-empty]").hidden, true, "the artwork yields to the loaded page");
+        assert.equal(iframe.classList.contains("is-loading"), false, "the loaded frame no longer uses the transparent background");
         assert.match(app.query("[data-status]").textContent, /Page loaded/);
     } finally { app.close(); }
 });
@@ -885,6 +895,8 @@ test("internal load validation rejects host error pages instead of showing a bla
         iframe.dispatchEvent(new app.window.Event("load"));
         await settle();
         assert.equal(app.query("[data-load-error]").hidden, true, "a real internal document loads cleanly");
+        assert.equal(app.query("[data-empty]").hidden, true, "the loading backdrop yields to the loaded internal page");
+        assert.equal(iframe.classList.contains("is-loading"), false);
 
         // On static hosts, following a package link can replace the entire framed document.
         doc.body.innerHTML = "<main>Package details</main>";

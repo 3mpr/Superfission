@@ -4,6 +4,44 @@ import { createHash } from 'node:crypto';
 // bypass the public API. Fail the build on changes to the private module layout.
 const BUNDLE_SHA256 = '5c4d7c2b2ac778ee3821623cec9a7909091fa537327c6f6fd12312524b3d38b7';
 
+// The upstream split treats commas in Cloudflare image URLs as candidate separators.
+const srcsetRewriter = String.raw`function x(e,t,r) {
+	const entries = [];
+	let index = 0;
+	while (index < e.length) {
+		while (index < e.length && /[\s,]/.test(e[index])) index++;
+		if (index >= e.length) break;
+		const start = index;
+		while (index < e.length && !/\s/.test(e[index])) index++;
+		let url = e.slice(start, index);
+		const ended = url.endsWith(",");
+		while (url.endsWith(",")) url = url.slice(0, -1);
+		if (!url) continue;
+		const descriptors = [];
+		let candidateEnded = ended;
+		while (index < e.length && !candidateEnded) {
+			while (index < e.length && /\s/.test(e[index])) index++;
+			if (index >= e.length) break;
+			if (e[index] === ",") {
+				index++;
+				candidateEnded = true;
+				break;
+			}
+			const descriptorStart = index;
+			while (index < e.length && e[index] !== ",") index++;
+			const descriptor = e.slice(descriptorStart, index).trim();
+			if (descriptor) descriptors.push(descriptor);
+			if (e[index] === ",") {
+				index++;
+				candidateEnded = true;
+			}
+		}
+		const rewritten = (0, a.Oy)(url, t, r);
+		entries.push(descriptors.length ? rewritten + " " + descriptors.join(" ") : rewritten);
+	}
+	return entries.join(", ");
+}`;
+
 export function limitRewriterMemory(source: string): string {
 	if (createHash('sha256').update(source).digest('hex') !== BUNDLE_SHA256) {
 		throw new Error('Unexpected scramjet.js: review the rewriter memory patch before upgrading');
@@ -47,6 +85,7 @@ export function limitRewriterMemory(source: string): string {
 	// Spell the CSS-token case match in standard ECMAScript regex syntax so the
 	// runtime and Node 22 agree on case-insensitive `url(...)` matching.
 	return source.replaceAll('(?i:url)', '[uU][rR][lL]')
+		.replace('function x(e,t,r){return e.split(/ .*,/).map(e=>e.trim()).map(e=>{let[i,...n]=e.split(/\\s+/),o=(0,a.Oy)(i.trim(),t,r);return n.length>0?`${o} ${n.join(" ")}`:o}).join(", ")}', srcsetRewriter)
 		.replace('var n=r(5469),o=r(4e3)', `${lifecycle}var o=r(4e3)`)
 		.replace('(0,n.QR)({module:new WebAssembly.Module(i)});',
 			'compiled ??= new WebAssembly.Module(i);runtime ??= instantiate();')

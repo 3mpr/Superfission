@@ -79,6 +79,19 @@ test('rewritten CSS matcher parses on Node 22 and still matches case-insensitive
 	);
 });
 
+test('srcset rewriting preserves comma-containing Poki CDN URLs and candidate descriptors', () => {
+	const { api, context } = loadRuntime();
+	const base = new URL('https://poki.com/en/g/drive-mad');
+	const srcset = 'https://img.poki-cdn.com/game.png?f=auto,quality=80 1x, https://img.poki-cdn.com/game@2x.png?f=auto,quality=80 2x';
+	const rewritten = api.rewriteSrcset(srcset, context, { base, origin: base });
+
+	assert.equal(rewritten.split(', ').length, 2, 'each density candidate remains separate');
+	assert.equal(
+		rewritten,
+		'https://proxy.test/frame/https%3A%2F%2Fimg.poki-cdn.com%2Fgame.png%3Ff%3Dauto%2Cquality%3D80?%24io=https%3A%2F%2Fpoki.com 1x, https://proxy.test/frame/https%3A%2F%2Fimg.poki-cdn.com%2Fgame%402x.png%3Ff%3Dauto%2Cquality%3D80?%24io=https%3A%2F%2Fpoki.com 2x'
+	);
+});
+
 test('rewrites reuse 64 MiB but replace the instance one page above it', () => {
 	const { state, context, rewrite } = loadRuntime();
 	const input = 'location.href;';

@@ -371,7 +371,9 @@ test('production pipeline keeps every DOM attribute, theme, icon and bootstrap t
 					await settle();
 					assert.deepEqual(app.state.navigations, ['https://working.example/']);
 					assert.equal(app.query('iframe').namespaceURI, 'http://www.w3.org/1999/xhtml');
-					assert.equal(app.query('[data-empty]').hidden, true);
+					assert.equal(app.query('[data-empty]').hidden, false, 'new-tab artwork remains visible while the proxied frame loads');
+					assert.equal(app.query('[data-empty]').inert, true, 'loading backdrop controls are inactive');
+					assert.equal(app.query('iframe').classList.contains('is-loading'), true);
 					await app.click('bookmarks');
 					assert.equal(app.query('[data-library]').hidden, false);
 					assert.equal(app.query('[data-action="bookmarks"]').getAttribute('aria-expanded'), 'true');
