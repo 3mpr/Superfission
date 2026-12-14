@@ -5,99 +5,78 @@ import { getLangFromUrl, useTranslations } from "../i18n/utils";
 import HeaderButton from "./HeaderButton.astro";
 import { browserDestUrl, sfDestUrl } from "../utils/browserLink";
 import Logo from "./Logo.astro";
+
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
+const isJp = lang === "jp";
 ---
 
-<header
-  id="navbar"
-  class="relative z-30 flex h-16 w-full items-center border-b border-border-color bg-navbar-color px-4"
->
-  <div class="mx-auto flex h-full w-full max-w-7xl items-center justify-between gap-4">
+<header id="navbar" class="relative z-30 h-16 px-4 sm:px-6" data-no-obfuscate>
+  <div class="mx-auto flex h-full max-w-7xl items-center gap-4 xl:gap-8">
     <a
       href={`/${lang}/`}
-      class="chrome-brand group flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-hover-color"
-      aria-label="Superfission home"
+      class="chrome-brand flex min-h-12 min-w-0 items-center gap-2 rounded-lg font-bold tracking-tight"
+      aria-label={`Superfission — ${t("header.home")}`}
     >
-      <span class="chrome-brand-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-xl p-1.5 text-navbar-text-color">
-        <Logo />
-      </span>
-      <span class="hidden truncate font-roboto text-base font-bold tracking-tight text-text-color sm:inline">Superfission</span>
+      <span class="h-8 w-8 shrink-0 text-[color:var(--sf-nav-accent)]"><Logo /></span>
+      <span class="truncate">Superfission</span>
     </a>
 
-    {/* Typical desktop menu */}
-    <nav class="relative hidden flex-row items-center gap-1 lg:flex" aria-label="Main navigation">
-      <HeaderButton text={t("header.home")} route={`/${lang}/`}>
-        <Icon
-          name="ph:house-bold"
-          class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-        />
-      </HeaderButton>
-      <HeaderButton text="Browser" route={`/${lang}/browser/`}>
-        <Icon name="ph:browser" class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color" />
-      </HeaderButton>
-      <HeaderButton text="AI Chat" route={sfDestUrl(lang, 'ai')}>
-        <Icon name="ph:chat-circle-dots" class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color" />
-      </HeaderButton>
-      <HeaderButton text={t("header.games")} route={sfDestUrl(lang, 'games')}>
-        <Icon
-          name="ph:cube"
-          class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-        />
-        {
-          /* Astro won't let us pass the icon as a prop so it's going into the outlet here. */
-        }
-      </HeaderButton>
-      <HeaderButton text="Extensions" route={sfDestUrl(lang, 'extensions')}>
-        <Icon
-          name="ph:puzzle-piece"
-          class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-        />
-      </HeaderButton>
-      <HeaderButton
-        text={t("header.settings")}
-        route={sfDestUrl(lang, 'settings')}
-      >
-        <Icon
-          name="ph:wrench-fill"
-          class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-        />
-      </HeaderButton>
-      {MARKETPLACE_ENABLED &&
-        <HeaderButton text={t("header.catalog")} route={sfDestUrl(lang, 'catalog')}>
-            <Icon
-                name="ph:shopping-bag-open-fill"
-                class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-             />
-        </HeaderButton>
-      }
-      <HeaderButton text={t("header.morelinks")} route={browserDestUrl(lang, "https://discord.gg/g6aHY2Ufhx")}>
-        <Icon
-          name="ph:link-bold"
-          class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-        />
-      </HeaderButton>
+    <nav class="hidden h-full flex-1 items-center gap-1 lg:flex" aria-label={isJp ? "メインナビゲーション" : "Main navigation"}>
+      <HeaderButton text="Browser" route={`/${lang}/browser/`} jpText="ブラウザ" icon="ph:browser" />
+      <HeaderButton text="AI Chat" route={sfDestUrl(lang, 'ai')} jpText="AIチャット" icon="ph:chat-circle-dots" />
+      <HeaderButton text={t("header.games")} route={sfDestUrl(lang, 'games')} icon="ph:game-controller" />
+      <HeaderButton text="Extensions" route={sfDestUrl(lang, 'extensions')} jpText="拡張機能" icon="ph:puzzle-piece" />
+      {MARKETPLACE_ENABLED && (
+        <HeaderButton text="Catalog" route={sfDestUrl(lang, 'catalog')} jpText="カタログ" title={t("header.catalog")} icon="ph:shopping-bag" />
+      )}
+      <div class="ml-auto flex h-full items-center gap-1">
+        <HeaderButton text={t("header.settings")} route={sfDestUrl(lang, 'settings')} icon="ph:gear-six" />
+        <span class="mx-2 h-6 w-px bg-[var(--sf-border-subtle)]" aria-hidden="true"></span>
+        <HeaderButton text="Discord" route={browserDestUrl(lang, "https://discord.gg/g6aHY2Ufhx")} title={t("header.morelinks")} icon="ph:discord-logo" />
+      </div>
     </nav>
 
-    {/* Mobile hamburger menu */}
     <button
       type="button"
-      class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-transparent text-text-color transition-colors hover:bg-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-hover-color lg:hidden"
+      class="group ml-auto flex min-h-12 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold lg:hidden"
       id="mobileNavTrigger"
       aria-controls="mobilenavwrapper"
       aria-expanded="false"
-      aria-label="Open navigation"
+      aria-label={isJp ? "メニューを開く" : "Open menu"}
+      data-close-label={isJp ? "メニューを閉じる" : "Close menu"}
     >
-      <Icon
-        name="ph:text-align-justify-bold"
-        class="h-6 w-6 text-text-color"
-        id="hamburger_menu"
-      />
-      <Icon
-        name="ph:caret-right-bold"
-        class="hidden h-6 w-6 text-text-color"
-        id="right_caret"
-      />
+      {isJp ? "メニュー" : "Menu"}
+      <Icon id="hamburger_menu" name="ph:list-bold" size={20} class="group-aria-expanded:hidden" aria-hidden="true" />
+      <Icon id="right_caret" name="ph:x-bold" size={20} class="hidden group-aria-expanded:block" aria-hidden="true" />
     </button>
   </div>
 </header>
+
+<style>
+  header#navbar {
+    --sf-nav-accent: var(--sf-accent, var(--navbar-text-color, #7cc4ff));
+    background: var(--sf-surface);
+    border-bottom: 1px solid var(--sf-border-subtle);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  #navbar :is(.chrome-brand, button):focus-visible {
+    outline: 2px solid var(--focus-ring-color, var(--sf-nav-accent));
+    outline-offset: 2px;
+  }
+
+  .chrome-brand:hover,
+  #mobileNavTrigger[aria-expanded="true"] {
+    color: var(--sf-nav-accent);
+  }
+
+  #mobileNavTrigger:hover {
+    background: var(--sf-surface-raised);
+  }
+
+  #mobileNavTrigger[aria-expanded="true"] {
+    background: var(--sf-accent-soft);
+  }
+</style>

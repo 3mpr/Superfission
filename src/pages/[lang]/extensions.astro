@@ -1,159 +1,106 @@
 ---
 import Layout from "@layouts/Layout.astro";
+import { Icon } from "astro-icon/components";
 import { getLangFromUrl, STATIC_PATHS } from "../../i18n/utils";
 export const getStaticPaths = () => STATIC_PATHS.map(({ params }) => ({ params: { ...params } }));
 const lang = getLangFromUrl(Astro.url);
 ---
 
 <Layout title="Extensions">
-  <div
+  <main
     id="extensions-page"
     data-lang={lang}
-    class="extensions-page sf-page-shell sf-fission-surface fixed inset-0 z-0 mt-16 flex h-[calc(100%-4rem)] w-full flex-col items-center overflow-y-auto bg-primary px-4 pb-12 font-roboto text-text-color sm:px-6"
+    data-no-obfuscate
+    lang="en"
+    class="extensions-page sf-page-shell fixed inset-0 z-0 mt-16 h-[calc(100%-4rem)] overflow-y-auto overscroll-contain bg-primary px-4 pb-12 font-roboto text-text-color sm:px-6"
   >
-    <div class="sf-fission-orbits" aria-hidden="true">
-      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
-        <defs>
-          <linearGradient id="sf-ext-ring" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.3" />
-            <stop offset="55%" stop-color="#a78bfa" stop-opacity="0.18" />
-            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.22" />
-          </linearGradient>
-        </defs>
-        <g class="sf-orbit-drift">
-          <ellipse cx="1180" cy="190" rx="430" ry="155" fill="none" stroke="url(#sf-ext-ring)" stroke-width="1.2" transform="rotate(-24 1180 190)" />
-        </g>
-        <g class="sf-orbit-drift-reverse">
-          <ellipse cx="260" cy="760" rx="380" ry="140" fill="none" stroke="url(#sf-ext-ring)" stroke-width="1.1" stroke-dasharray="12 8" transform="rotate(52 260 760)" />
-        </g>
-      </svg>
-    </div>
-    <div class="relative z-10 w-full max-w-4xl pt-10 sm:pt-14">
-      <div class="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-input-border-color/40 bg-navbar-color px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-navbar-text-color sm:mx-0">
-        <span class="h-1.5 w-1.5 rounded-full bg-navbar-text-color" aria-hidden="true"></span>
-        Superfission browser
+    <div class="mx-auto max-w-4xl pt-6 sm:pt-10">
+      <h1 class="text-[1.75rem] font-bold leading-10 tracking-tight sm:text-[2rem]">Extensions</h1>
+
+      <div class="ext-surface mt-6">
+        <section aria-labelledby="extensions-cws-title" class="px-4 pb-2 pt-4 sm:px-6 sm:pb-3 sm:pt-6">
+          <h2 id="extensions-cws-title" class="text-xl font-semibold tracking-tight">Install from a store</h2>
+          <form id="extensions-cws-form" class="mt-4 flex flex-col gap-2 sm:flex-row">
+            <label class="sr-only" for="extensions-cws-input">Store link, extension ID or Firefox slug</label>
+            <input
+              id="extensions-cws-input"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              aria-describedby="extensions-stores"
+              placeholder="Paste a store link, ID or slug"
+              class="sf-input min-w-0 text-base sm:flex-1"
+            />
+            <button id="extensions-cws-submit" type="submit" class="sf-btn sf-btn-primary">
+              <Icon name="ph:download-simple" class="h-5 w-5" aria-hidden="true" />
+              Install
+            </button>
+          </form>
+          <p id="extensions-cws-status" role="status" aria-live="polite"></p>
+          <details class="group mt-1 text-sm">
+            <summary class="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+              <span id="extensions-stores" class="ext-muted">Chrome Web Store, Edge Add-ons and Firefox Add-ons</span>
+              <span class="ext-link inline-flex items-center gap-2">
+                How it works
+                <Icon name="ph:caret-down-bold" class="h-4 w-4 group-open:rotate-180" aria-hidden="true" />
+              </span>
+            </summary>
+            <p class="ext-muted max-w-prose pb-3 leading-6">
+              Superfission downloads the package through this server when available, or directly from the store.
+              Reinstalling updates an extension and keeps its enabled or disabled state.
+              Firefox add-ons keep their Gecko ID. Firefox MV3 add-ons that use <code>background.scripts</code> run a background page.
+            </p>
+          </details>
+        </section>
+
+        <details class="group border-t border-[var(--sf-border-subtle)]">
+          <summary class="flex min-h-14 items-center gap-3 px-4 py-3 font-medium sm:px-6">
+            <Icon name="ph:folder-open" class="ext-muted h-5 w-5 shrink-0" aria-hidden="true" />
+            <span id="extensions-load-title">Load unpacked files</span>
+            <Icon name="ph:caret-down-bold" class="ext-muted ml-auto h-4 w-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div class="px-4 pb-4 sm:px-6 sm:pb-6">
+            <p class="ext-muted text-sm leading-6">
+              Choose the folder containing <code>manifest.json</code> (Manifest V2 or V3). Unzip archives first.
+              If your browser can’t select folders, select all the extension files instead.
+            </p>
+            <div class="sf-load-actions mt-4 grid grid-cols-2 gap-2 sm:grid-cols-[auto_auto_1fr]">
+              <button id="extensions-select-folder" type="button" class="sf-btn">Select folder</button>
+              <button id="extensions-select-files" type="button" class="sf-btn">Select files</button>
+              <button id="extensions-load" type="button" class="sf-btn sf-btn-primary col-span-2 sm:col-auto sm:justify-self-end">Load unpacked</button>
+            </div>
+            <input id="extensions-folder-input" type="file" multiple="" class="sr-only" aria-label="Unpacked extension folder" tabindex="-1" />
+            <input id="extensions-files-input" type="file" multiple="" class="sr-only" aria-label="Unpacked extension files" tabindex="-1" />
+          </div>
+        </details>
       </div>
-      <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">Extensions</h1>
-      <p class="mt-4 max-w-2xl text-base leading-7 text-text-color/75 sm:text-lg">
-        Manage the extensions installed in your Superfission workspace.
-      </p>
 
-      <section
-        aria-labelledby="extensions-load-title"
-        class="sf-panel mt-9 w-full p-4 sm:p-5"
-      >
-        <h2 id="extensions-load-title" class="text-xl font-semibold tracking-tight">Load unpacked extension</h2>
-        <p class="mt-2 rounded-xl border border-input-border-color/70 bg-input px-4 py-3 text-sm leading-6 text-text-color/80">
-          MV2 and MV3 extensions. Unpacked folders only — zip files are not supported yet.
-        </p>
-        <div class="sf-load-actions mt-4 flex flex-wrap items-center gap-3">
-          <button
-            id="extensions-load"
-            type="button"
-            class="sf-btn sf-btn-primary min-h-[3rem] px-6"
-          >Load unpacked</button>
-          <button
-            id="extensions-select-folder"
-            type="button"
-            class="sf-btn min-h-[3rem]"
-          >Select folder…</button>
-          <button
-            id="extensions-select-files"
-            type="button"
-            class="sf-btn min-h-[3rem]"
-          >Select files…</button>
-          <p class="w-full text-xs leading-5 text-text-color/60">
-            Pick the unpacked extension folder (Manifest V2 or V3, or its files, including <span class="font-semibold text-text-color/80">manifest.json</span>, if your browser cannot pick folders), then click “Load unpacked”.
-          </p>
-        </div>
-        <input
-          id="extensions-folder-input"
-          type="file"
-          multiple=""
-          class="sr-only"
-          aria-label="Unpacked extension folder"
-          tabindex="-1"
-        />
-        <input
-          id="extensions-files-input"
-          type="file"
-          multiple=""
-          class="sr-only"
-          aria-label="Unpacked extension files"
-          tabindex="-1"
-        />
-        <p
-          id="extensions-error"
-          role="alert"
-          hidden=""
-          class="sf-alert mt-4 px-4 py-3 text-sm leading-6"
-        ></p>
-        <p
-          id="extensions-status"
-          role="status"
-          aria-live="polite"
-          class="mt-3 text-sm text-text-color/70"
-        >No folder selected yet.</p>
-      </section>
+      <p id="extensions-error" role="alert" hidden="" class="sf-alert mt-4 px-4 py-3 text-sm leading-6"></p>
+      <p id="extensions-status" role="status" aria-live="polite"></p>
 
-      <section
-        aria-labelledby="extensions-cws-title"
-        class="sf-panel mt-6 w-full p-4 sm:p-5"
-      >
-        <h2 id="extensions-cws-title" class="text-xl font-semibold tracking-tight">Install from Chrome, Edge, or Firefox add-on stores</h2>
-        <p class="mt-2 text-sm leading-6 text-text-color/80">
-          Paste a Chrome Web Store or Edge Add-ons link, a Firefox Add-ons (AMO) link, or an extension ID/slug. Superfission downloads the CRX/XPI package (through this server when available, otherwise directly from the store) and installs it under its store identity — Firefox extensions keep their Gecko ID, and Firefox MV3 extensions using `background.scripts` are normalized to the MV2 background-page path. Reinstalling updates in place and preserves enabled state.
-        </p>
-        <form id="extensions-cws-form" class="mt-4 flex flex-wrap items-center gap-3">
-          <label class="sr-only" for="extensions-cws-input">Chrome Web Store URL or extension ID</label>
-          <input
-            id="extensions-cws-input"
-            type="text"
-            inputmode="url"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-            placeholder="Store link (Chrome / Edge / Firefox) or extension ID/slug"
-            class="min-h-[3rem] min-w-[16rem] flex-1 rounded-xl border border-input-border-color bg-input px-4 text-text-color"
-          />
-          <button
-            id="extensions-cws-submit"
-            type="submit"
-            class="sf-btn sf-btn-primary min-h-[3rem] px-6"
-          >Install</button>
-        </form>
-        <p
-          id="extensions-cws-status"
-          role="status"
-          aria-live="polite"
-          class="mt-3 text-sm text-text-color/70"
-        >No download yet.</p>
-      </section>
-
-      <section aria-labelledby="extensions-installed-title" class="mt-10 w-full">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="extensions-installed-title" class="text-xl font-semibold tracking-tight sm:text-2xl">Installed extensions</h2>
-          <button
-            id="extensions-reload"
-            type="button"
-            class="sf-btn"
-          >Reload</button>
+      <section aria-labelledby="extensions-installed-title" class="mt-6">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="extensions-installed-title" class="text-xl font-semibold tracking-tight">
+            Installed <span id="extensions-count" class="ext-muted text-base font-normal tabular-nums"></span>
+          </h2>
+          <button id="extensions-reload" type="button" class="ext-link inline-flex min-h-11 items-center gap-2 text-sm">
+            <Icon name="ph:arrow-clockwise" class="h-5 w-5" aria-hidden="true" />
+            Reload
+          </button>
         </div>
         <div
           id="extensions-list"
           role="region"
           aria-label="Installed extensions"
-          class="mt-5 grid w-full grid-cols-1 gap-5"
+          class="ext-surface empty:hidden"
         ></div>
-        <div
-          id="extensions-empty"
-          hidden=""
-          class="sf-empty mt-5 w-full px-6 py-10 text-center text-text-color"
-        >
-          <div class="sf-empty-icon" aria-hidden="true">🧩</div>
-          <h3 class="mt-4 text-xl font-semibold">No extensions installed yet</h3>
-          <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-text-color/70">
-            Load an unpacked MV2 or MV3 extension folder above and it will appear here.
+        <div id="extensions-empty" hidden="" class="ext-surface px-4 py-8 text-center">
+          <Icon name="ph:puzzle-piece" class="mx-auto h-10 w-10 text-[color:var(--ext-accent)]" aria-hidden="true" />
+          <h3 class="mt-3 text-base font-semibold">No extensions yet</h3>
+          <p class="ext-muted mt-1 text-sm leading-6">
+            Paste a store link above or load an unpacked folder to get started.
           </p>
         </div>
       </section>
@@ -163,8 +110,100 @@ const lang = getLangFromUrl(Astro.url);
         </p>
       </noscript>
     </div>
-  </div>
+  </main>
 </Layout>
+
+<style is:global>
+  /* The installed rows are rendered on the client, outside Astro's style scope. */
+  .extensions-page {
+    --ext-accent: var(--sf-accent, var(--navbar-text-color, #38bdf8));
+    overflow-wrap: anywhere;
+  }
+  .extensions-page .ext-surface {
+    background: var(--sf-surface);
+    border: 1px solid var(--sf-border-subtle);
+    border-radius: min(0.75rem, var(--sf-radius-card));
+  }
+  .extensions-page .ext-muted,
+  .extensions-page .sf-input::placeholder { color: var(--sf-muted); }
+  .extensions-page :is(.sf-input, .sf-btn, .sf-alert, .sf-ext-icon) {
+    border-radius: min(0.5rem, var(--sf-radius-control));
+  }
+  .extensions-page .sf-input {
+    border-color: color-mix(in srgb, var(--sf-muted) 45%, var(--sf-border-subtle));
+  }
+  .extensions-page .sf-btn-primary {
+    background: var(--ext-accent);
+    color: var(--sf-on-accent, var(--background-primary));
+  }
+  .extensions-page .sf-btn-primary:hover {
+    background: var(--sf-accent-hover, color-mix(in srgb, var(--ext-accent) 88%, var(--background-primary)));
+  }
+  .extensions-page [role="status"]:not(:empty) {
+    margin-top: 0.75rem;
+    color: var(--sf-muted);
+    font-size: 0.875rem;
+    line-height: 1.5rem;
+  }
+  .extensions-page .ext-link { color: var(--ext-accent); font-weight: 500; }
+  .extensions-page summary { cursor: pointer; }
+  .extensions-page summary.flex::-webkit-details-marker { display: none; }
+  .extensions-page .ext-link:hover { text-decoration: underline; }
+  .extensions-page summary.font-medium:hover { color: var(--ext-accent); }
+  .extensions-page :focus-visible {
+    outline: 2px solid var(--focus-ring-color, var(--ext-accent));
+    outline-offset: 2px;
+  }
+  .extensions-page button:disabled { opacity: 0.55; }
+
+  #extensions-list .sf-ext-card { padding: 1rem 1.5rem 0.5rem; opacity: 1; }
+  #extensions-list .sf-ext-card + .sf-ext-card { border-top: 1px solid var(--sf-border-subtle); }
+  #extensions-list .ext-heading {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+  #extensions-list .ext-switch {
+    grid-area: 1 / -2 / 2 / -1;
+    min-height: 2.75rem;
+    border-radius: var(--sf-radius-control);
+  }
+  #extensions-list .ext-switch span {
+    display: block;
+    width: 2.75rem;
+    padding: 0.25rem;
+    border-radius: 1rem;
+    background: var(--sf-muted);
+    color: var(--sf-surface);
+  }
+  #extensions-list .ext-switch span::before {
+    content: "";
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  #extensions-list .ext-switch[aria-checked="true"] span {
+    background: var(--ext-accent);
+    color: var(--sf-on-accent, var(--background-primary));
+  }
+  #extensions-list .ext-switch[aria-checked="true"] span::before { margin-inline-start: auto; }
+  #extensions-list .ext-switch:hover span { outline: 2px solid var(--sf-border-subtle); }
+
+  @media (forced-colors: active) {
+    #extensions-list .ext-switch span { outline: 1px solid ButtonText; }
+    #extensions-list .ext-switch span::before { background: ButtonText; }
+  }
+
+  @media (max-width: 639px) {
+    #extensions-list .sf-ext-card { padding-inline: 1rem; }
+    #extensions-list .ext-heading { grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 0.5rem; }
+    #extensions-list .ext-heading .sf-ext-actions { grid-column: 1 / -1; }
+  }
+</style>
+
 <script>
   import { EventHandler } from "@utils/events";
   import { ExtensionError } from "../../utils/extensions/errors";
@@ -340,8 +379,10 @@ const lang = getLangFromUrl(Astro.url);
     const selectFilesButton = document.getElementById("extensions-select-files") as HTMLButtonElement;
     const reloadButton = document.getElementById("extensions-reload") as HTMLButtonElement;
     const status = document.getElementById("extensions-status")!;
+    const cwsStatus = document.getElementById("extensions-cws-status")!;
     const errorBox = document.getElementById("extensions-error")!;
     const list = document.getElementById("extensions-list")!;
+    const count = document.getElementById("extensions-count")!;
     const empty = document.getElementById("extensions-empty")!;
 
     // Folder picking needs the non-standard attribute in some browsers.
@@ -355,6 +396,7 @@ const lang = getLangFromUrl(Astro.url);
     const clearError = () => {
       errorBox.textContent = "";
       errorBox.hidden = true;
+      cwsStatus.textContent = "";
     };
     const setBusy = (next: boolean) => {
       busy = next;
@@ -511,7 +553,7 @@ const lang = getLangFromUrl(Astro.url);
 
     const iconMarkup = (ext: InstalledExtension, icon: string): string => {
       if (isIconUrl(icon)) {
-        return `<img data-ext-icon="" alt="" src="${esc(icon)}" class="sf-ext-icon" />`;
+        return `<img data-ext-icon="" alt="" src="${esc(icon)}" width="48" height="48" class="sf-ext-icon" />`;
       }
       return `<span data-ext-icon-fallback="" aria-hidden="true" class="sf-ext-icon sf-ext-icon-fallback">${esc(icon.charAt(0).toUpperCase() || initialOf(ext.name))}</span>`;
     };
@@ -543,6 +585,7 @@ const lang = getLangFromUrl(Astro.url);
       } catch (e) {
         rendered = [];
         empty.hidden = true;
+        count.textContent = "";
         list.innerHTML = "";
         showError(errorMessage(wrapStoreError(e)));
         status.textContent =
@@ -550,6 +593,7 @@ const lang = getLangFromUrl(Astro.url);
         return false;
       }
       empty.hidden = rendered.length > 0;
+      count.textContent = `(${rendered.length})`;
       if (!rendered.length) {
         list.innerHTML = "";
         return true;
@@ -591,43 +635,50 @@ const lang = getLangFromUrl(Astro.url);
           const lastErrorText = lastErrorTextFor(ext);
           const labels = permissionLabelsFor(ext);
           const icon = await iconFor(ext);
-          const chips = labels
-            .map(
-              (label) =>
-                `<span class="sf-chip sf-chip-accent">${esc(label)}</span>`,
-            )
-            .join("");
-          const cardButtonClass = "sf-btn";
-          cards.push(`<article data-ext-card="${esc(ext.id)}" class="sf-card sf-ext-card flex min-w-0 gap-4 p-5 ${ext.enabled ? "is-enabled" : "is-disabled"}">
-          ${iconMarkup(ext, icon)}
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <h3 class="min-w-0 break-words text-lg font-semibold leading-tight">${esc(name)}</h3>
-              <span class="sf-chip sf-status-pill ${ext.enabled ? "is-enabled" : "is-disabled"}">${ext.enabled ? "Enabled" : "Disabled"}</span>
+          const permissions = labels.map((label) => `<li>${esc(label)}</li>`).join("");
+          cards.push(`<article data-ext-card="${esc(ext.id)}" class="sf-ext-card ${ext.enabled ? "is-enabled" : "is-disabled"}">
+          <div class="ext-heading">
+            ${iconMarkup(ext, icon)}
+            <div>
+              <h3 class="text-base font-semibold">${esc(name)}</h3>
+              <p class="ext-muted flex flex-wrap gap-x-3 text-sm">
+                <span class="${ext.enabled ? "text-[color:var(--ext-accent)]" : ""}">${ext.enabled ? "Enabled" : "Disabled"}</span>
+                ${version ? `<span>v${esc(version)}</span>` : ""}
+              </p>
             </div>
-            ${version ? `<p class="mt-1 text-xs font-medium uppercase tracking-wide text-text-color/55">v${esc(version)}</p>` : ""}
-            <div class="mt-2 flex flex-wrap gap-2">
-              <span data-ext-mv-version="${esc(mvLabel)}" class="sf-chip">${esc(mvLabel)}</span>
-              ${backgroundLabel ? `<span data-ext-background="${esc(backgroundLabel)}" class="sf-chip">${esc(backgroundLabel)}</span>` : ""}
-              ${actionKindLabel ? `<span data-ext-action-kind="${esc(actionKindLabel)}" class="sf-chip">${esc(actionKindLabel)}</span>` : ""}
-            </div>
-            ${description ? `<p class="mt-2 text-sm leading-6 text-text-color/75">${esc(description)}</p>` : ""}
-            ${lastErrorText ? `<p data-ext-last-error="" role="alert" class="sf-alert mt-2 px-3 py-2 text-sm leading-6">${esc(lastErrorText)}</p>` : ""}
-            ${chips ? `<div class="mt-3 flex flex-wrap gap-2">${chips}</div>` : ""}
-            <div class="sf-ext-actions mt-4 flex flex-wrap gap-2">
-              ${hasPopup ? `<button type="button" data-ext-action="popup" data-ext-id="${esc(ext.id)}" class="${cardButtonClass}">Popup</button>` : ""}
-              ${hasOptions ? `<button type="button" data-ext-action="options" data-ext-id="${esc(ext.id)}" class="${cardButtonClass}">Options</button>` : ""}
-              <button type="button" data-ext-action="toggle" data-ext-id="${esc(ext.id)}" class="${cardButtonClass}">${ext.enabled ? "Disable" : "Enable"}</button>
-              <button type="button" data-ext-action="remove" data-ext-id="${esc(ext.id)}" class="sf-btn sf-btn-danger">Remove</button>
-            </div>
+            ${hasPopup || hasOptions ? `<div class="sf-ext-actions flex flex-wrap gap-2">
+              ${hasPopup ? `<button type="button" data-ext-action="popup" data-ext-id="${esc(ext.id)}" aria-label="Popup for ${esc(name)}" class="sf-btn">Popup</button>` : ""}
+              ${hasOptions ? `<button type="button" data-ext-action="options" data-ext-id="${esc(ext.id)}" aria-label="Options for ${esc(name)}" class="sf-btn">Options</button>` : ""}
+            </div>` : ""}
+            <button type="button" data-ext-action="toggle" data-ext-id="${esc(ext.id)}" role="switch" aria-checked="${ext.enabled ? "true" : "false"}" aria-label="Enable ${esc(name)}" class="ext-switch">
+              <span aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="text-sm leading-6 sm:ml-16">
+            ${description ? `<p class="ext-muted mt-2">${esc(description)}</p>` : ""}
+            ${lastErrorText ? `<p data-ext-last-error="" role="alert" class="sf-alert mt-2 px-3 py-2">${esc(lastErrorText)}</p>` : ""}
+            <details>
+              <summary class="ext-link min-h-11 w-fit py-2.5">Manage<span class="sr-only"> ${esc(name)}</span>${permissions ? ` · ${labels.length} permission${labels.length === 1 ? "" : "s"}` : ""}</summary>
+              <div class="flex flex-wrap items-start justify-between gap-4 pb-4">
+                <div class="min-w-0">
+                  <div class="ext-muted flex flex-wrap gap-x-4 gap-y-1">
+                    <span data-ext-mv-version="${esc(mvLabel)}">${esc(mvLabel)}</span>
+                    ${backgroundLabel ? `<span data-ext-background="${esc(backgroundLabel)}">${esc(backgroundLabel)}</span>` : ""}
+                    ${actionKindLabel ? `<code data-ext-action-kind="${esc(actionKindLabel)}">${esc(actionKindLabel)}</code>` : ""}
+                  </div>
+                  ${permissions ? `<ul aria-label="Permissions" class="mt-2 list-disc pl-4">${permissions}</ul>` : ""}
+                </div>
+                <button type="button" data-ext-action="remove" data-ext-id="${esc(ext.id)}" aria-label="Remove ${esc(name)}" class="sf-btn sf-btn-danger">Remove</button>
+              </div>
+            </details>
           </div>
         </article>`);
         } catch (cardError) {
           // Per-card isolation: one bad card must not blank the whole list.
           console.error("[extensions] could not render extension card", cardError);
-          cards.push(`<article data-ext-card="${esc(ext?.id ?? "")}" class="sf-card sf-ext-card flex min-w-0 gap-4 p-5">
-          <div class="min-w-0 flex-1">
-            <h3 class="min-w-0 break-words text-lg font-semibold leading-tight">${esc(ext?.name || "Unnamed extension")}</h3>
+          cards.push(`<article data-ext-card="${esc(ext?.id ?? "")}" class="sf-ext-card">
+          <div class="pb-2">
+            <h3 class="font-semibold">${esc(ext?.name || "Unnamed extension")}</h3>
             <p class="sf-alert mt-2 px-3 py-2 text-sm leading-6">This extension could not be displayed.</p>
             <div class="sf-ext-actions mt-4 flex flex-wrap gap-2">
               <button type="button" data-ext-action="toggle" data-ext-id="${esc(ext?.id ?? "")}" class="sf-btn">${ext?.enabled ? "Disable" : "Enable"}</button>
@@ -1021,7 +1072,6 @@ const lang = getLangFromUrl(Astro.url);
 
     const cwsForm = document.getElementById("extensions-cws-form") as HTMLFormElement | null;
     const cwsInput = document.getElementById("extensions-cws-input") as HTMLInputElement | null;
-    const cwsStatus = document.getElementById("extensions-cws-status") as HTMLElement | null;
     const cwsSubmit = document.getElementById("extensions-cws-submit") as HTMLButtonElement | null;
     cwsForm?.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -1034,7 +1084,8 @@ const lang = getLangFromUrl(Astro.url);
       clearError();
       setBusy(true);
       if (cwsSubmit) cwsSubmit.disabled = true;
-      if (cwsStatus) cwsStatus.textContent = "Downloading from the Chrome Web Store…";
+      status.textContent = "";
+      cwsStatus.textContent = "Downloading extension…";
       try {
         const result = await installExtensionFromStore(value);
         const verb = result.updated ? "Updated" : "Installed";
@@ -1049,8 +1100,7 @@ const lang = getLangFromUrl(Astro.url);
         } catch (renderError) {
           console.error("[extensions] could not render installed list after Chrome Web Store install", renderError);
         }
-        if (cwsStatus) cwsStatus.textContent = text;
-        status.textContent = text;
+        cwsStatus.textContent = text;
         focusCardButton(result.id, "toggle");
         if (cwsInput) cwsInput.value = "";
       } catch (e) {
@@ -1058,9 +1108,9 @@ const lang = getLangFromUrl(Astro.url);
         const message = isExtensionError(e)
           ? errorMessage(e)
           : sanitizeDisplayText(e instanceof Error ? e.message : "") ||
-            "Could not install that extension from the Chrome Web Store.";
+            "Could not install that extension from the store.";
         showError(message);
-        if (cwsStatus) cwsStatus.textContent = "Install failed — check the link or ID and try again.";
+        cwsStatus.textContent = "Check the link, ID or slug and try again.";
       } finally {
         setBusy(false);
         if (cwsSubmit) cwsSubmit.disabled = false;

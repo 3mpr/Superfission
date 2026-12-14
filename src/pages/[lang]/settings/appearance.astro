@@ -13,95 +13,102 @@ import { ACCENT_PALETTES, DEFAULT_ACCENT_PALETTE_ID } from "../../../utils/featu
 import { ANIMATED_BACKGROUND_PRESETS } from "../../../utils/features/animatedBackground";
 import { WALLPAPER_PRESETS } from "../../../utils/features/wallpapers";
 import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
+
+const sections = [
+  { href: "#settings-section-tab-layout", label: "Tab layout", icon: "ph:layout" },
+  { href: "#settings-section-theme", label: "Theme", icon: "ph:palette" },
+  { href: "#settings-section-accent-color", label: "Accent color", icon: "ph:swatches" },
+  { href: "#settings-section-interface", label: "Interface", icon: "ph:sliders-horizontal" },
+  { href: "#settings-section-background", label: "Background", icon: "ph:image" },
+  { href: "#settings-section-new-tab-page", label: "New tab page", icon: "ph:plus-square" },
+  { href: "#settings-section-custom-css", label: "Custom CSS", icon: "ph:code" },
+] as const;
+const layouts = [
+  { id: "horizontal", icon: "ph:browser", label: "Horizontal tabs", detail: "Tab strip across the top" },
+  { id: "vertical", icon: "ph:sidebar-simple", label: "Vertical tabs", detail: "Collapsible sidebar on the left" },
+] as const;
 ---
 
 <Layout title="Settings">
   <SettingsLayout title={t("settings.appearance")}>
-    <SettingsSection
-      title="Tab Layout"
-      subtitle="Switch between classic horizontal tabs at the top and a collapsible vertical tab sidebar on the left."
+    <nav
+      id="appearance-sections"
+      aria-label="Appearance sections"
+      tabindex="-1"
+      class="mb-6 flex scroll-mt-4 flex-wrap gap-1 border-b border-[var(--sf-border-subtle)] pb-3"
     >
-      <div class="grid max-w-2xl grid-cols-1 gap-4 font-roboto sm:grid-cols-2">
-        <button
-          type="button"
-          id="layout-horizontal"
-          data-tab-layout="horizontal"
-          aria-pressed="true"
-          class="group flex flex-col items-start gap-2 rounded-2xl border border-border-color bg-navbar-color/80 p-4 text-left backdrop-blur-md transition hover:border-navbar-text-color/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-color"
+      {sections.map(({ href, label, icon }) => (
+        <a
+          href={href}
+          class="inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-[var(--sf-accent-soft)] hover:text-navbar-text-color focus-visible:bg-[var(--sf-accent-soft)]"
         >
-          <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-input text-navbar-text-color">
-            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M3 9h18M9 4v5M15 4v5" />
-            </svg>
-          </span>
-          <strong class="text-sm font-semibold text-text-color">Horizontal tabs</strong>
-          <span class="text-xs leading-5 text-text-color/65">Classic Chrome tab strip across the top of the browser.</span>
-        </button>
-        <button
-          type="button"
-          id="layout-vertical"
-          data-tab-layout="vertical"
-          aria-pressed="false"
-          class="group flex flex-col items-start gap-2 rounded-2xl border border-border-color bg-navbar-color/80 p-4 text-left backdrop-blur-md transition hover:border-navbar-text-color/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-color"
-        >
-          <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-input text-navbar-text-color">
-            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M9 4v16M5 8h2M5 12h2M5 16h2" />
-            </svg>
-          </span>
-          <strong class="text-sm font-semibold text-text-color">Vertical tabs</strong>
-          <span class="text-xs leading-5 text-text-color/65">Collapsible sidebar on the left with a pinned-tab grid and more vertical page room.</span>
-        </button>
+          <Icon name={icon} class="h-4 w-4 shrink-0 text-navbar-text-color" aria-hidden="true" />
+          {label}
+        </a>
+      ))}
+    </nav>
+    <SettingsSection title="Tab layout">
+      <div class="appearance-fields" role="group" aria-labelledby="settings-section-tab-layout">
+        {layouts.map(({ id, icon, label, detail }) => (
+          <button
+            type="button"
+            id={`layout-${id}`}
+            data-tab-layout={id}
+            aria-pressed={id === "horizontal" ? "true" : "false"}
+            class="group flex items-center gap-3 border p-4 text-left"
+          >
+            <Icon name={icon} class="h-6 w-6 shrink-0 text-navbar-text-color" aria-hidden="true" />
+            <span class="flex-1">
+              <strong class="block font-semibold">{label}</strong>
+              <span class="text-[13px] text-[color:var(--sf-muted)]">{detail}</span>
+            </span>
+            <Icon name="ph:check-circle-fill" class="invisible h-5 w-5 shrink-0 text-navbar-text-color group-aria-pressed:visible" aria-hidden="true" />
+          </button>
+        ))}
       </div>
-      <p id="tab-layout-status" role="status" aria-live="polite" class="mt-3 text-xs text-text-color/70">
-        Right-click any tab to pin, mute, duplicate, color-group, reopen closed tabs, or toggle vertical tabs.
+      <p id="tab-layout-status" role="status" aria-live="polite" class="mt-2 text-[13px] text-[color:var(--sf-muted)]">
+        You can also right-click a tab to switch layouts.
       </p>
     </SettingsSection>
-    <SettingsSection
-      title="Theme"
-      subtitle="Choose a theme so your eyes don't hate us.">
-      <div class="font-roboto">
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5">
-            <InstalledThemes />
-          {MARKETPLACE_ENABLED && 
-            <a href={`/${lang}/catalog/?page=1`} class="group flex min-h-56 flex-col overflow-hidden rounded-2xl border border-dashed border-navbar-text-color/60 bg-navbar-color/70 transition duration-200 hover:-translate-y-0.5 hover:bg-navbar-color focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-text-color">
-                <div class="flex aspect-[16/9] w-full items-center justify-center bg-input text-navbar-text-color">
-                    <Icon name="ph:plus-bold" class="h-10 w-10 transition-transform group-hover:scale-110" />
-                </div>
-                <div class="flex flex-1 flex-col justify-center p-4 text-center text-sm leading-6">
-                    <strong class="text-base">Explore more themes</strong>
-                    <span class="mt-1 text-text-color/65">Browse the Superfission Catalog →</span>
-                </div>
-            </a>
-          }
-        </div>
+    <SettingsSection title="Theme">
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
+        <InstalledThemes />
+        {MARKETPLACE_ENABLED && (
+          <a
+            href={`/${lang}/catalog/?page=1`}
+            class="flex min-h-12 items-center justify-center gap-2 rounded-[var(--sf-radius-control)] border border-dashed border-[var(--sf-border-subtle)] bg-[var(--sf-surface)] p-4 text-sm font-semibold text-navbar-text-color hover:border-navbar-text-color hover:bg-[var(--sf-accent-soft)]"
+          >
+            <Icon name="ph:plus-bold" class="h-4 w-4" aria-hidden="true" />
+            Explore more themes
+          </a>
+        )}
       </div>
     </SettingsSection>
-    <SettingsSection
-      title="Accent color"
-      subtitle="One calm accent, used sparingly. Every palette keeps text on the accent readable (WCAG AA). Changes apply to the browser chrome immediately.">
-      <div class="flex flex-wrap gap-3 font-roboto" id="sf-accent-palettes">
+    <SettingsSection title="Accent color" subtitle="Choose a highlight color for browser controls.">
+      <div
+        id="sf-accent-palettes"
+        role="group"
+        aria-labelledby="settings-section-accent-color"
+        class="grid max-w-3xl grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2"
+      >
         {ACCENT_PALETTES.map((p) => (
           <button
             type="button"
             data-accent-palette={p.id}
             aria-pressed={p.id === DEFAULT_ACCENT_PALETTE_ID ? "true" : "false"}
-            title={p.label}
-            class="flex items-center gap-2 rounded-full border border-border-color bg-navbar-color/80 py-2 pl-2 pr-4 text-sm font-semibold text-text-color transition hover:border-navbar-text-color/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-color"
+            class="group flex min-h-11 items-center gap-2 border p-2 text-left text-sm font-medium aria-pressed:border-navbar-text-color aria-pressed:bg-[var(--sf-accent-soft)]"
           >
-            <span class="h-6 w-6 rounded-full border border-black/10" style={`background:${p.swatches.accent}`} aria-hidden="true"></span>
+            <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full" style={`background:${p.swatches.accent};color:${p.swatches.onAccent}`} aria-hidden="true">
+              <Icon name="ph:check-bold" class="invisible h-4 w-4 group-aria-pressed:visible" />
+            </span>
             {p.label}
           </button>
         ))}
       </div>
     </SettingsSection>
-    <SettingsSection
-      title="Interface"
-      subtitle="Density, corner radius, tab shape, and text size for the Superfission chrome.">
-      <div class="grid max-w-2xl grid-cols-1 gap-4 font-roboto sm:grid-cols-2">
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+    <SettingsSection title="Interface">
+      <div class="appearance-fields">
+        <label>
           Density
           <select id="sf-density">
             <option value="comfortable">Comfortable</option>
@@ -109,7 +116,7 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
             <option value="spacious">Spacious</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+        <label>
           Corner radius
           <select id="sf-radius">
             <option value="sharp">Sharp</option>
@@ -117,7 +124,7 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
             <option value="round">Round</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+        <label>
           Tab style
           <select id="sf-tabstyle">
             <option value="classic">Classic</option>
@@ -125,40 +132,43 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
             <option value="compact">Compact</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+        <label>
           Font
           <select id="sf-fontsel">
             {FONT_STACK_PRESETS.map((f) => <option value={f.id}>{f.label}</option>)}
           </select>
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color sm:col-span-2">
-          Interface scale (<span id="sf-uiscale-value">100%</span>)
+        <label class="col-span-full">
+          <span class="flex items-center justify-between gap-2">
+            Interface scale
+            <span id="sf-uiscale-value" class="tabular-nums text-navbar-text-color">100%</span>
+          </span>
           <input id="sf-uiscale" type="range" min="0.85" max="1.25" step="0.05" value="1" />
         </label>
       </div>
     </SettingsSection>
     <SettingsSection
       title="Background"
-      subtitle="A slow, subtle animated background or a still wallpaper behind the new-tab page. Motion always honors your reduced-motion setting.">
-      <div class="grid max-w-2xl grid-cols-1 gap-4 font-roboto sm:grid-cols-2">
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+      subtitle="To use a wallpaper on new tabs, set Animated background to “None”. A custom URL overrides the preset.">
+      <div class="appearance-fields">
+        <label>
           Animated background
           <select id="sf-bgkind">
             {ANIMATED_BACKGROUND_PRESETS.map((b) => <option value={b.kind}>{b.label}</option>)}
           </select>
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
-          Wallpaper (when no animation)
+        <label>
+          Wallpaper preset
           <select id="sf-wallpaper">
             <option value="none">Built-in artwork</option>
             {WALLPAPER_PRESETS.map((w) => <option value={w.id}>{w.label}</option>)}
           </select>
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color sm:col-span-2">
+        <label class="col-span-full">
           Custom wallpaper URL (HTTPS image, optional)
           <input id="sf-wallpaper-url" type="url" placeholder="https://example.com/wallpaper.jpg" autocomplete="off" />
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+        <label>
           Reduce motion
           <select id="sf-reducemotion">
             <option value="auto">Follow system</option>
@@ -166,7 +176,7 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
             <option value="off">Never reduce</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+        <label>
           Animation easing
           <select id="sf-easing">
             <option value="standard">Standard</option>
@@ -176,46 +186,76 @@ import { FONT_STACK_PRESETS } from "../../../utils/features/fontCustomization";
         </label>
       </div>
     </SettingsSection>
-    <SettingsSection
-      title="New tab page"
-      subtitle="Choose what appears around the search box.">
-      <div class="grid max-w-2xl grid-cols-1 gap-4 font-roboto sm:grid-cols-2">
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
-          Your name (for the greeting)
+    <SettingsSection title="New tab page">
+      <div class="appearance-fields">
+        <label>
+          Name for the greeting
           <input id="sf-greetingname" type="text" maxlength="40" placeholder="Leave empty for a plain greeting" autocomplete="off" />
         </label>
-        <div class="flex flex-col justify-end gap-2 text-sm font-semibold text-text-color">
-          <label class="flex items-center gap-2"><input id="sf-showgreeting" type="checkbox" class="h-4 w-4" /> Show greeting</label>
-          <label class="flex items-center gap-2"><input id="sf-showclock" type="checkbox" class="h-4 w-4" /> Show clock</label>
-          <label class="flex items-center gap-2"><input id="sf-showdate" type="checkbox" class="h-4 w-4" /> Show date</label>
-          <label class="flex items-center gap-2"><input id="sf-hour12" type="checkbox" class="h-4 w-4" /> 12-hour clock</label>
-        </div>
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+        <label>
           {lang === "jp" ? "サイトのショートカット" : "Site shortcuts"}
-          <select id="sf-shortcut-source" class="sf-input">
+          <select id="sf-shortcut-source">
             <option value="auto">{lang === "jp" ? "自動（ショートカットとブックマーク）" : "Automatic (shortcuts and bookmarks)"}</option>
             <option value="custom">{lang === "jp" ? "自分のショートカットのみ" : "My shortcuts only"}</option>
             <option value="hidden">{lang === "jp" ? "非表示" : "Hidden"}</option>
           </select>
         </label>
+        <div class="col-span-full grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 font-medium">
+          <label class="flex min-h-10 cursor-pointer items-center gap-2"><input id="sf-showgreeting" type="checkbox" /> Show greeting</label>
+          <label class="flex min-h-10 cursor-pointer items-center gap-2"><input id="sf-showclock" type="checkbox" /> Show clock</label>
+          <label class="flex min-h-10 cursor-pointer items-center gap-2"><input id="sf-showdate" type="checkbox" /> Show date</label>
+          <label class="flex min-h-10 cursor-pointer items-center gap-2"><input id="sf-hour12" type="checkbox" /> 12-hour clock</label>
+        </div>
       </div>
     </SettingsSection>
-    <SettingsSection
-      title="Custom CSS"
-      subtitle="Restyle Superfission with your own CSS. @import, scripts, and remote URLs are stripped for safety; everything else is yours.">
-      <div class="max-w-2xl font-roboto">
-        <label class="flex flex-col gap-1.5 text-sm font-semibold text-text-color">
+    <SettingsSection title="Custom CSS" subtitle="Superfission removes @import rules, scripts and remote URLs.">
+      <div class="appearance-fields">
+        <label class="col-span-full">
           Styles
-          <textarea id="sf-customcss" rows="6" spellcheck="false" placeholder="/* e.g. :root { --border-color: #334155; } */" class="sf-input font-mono text-sm"></textarea>
+          <textarea id="sf-customcss" rows="6" spellcheck="false" placeholder="/* e.g. :root { --border-color: #334155; } */" class="sf-input font-mono text-sm font-normal"></textarea>
         </label>
-        <button type="button" id="sf-customcss-apply" class="sf-btn sf-btn-primary mt-3">Apply custom CSS</button>
+        <button type="button" id="sf-customcss-apply" class="sf-btn col-span-full justify-self-start">Apply custom CSS</button>
       </div>
     </SettingsSection>
-    <p id="sf-appearance-status" role="status" aria-live="polite" class="font-roboto text-xs text-text-color/70">
-      Settings apply to the browser chrome immediately; this page keeps the active theme stylesheet.
-    </p>
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sf-border-subtle)] pt-3">
+      <p id="sf-appearance-status" role="status" aria-live="polite" class="text-[13px] text-[color:var(--sf-muted)]">
+        Changes apply immediately, except for custom CSS.
+      </p>
+      <a href="#appearance-sections" class="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-navbar-text-color hover:underline">
+        <Icon name="ph:arrow-up" class="h-4 w-4" aria-hidden="true" />
+        Back to sections
+      </a>
+    </div>
   </SettingsLayout>
 </Layout>
+
+<style>
+  .appearance-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1rem;
+    max-width: 48rem;
+    font-size: 0.875rem;
+  }
+
+  .appearance-fields > label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  .appearance-fields input[type="checkbox"] {
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
+  }
+
+  #appearance-sections ~ :global(section h3:target) {
+    color: var(--navbar-text-color);
+  }
+</style>
 
 <script>
   const STORAGE_KEY = "superfission-vertical-tabs";

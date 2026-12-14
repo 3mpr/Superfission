@@ -1,4 +1,6 @@
 ---
+import { Icon } from "astro-icon/components";
+
 interface Props {
     lang?: string;
 }
@@ -6,111 +8,125 @@ interface Props {
 const { lang = "en_US" } = Astro.props;
 ---
 
-<sf-connection-settings class="conn-panel" data-lang={lang} data-no-obfuscate>
-    <header class="conn-heading">
-        <div>
-            <p class="conn-eyebrow">Superfission browser</p>
-            <h1>Connection Settings</h1>
-            <p>Configure your Wisp server, proxy transport, and default search engine. Changes apply live inside this browser without reloading.</p>
+<sf-connection-settings class="conn-panel" data-lang={lang} data-no-obfuscate lang="en" role="region" aria-labelledby="conn-title" tabindex="0">
+    <div class="conn-content">
+        <header>
+            <h1 id="conn-title">Connection settings</h1>
+            <p class="conn-banner" data-conn-banner role="status" aria-live="polite" aria-atomic="true">
+                Save each setting separately. Changes apply without reloading.
+            </p>
+        </header>
+
+        <div class="sf-panel conn-grid">
+            <dl class="conn-summary" aria-label="Connection summary">
+                <div>
+                    <dt>Wisp server</dt>
+                    <dd data-summary-wisp>Default</dd>
+                </div>
+                <div>
+                    <dt>Transport</dt>
+                    <dd data-summary-transport>Libcurl</dd>
+                </div>
+                <div>
+                    <dt>Search engine</dt>
+                    <dd data-summary-engine>DuckDuckGo</dd>
+                </div>
+            </dl>
+
+            <section class="conn-card" aria-labelledby="conn-wisp-title">
+                <div>
+                    <h2 id="conn-wisp-title">
+                        <Icon name="ph:hard-drives" size={20} aria-hidden="true" />
+                        <label for="sf-conn-wisp-select">Wisp server</label>
+                    </h2>
+                    <p id="conn-wisp-help">Choose a relay for browsing and AI requests. Select Custom to enter a URL.</p>
+                    <p id="conn-test-hint">Tests measure WebSocket setup time without saving changes.</p>
+                </div>
+                <div class="conn-controls">
+                    <select class="sf-input" id="sf-conn-wisp-select" data-wisp-select aria-describedby="conn-wisp-help conn-wisp-feedback">
+                        <option value="default">Default</option>
+                        <option value="generated">Generated (auto)</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                    <div class="conn-field" data-wisp-custom-wrap hidden>
+                        <label for="sf-conn-wisp-custom">Custom Wisp WebSocket URL</label>
+                        <input
+                            class="sf-input"
+                            id="sf-conn-wisp-custom"
+                            data-wisp-custom
+                            type="url"
+                            inputmode="url"
+                            autocomplete="off"
+                            autocapitalize="off"
+                            spellcheck="false"
+                            placeholder="wss://example.org/wisp/"
+                            aria-describedby="conn-url-hint conn-wisp-feedback"
+                        />
+                        <p id="conn-url-hint">Use ws:// or wss://. HTTPS pages require wss://.</p>
+                    </div>
+                    <div class="conn-actions">
+                        <button type="button" class="sf-btn" data-action="test-wisp" aria-describedby="conn-test-hint">Test selected server</button>
+                        <button type="button" class="sf-btn conn-primary" data-action="save-wisp">Save server</button>
+                    </div>
+                    <p class="conn-feedback" id="conn-wisp-feedback" data-wisp-feedback role="status" aria-live="polite" aria-atomic="true">
+                        Server not tested yet.
+                    </p>
+                </div>
+            </section>
+
+            <section class="conn-card" aria-labelledby="conn-transport-title">
+                <div>
+                    <h2 id="conn-transport-title">
+                        <Icon name="ph:arrows-left-right" size={20} aria-hidden="true" />
+                        <label for="sf-conn-transport-select">Transport</label>
+                    </h2>
+                    <p id="conn-transport-help">Choose how the proxy connects to your Wisp server.</p>
+                </div>
+                <div class="conn-controls">
+                    <div class="conn-actions">
+                        <select class="sf-input" id="sf-conn-transport-select" data-transport-select aria-describedby="conn-transport-help conn-transport-feedback">
+                            <option value="libcurl">Libcurl</option>
+                            <option value="epoxy">Epoxy</option>
+                        </select>
+                        <button type="button" class="sf-btn conn-primary" data-action="save-transport">Save transport</button>
+                    </div>
+                    <p class="conn-feedback" id="conn-transport-feedback" data-transport-feedback role="status" aria-live="polite" aria-atomic="true">
+                        Applies to open and new tabs.
+                    </p>
+                </div>
+            </section>
+
+            <section class="conn-card" aria-labelledby="conn-search-title">
+                <div>
+                    <h2 id="conn-search-title">
+                        <Icon name="ph:magnifying-glass" size={20} aria-hidden="true" />
+                        <label for="sf-conn-search-select">Search engine</label>
+                    </h2>
+                    <p id="conn-search-help">Handles searches from the address bar and new tabs.</p>
+                </div>
+                <div class="conn-controls">
+                    <div class="conn-actions">
+                        <select class="sf-input" id="sf-conn-search-select" data-search-select aria-describedby="conn-search-help conn-search-feedback">
+                            <option value="ddg">DuckDuckGo</option>
+                            <option value="bing">Bing</option>
+                        </select>
+                        <button type="button" class="sf-btn conn-primary" data-action="save-search">Save search engine</button>
+                    </div>
+                    <p class="conn-feedback" id="conn-search-feedback" data-search-feedback role="status" aria-live="polite" aria-atomic="true">
+                        Web addresses still open directly.
+                    </p>
+                </div>
+            </section>
         </div>
-        <div class="conn-pills" aria-label="Other Superfission settings">
+
+        <nav class="conn-pills" aria-label="Other Superfission settings">
             <button type="button" class="conn-chip" data-action="open-internal" data-sf="settings">Appearance</button>
             <button type="button" class="conn-chip" data-action="open-internal" data-sf="tab">Tab cloak</button>
             <button type="button" class="conn-chip" data-action="open-internal" data-sf="misc">Misc</button>
             <button type="button" class="conn-chip" data-action="open-internal" data-sf="extensions">Extensions</button>
             <button type="button" class="conn-chip" data-action="open-internal" data-sf="catalog">Catalog</button>
             <button type="button" class="conn-chip" data-action="open-internal" data-sf="credits">Credits</button>
-        </div>
-    </header>
-
-    <section class="conn-summary" aria-label="Active connection summary">
-        <div class="conn-stat">
-            <span class="conn-stat-label">Search engine</span>
-            <strong data-summary-engine>DuckDuckGo</strong>
-        </div>
-        <div class="conn-stat">
-            <span class="conn-stat-label">Wisp server</span>
-            <strong data-summary-wisp>Default</strong>
-        </div>
-        <div class="conn-stat">
-            <span class="conn-stat-label">Transport</span>
-            <strong data-summary-transport>Libcurl</strong>
-        </div>
-    </section>
-
-    <p class="conn-banner" data-conn-banner role="status" aria-live="polite" aria-atomic="true">
-        Connection settings are active inside Superfission.
-    </p>
-
-    <div class="conn-grid">
-        <section class="conn-card" aria-labelledby="conn-wisp-title">
-            <h2 id="conn-wisp-title">Wisp Server</h2>
-            <p class="conn-desc">Choose which Wisp WebSocket relay carries your proxied browsing and AI requests.</p>
-            <label class="conn-field" for="sf-conn-wisp-select">
-                <span>Server preset</span>
-                <select id="sf-conn-wisp-select" data-wisp-select>
-                    <option value="default">Default</option>
-                    <option value="generated">Generated (auto)</option>
-                    <option value="custom">Custom</option>
-                </select>
-            </label>
-            <label class="conn-field" for="sf-conn-wisp-custom" data-wisp-custom-wrap hidden>
-                <span>Custom Wisp WebSocket URL</span>
-                <input
-                    id="sf-conn-wisp-custom"
-                    data-wisp-custom
-                    type="url"
-                    inputmode="url"
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="wss://example.org/wisp/"
-                />
-            </label>
-            <div class="conn-actions">
-                <button type="button" class="conn-button conn-primary" data-action="save-wisp">Save &amp; apply</button>
-                <button type="button" class="conn-button conn-secondary" data-action="test-wisp">Test selected server</button>
-            </div>
-            <p class="conn-feedback" data-wisp-feedback role="status" aria-live="polite" aria-atomic="true">
-                No connectivity test run yet.
-            </p>
-            <small>Tests do not save settings. Latency measures WebSocket setup time.</small>
-        </section>
-
-        <section class="conn-card" aria-labelledby="conn-transport-title">
-            <h2 id="conn-transport-title">Transport</h2>
-            <p class="conn-desc">Select the multiplexed transport used over your Wisp server.</p>
-            <label class="conn-field" for="sf-conn-transport-select">
-                <span>Transport backend</span>
-                <select id="sf-conn-transport-select" data-transport-select>
-                    <option value="libcurl">Libcurl</option>
-                    <option value="epoxy">Epoxy</option>
-                </select>
-            </label>
-            <div class="conn-actions">
-                <button type="button" class="conn-button conn-primary" data-action="save-transport">Save &amp; apply</button>
-            </div>
-            <p class="conn-feedback" data-transport-feedback role="status" aria-live="polite" aria-atomic="true">
-                Applies immediately to open and new tabs.
-            </p>
-        </section>
-
-        <section class="conn-card" aria-labelledby="conn-search-title">
-            <h2 id="conn-search-title">Search Engine</h2>
-            <p class="conn-desc">Used whenever you enter search terms in the address bar or new-tab search box.</p>
-            <label class="conn-field" for="sf-conn-search-select">
-                <span>Default search engine</span>
-                <select id="sf-conn-search-select" data-search-select>
-                    <option value="ddg">DuckDuckGo</option>
-                    <option value="bing">Bing</option>
-                </select>
-            </label>
-            <div class="conn-actions">
-                <button type="button" class="conn-button conn-primary" data-action="save-search">Save search engine</button>
-            </div>
-            <p class="conn-feedback" data-search-feedback role="status" aria-live="polite" aria-atomic="true">
-                Direct web URLs always open without touching search settings.
-            </p>
-        </section>
+        </nav>
     </div>
 </sf-connection-settings>
 
@@ -121,75 +137,84 @@ const { lang = "en_US" } = Astro.props;
 
 <style>
     .conn-panel {
+        --conn-accent: var(--sf-accent, var(--navbar-text-color));
         display: block;
-        box-sizing: border-box;
+        container-type: inline-size;
         height: 100%;
         overflow-y: auto;
-        padding: clamp(20px, 4vw, 48px);
-        color: var(--input-text-color);
-        font-family: var(--font-family), Roboto, sans-serif;
-        background-color: var(--background-primary);
-        background-image:
-            radial-gradient(ellipse 46rem 28rem at 14% -6%, color-mix(in srgb, var(--sf-cherenkov, var(--navbar-text-color)) 24%, transparent), transparent 68%),
-            radial-gradient(ellipse 42rem 28rem at 88% 104%, color-mix(in srgb, var(--sf-plasma, var(--navbar-text-color)) 20%, transparent), transparent 68%),
-            radial-gradient(circle 20rem at 76% 12%, color-mix(in srgb, #fbbf24 8%, transparent), transparent 72%),
-            repeating-radial-gradient(circle at 84% 12%, transparent 0 84px, color-mix(in srgb, var(--sf-cherenkov, var(--navbar-text-color)) 8%, transparent) 84px 85px),
-            linear-gradient(color-mix(in srgb, var(--sf-cherenkov, var(--navbar-text-color)) 6%, transparent) 1px, transparent 1px),
-            linear-gradient(90deg, color-mix(in srgb, var(--sf-cherenkov, var(--navbar-text-color)) 6%, transparent) 1px, transparent 1px);
-        background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+        overscroll-behavior-y: contain;
+        scroll-padding-block: 16px;
+        overflow-wrap: anywhere;
+        background: var(--background-primary);
+        color: var(--navbar-link-color);
+        font-family: var(--sf-font-family, var(--font-family, system-ui)), sans-serif;
+        font-size: calc(0.875rem * var(--sf-font-scale, 1));
+        line-height: var(--sf-line-height, 1.5);
     }
-    .conn-heading, .conn-summary, .conn-banner, .conn-grid { max-width: 1440px; margin-inline: auto; }
-    .conn-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 34px; }
-    h1, h2, p { margin: 0; }
-    h1 { font-size: clamp(26px, 3vw, 36px); font-weight: 650; letter-spacing: -0.025em; line-height: 1.2; margin: 6px 0 12px; }
-    h2 { font-size: 19px; font-weight: 600; line-height: 1.35; }
-    p { font-size: 14px; line-height: 1.6; }
-    small { display: block; font-size: 12px; line-height: 1.5; opacity: 0.72; }
-    .conn-eyebrow { color: var(--sf-cherenkov, var(--navbar-text-color)); font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
-    .conn-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-    .conn-chip { min-height: 42px; padding: 9px 16px; border: 1px solid color-mix(in srgb, var(--sf-cherenkov, var(--navbar-text-color)) 24%, var(--border-color)); border-radius: 999px; background: color-mix(in srgb, var(--input-background-color) 80%, transparent); backdrop-filter: blur(10px); color: var(--input-text-color); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .conn-chip:hover { border-color: var(--sf-cherenkov, var(--navbar-text-color)); color: var(--sf-cherenkov, var(--navbar-text-color)); }
-    .conn-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; margin-bottom: 26px; }
-    .conn-stat { padding: 22px 24px; border: 1px solid color-mix(in srgb, var(--sf-cherenkov, var(--navbar-text-color)) 24%, var(--border-color)); border-radius: 16px; background: color-mix(in srgb, var(--background-lighter) 82%, transparent); backdrop-filter: blur(12px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%); display: grid; gap: 7px; align-content: center; }
-    .conn-stat-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.72; }
-    .conn-stat strong { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
-    .conn-banner { margin-bottom: 28px; padding: 17px 22px; border: 1px solid color-mix(in srgb, var(--sf-cherenkov, var(--navbar-text-color)) 24%, var(--border-color)); border-radius: 14px; background: color-mix(in srgb, var(--input-background-color) 82%, transparent); backdrop-filter: blur(10px); font-size: 14px; line-height: 1.5; }
-    .conn-banner[data-state="success"] { border-color: color-mix(in srgb, #22c55e 55%, var(--border-color)); }
-    .conn-banner[data-state="error"] { border-color: color-mix(in srgb, #ef4444 65%, var(--border-color)); }
-    .conn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; align-items: start; }
-    .conn-card { display: grid; gap: 14px; padding: 22px; border: 1px solid color-mix(in srgb, var(--border-color) 65%, var(--sf-cherenkov, var(--navbar-text-color))); border-radius: 20px; background: color-mix(in srgb, var(--background-lighter) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 20px 48px rgb(0 0 0 / 24%), inset 0 1px 0 rgb(255 255 255 / 7%); }
-    .conn-desc { opacity: 0.82; font-size: 13.5px; overflow-wrap: normal; word-break: normal; hyphens: none; }
-    .conn-field { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
-    .conn-field[hidden] { display: none; }
-    select, input { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid color-mix(in srgb, var(--input-border-color) 70%, transparent); border-radius: 12px; padding: 11px 14px; background: var(--input-background-color); color: var(--input-text-color); font: inherit; font-size: 14px; }
-    .conn-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-    .conn-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 8px 16px; border: 1px solid var(--border-color); border-radius: 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .conn-primary { background: var(--navbar-link-color); color: var(--background-primary); border-color: var(--navbar-link-color); }
-    .conn-secondary { background: var(--input-background-color); color: var(--input-text-color); }
-    .conn-button:disabled { opacity: 0.55; cursor: wait; }
-    .conn-feedback { font-size: 13px; min-height: 20px; overflow-wrap: anywhere; opacity: 0.9; }
-    .conn-feedback[data-state="error"] { border-left: 3px solid #ef4444; padding-left: 10px; }
-    .conn-feedback[data-state="success"] { border-left: 3px solid #22c55e; padding-left: 10px; }
-    @media (max-width: 1150px) {
-        .conn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .conn-card:last-child { grid-column: span 2; }
+    .conn-content {
+        display: grid;
+        gap: 24px;
+        max-width: 68rem;
+        margin-inline: auto;
+        padding: 32px 32px max(32px, env(safe-area-inset-bottom));
     }
-    @media (max-width: 720px) {
-        .conn-grid { grid-template-columns: 1fr; }
-        .conn-card:last-child { grid-column: auto; }
+    h1, h2 { margin-bottom: 8px; font-weight: var(--sf-font-heading-weight, 600); line-height: 1.25; }
+    h1 { font-size: 2rem; letter-spacing: -0.025em; }
+    h2 { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; }
+    h2 :global(svg) { color: var(--conn-accent); fill: currentColor; stroke: none; }
+    p, dt, .conn-chip { color: var(--sf-muted); }
+    .conn-grid { background: var(--sf-surface); box-shadow: none; overflow: clip; }
+    .conn-summary {
+        display: grid;
+        grid-template-columns: 2fr repeat(2, minmax(max-content, 1fr));
+        padding-block: 16px;
+        background: var(--sf-surface-raised);
     }
-    @media (max-width: 600px) {
-        .conn-panel { padding: 16px 14px max(28px, env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
-        .conn-heading { gap: 14px; margin-bottom: 18px; }
-        .conn-chip { min-height: 44px; padding: 10px 16px; }
-        .conn-summary { grid-template-columns: 1fr; gap: 10px; }
-        .conn-grid { grid-template-columns: 1fr; gap: 14px; }
-        .conn-card { padding: 16px; border-radius: 16px; }
-        .conn-actions { flex-direction: column; }
-        .conn-button { width: 100%; min-height: 44px; }
-        select, input { font-size: 16px; }
+    .conn-summary div { padding-inline: 24px; }
+    .conn-summary div + div { border-inline-start: 1px solid var(--sf-border-subtle); }
+    dd { margin-top: 4px; font-size: 1rem; font-weight: 600; }
+    .conn-card {
+        display: grid;
+        grid-template-columns: 2fr minmax(0, 3fr);
+        gap: 24px;
+        padding: 24px;
+        border-block-start: 1px solid var(--sf-border-subtle);
     }
-    @media (pointer: coarse) {
-        select, input { font-size: 16px; }
+    .conn-controls, .conn-actions, .conn-field:not([hidden]) { display: grid; gap: 8px; align-content: start; }
+    .conn-actions { grid-template-columns: minmax(0, 1fr) 11rem; }
+    .sf-input, .sf-btn {
+        min-width: 0;
+        min-height: 44px;
+        padding: 8px 12px;
+        border-color: color-mix(in srgb, var(--input-border-color) 60%, var(--sf-muted));
+    }
+    .sf-input { font-size: max(1rem, 1em); }
+    .sf-input::placeholder { color: var(--sf-muted); }
+    .sf-btn:hover { border-color: var(--conn-accent); }
+    .conn-primary { background: var(--conn-accent); color: var(--sf-on-accent, var(--background-primary)); border-color: transparent; }
+    .conn-primary:hover { background: var(--sf-accent-hover, color-mix(in srgb, var(--conn-accent) 88%, var(--background-primary))); }
+    .conn-controls :disabled { cursor: wait; }
+    .conn-feedback, #conn-url-hint { font-size: 0.9375em; }
+    [data-state] { color: var(--navbar-link-color); }
+    [data-state="success"], [data-state="error"] { border-inline-start: 4px solid var(--conn-accent); padding-inline-start: 8px; }
+    [data-state="error"], .sf-input[aria-invalid="true"] { border-color: var(--sf-danger); background: var(--sf-danger-soft); }
+    .conn-pills { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .conn-chip { min-height: 44px; padding: 8px; border-radius: var(--sf-radius-control); }
+    .conn-chip:hover { color: var(--navbar-link-color); background: var(--sf-surface-raised); }
+    .conn-panel:focus-visible, .conn-panel :focus-visible { outline: 2px solid var(--conn-accent); outline-offset: 2px; }
+    .conn-panel:focus-visible { outline-offset: -4px; }
+
+    @container (max-width: 46rem) {
+        .conn-content { gap: 16px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); }
+        h1 { font-size: 1.5rem; }
+        .conn-summary div { padding-inline: 16px; }
+        .conn-card { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+        .conn-pills { grid-template-columns: repeat(3, 1fr); }
+    }
+    @container (max-width: 28rem) {
+        .conn-summary, .conn-pills { grid-template-columns: repeat(2, 1fr); }
+        .conn-summary div:first-child { grid-column: 1 / -1; margin-bottom: 16px; }
+        .conn-summary div:nth-child(2) { border: 0; }
+        .conn-actions { grid-template-columns: minmax(0, 1fr); }
     }
 </style>

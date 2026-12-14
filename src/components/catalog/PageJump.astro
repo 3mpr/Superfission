@@ -1,0 +1,39 @@
+---
+import { Icon } from "astro-icon/components";
+import { getLangFromUrl } from "../../i18n/utils";
+const label = getLangFromUrl(Astro.url) === "jp" ? "ページに移動" : "Go to page";
+---
+<form id="catalog-page-form" class="flex items-center gap-2 text-sm">
+  <label for="catalog-page-input">{label}</label>
+  <input
+    id="catalog-page-input"
+    name="page"
+    type="number"
+    inputmode="numeric"
+    min="1"
+    max="1000000"
+    step="1"
+    required
+    class="sf-input h-11 !w-20 !p-2 text-center text-base tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+  />
+  <button type="submit" aria-label={label} class="sf-btn w-11 !p-2">
+    <Icon name="ph:arrow-right" class="h-5 w-5" aria-hidden="true" />
+  </button>
+</form>
+<script>
+  import { navigate } from "astro:transitions/client";
+
+  document.addEventListener("astro:page-load", () => {
+    const form = document.querySelector<HTMLFormElement>("#catalog-page-form");
+    if (!form) return;
+    const input = form.querySelector("input")!;
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      if (!input.reportValidity()) return;
+      const params = new URLSearchParams(location.search);
+      params.set("page", String(input.valueAsNumber));
+      const catalog = document.getElementById("catalog-cards") ? "" : "../";
+      void navigate(`${catalog}?${params}`);
+    };
+  });
+</script>

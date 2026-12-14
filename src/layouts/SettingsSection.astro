@@ -1,13 +1,37 @@
 ---
+interface Props {
+  title: string;
+  subtitle?: string;
+}
+
 const { title, subtitle } = Astro.props;
+const slug = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-");
+const headingId = `settings-section-${slug}`;
+// The overview sections (Tab, Misc and Proxy) repeat their page heading.
+const sectionRoute = slug === "proxy" ? "pr" : slug;
+const isOverview = Astro.url.pathname.replace(/\/+$/, "").endsWith(`/settings/${sectionRoute}`);
 ---
 
-<section class="mt-8 font-roboto first:mt-0" aria-labelledby={`settings-section-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
-  <div class="mb-5">
-    <h3 id={`settings-section-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} class="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h3>
-    {subtitle && <p class="mt-1 max-w-2xl text-sm leading-6 text-text-color/65 sm:text-base">{subtitle}</p>}
-  </div>
-  <div>
-    <slot />
-  </div>
+<section aria-labelledby={headingId}>
+  <header class:list={[(!isOverview || subtitle) && "mb-4"]}>
+    <h3
+      id={headingId}
+      tabindex="-1"
+      class:list={["scroll-mt-6 font-semibold leading-7", isOverview && "sr-only focus:not-sr-only"]}
+    >
+      {title}
+    </h3>
+    {subtitle && (
+      <p class="mt-1 max-w-2xl text-sm leading-6 text-[color:var(--sf-muted)]">{subtitle}</p>
+    )}
+  </header>
+  <slot />
 </section>
+
+<style>
+  section + section {
+    margin-top: 1.5rem;
+    border-top: 1px solid var(--sf-border-subtle);
+    padding-top: 1.5rem;
+  }
+</style>

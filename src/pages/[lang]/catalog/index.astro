@@ -1,140 +1,147 @@
 ---
 import Layout from "@layouts/Layout.astro";
-import { getLangFromUrl, STATIC_PATHS } from "../../../i18n/utils";
+import { Icon } from "astro-icon/components";
+import PageJump from "@components/catalog/PageJump.astro";
+import { getLangFromUrl, STATIC_PATHS, useTranslations } from "../../../i18n/utils";
 export const getStaticPaths = () => STATIC_PATHS.map(({ params }) => ({ params: { ...params } }));
 const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
 ---
 
 <Layout title="Catalog">
-  <div
-    class="catalog-page sf-page-shell sf-fission-surface fixed inset-0 z-0 mt-16 flex h-[calc(100%-4rem)] w-full flex-col items-center overflow-y-auto bg-primary px-4 pb-12 font-roboto text-text-color sm:px-6"
+  <main
+    class="catalog-page sf-page-shell fixed inset-0 z-0 mt-16 h-[calc(100%-4rem)] overflow-y-auto overscroll-contain bg-primary px-4 pb-12 font-roboto text-text-color sm:px-6 [&_[hidden]]:!hidden"
   >
-    <div class="sf-fission-orbits" aria-hidden="true">
-      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
-        <defs>
-          <linearGradient id="sf-cat-ring" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.3" />
-            <stop offset="55%" stop-color="#a78bfa" stop-opacity="0.18" />
-            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.22" />
-          </linearGradient>
-        </defs>
-        <g class="sf-orbit-drift">
-          <ellipse cx="720" cy="140" rx="520" ry="160" fill="none" stroke="url(#sf-cat-ring)" stroke-width="1.2" transform="rotate(-18 720 140)" />
-        </g>
-        <g class="sf-orbit-drift-reverse">
-          <ellipse cx="720" cy="140" rx="480" ry="150" fill="none" stroke="url(#sf-cat-ring)" stroke-width="1" stroke-dasharray="10 9" transform="rotate(32 720 140)" />
-        </g>
-      </svg>
-    </div>
-    <div
-      class="relative z-10 w-full max-w-6xl pt-10 text-center sm:pt-14"
-    >
-      <div class="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-input-border-color/40 bg-navbar-color px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-navbar-text-color">
-        <span class="h-1.5 w-1.5 rounded-full bg-navbar-text-color" aria-hidden="true"></span>
-        Community marketplace
-      </div>
-      <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">Superfission Catalog</h1>
-      <p class="mx-auto mt-4 max-w-2xl text-base leading-7 text-text-color/75 sm:text-lg">
-        Discover user-created themes and plugins to make your Superfission workspace feel like yours.
-      </p>
-    </div>
-    <form
-      id="catalog-search"
-      role="search"
-      aria-label="Filter catalog packages"
-      aria-describedby="catalog-filter-help"
-      class="mt-9 w-full max-w-6xl text-text-color"
-    >
-      <fieldset
-        id="catalog-filters"
-        disabled=""
-        class="sf-panel grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_13rem_auto] sm:items-end sm:p-5"
-      >
-        <legend class="sr-only">Search and filter packages on this page</legend>
-        <div class="flex-1">
-          <label for="catalog-query" class="mb-2 block text-sm font-semibold">
-            Search this page
-          </label>
-          <input
-            id="catalog-query"
-            name="q"
-            type="search"
-            placeholder="Title, author, description, or tag"
-            aria-controls="catalog-cards"
-            aria-describedby="catalog-filter-help"
-            class="sf-input"
-          />
-        </div>
-        <div>
-          <label for="catalog-type" class="mb-2 block text-sm font-semibold">
-            Package type
-          </label>
-          <select
-            id="catalog-type"
-            name="type"
-            aria-controls="catalog-cards"
-            aria-describedby="catalog-filter-help"
-            class="sf-input"
-          >
-            <option value="all">All types</option>
-            <option value="theme">Themes</option>
-            <option value="plugin">Plugins (all kinds)</option>
-          </select>
-        </div>
-        <button
-          id="catalog-clear"
-          type="button"
+    <div class="mx-auto max-w-6xl pt-6 sm:pt-10">
+      <h1 class="text-[1.75rem] font-bold leading-10 tracking-tight sm:text-[2rem]">{t("header.catalog")}</h1>
+      <p class="mt-1 text-[color:var(--sf-muted)]">Community themes and plugins</p>
+
+      <form id="catalog-search" role="search" aria-label="Filter catalog packages" aria-describedby="catalog-filter-help" class="mt-6">
+        <fieldset
+          id="catalog-filters"
           disabled=""
-          class="sf-btn min-h-[3rem]"
-        >Clear filters</button>
-      </fieldset>
-      <p id="catalog-filter-help" class="mt-3 px-1 text-xs leading-5 text-text-color/60">
-        Results update as you type. Filters apply to this page and stay applied when you change pages.
-      </p>
-    </form>
-    <p
-      id="catalog-status"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      class="mt-5 text-center text-sm text-text-color/70"
-    >Loading catalog…</p>
-    <button
-      id="catalog-retry"
-      type="button"
-      hidden=""
-      class="sf-btn mt-4"
-    >Retry loading</button>
-    <div
-      id="catalog-cards"
-      role="region"
-      aria-label="Catalog packages"
-      aria-busy="true"
-      class="grid w-full max-w-6xl grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-5 py-8"
-      data-lang={lang}
-    >
+          class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-3 md:grid-cols-[minmax(0,1fr)_13rem_auto] md:gap-4"
+        >
+          <legend class="sr-only">Search and filter packages on this page</legend>
+          <div class="col-span-full min-w-0 md:col-span-1">
+            <label for="catalog-query" class="mb-2 block text-sm font-semibold">Search this page</label>
+            <div class="relative">
+              <Icon name="ph:magnifying-glass" class="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-navbar-text-color" aria-hidden="true" />
+              <input
+                id="catalog-query"
+                name="q"
+                type="search"
+                autocomplete="off"
+                placeholder="Title, author, description or tag"
+                aria-controls="catalog-cards"
+                aria-describedby="catalog-filter-help"
+                class="sf-input h-12 !py-2 !pl-10 text-base"
+              />
+            </div>
+          </div>
+          <div class="min-w-0">
+            <label for="catalog-type" class="mb-2 block text-sm font-semibold">Package type</label>
+            <div class="relative">
+              <select
+                id="catalog-type"
+                name="type"
+                aria-controls="catalog-cards"
+                aria-describedby="catalog-filter-help"
+                class="sf-input h-12 appearance-none !py-2 !pr-10 text-base enabled:cursor-pointer"
+              >
+                <option value="all">All types</option>
+                <option value="theme">Themes</option>
+                <option value="plugin">Plugins</option>
+              </select>
+              <Icon name="ph:caret-down" class="pointer-events-none absolute right-3 top-4 h-4 w-4" aria-hidden="true" />
+            </div>
+          </div>
+          <button id="catalog-clear" type="button" disabled="" class="sf-btn h-12 !px-3 enabled:!text-navbar-text-color">
+            <Icon name="ph:arrow-counter-clockwise" class="h-5 w-5" aria-hidden="true" />
+            Clear filters
+          </button>
+        </fieldset>
+        <p id="catalog-filter-help" class="mt-2 text-sm text-[color:var(--sf-muted)]">
+          Filters update as you type and carry over to other pages.
+        </p>
+      </form>
+
+      <div class="mb-4 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--sf-border-subtle)] pt-4 text-sm text-[color:var(--sf-muted)]">
+        <div class="flex items-center gap-2">
+          <span id="catalog-loading" aria-hidden="true">
+            <Icon name="ph:spinner-gap" class="h-5 w-5 text-navbar-text-color motion-safe:animate-spin" />
+          </span>
+          <p id="catalog-status" role="status" aria-live="polite" aria-atomic="true" class="tabular-nums">Loading catalog…</p>
+        </div>
+        <button id="catalog-retry" type="button" hidden="" class="sf-btn">
+          <Icon name="ph:arrow-clockwise" class="h-5 w-5" aria-hidden="true" />
+          Retry loading
+        </button>
+        <div id="catalog-jump" hidden=""><PageJump /></div>
+      </div>
+
+      <div
+        id="catalog-cards"
+        role="region"
+        aria-label="Catalog packages"
+        aria-busy="true"
+        class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4 lg:gap-6"
+        data-lang={lang}
+      ></div>
+      <div id="catalog-empty" hidden="" class="rounded-[var(--sf-radius-control)] border border-[var(--sf-border-subtle)] bg-[var(--sf-surface)] px-4 py-8 text-center">
+        <Icon name="ph:magnifying-glass-minus" class="mx-auto mb-3 h-8 w-8 text-navbar-text-color" aria-hidden="true" />
+        <h2 id="catalog-empty-title" class="text-xl font-semibold">No matches on this page</h2>
+        <p id="catalog-empty-help" class="mt-2 text-sm text-[color:var(--sf-muted)]"></p>
+        <button id="catalog-empty-clear" type="button" class="sf-btn sf-btn-primary mt-4">Clear filters</button>
+      </div>
+      <nav
+        id="catalog-pagination"
+        aria-label="Catalog pages"
+        hidden=""
+        class="mt-6 flex flex-wrap items-center justify-center gap-2 border-t border-[var(--sf-border-subtle)] pt-6 tabular-nums"
+      >
+        <a rel="prev" class="sf-pagination-link sf-btn min-w-11 !px-3 aria-disabled:pointer-events-none aria-disabled:opacity-50">
+          <Icon name="ph:caret-left" class="h-4 w-4" aria-hidden="true" />
+          <span class="max-sm:sr-only">Previous</span>
+        </a>
+        <div id="catalog-numbers" class="flex flex-wrap items-center justify-center gap-2"></div>
+        <a rel="next" class="sf-pagination-link sf-btn min-w-11 !px-3 aria-disabled:pointer-events-none aria-disabled:opacity-50">
+          <span class="max-sm:sr-only">Next</span>
+          <Icon name="ph:caret-right" class="h-4 w-4" aria-hidden="true" />
+        </a>
+      </nav>
+      <noscript>
+        <p>Enable JavaScript to load and search the catalog.</p>
+      </noscript>
     </div>
-    <div id="catalog-empty" hidden="" class="sf-empty w-full max-w-xl px-6 py-10 text-center text-text-color">
-      <div class="sf-empty-icon mb-4" aria-hidden="true">⌕</div>
-      <h2 id="catalog-empty-title" class="text-xl font-semibold">
-        No matches on this page
-      </h2>
-      <p id="catalog-empty-help" class="mt-2 text-sm text-text-color/70">
-        Try a different search, clear the filters, or browse another page.
-      </p>
-    </div>
-    <nav
-      id="catalog-pagination"
-      aria-label="Catalog pages"
-      class="flex flex-row flex-wrap justify-center gap-2 pb-4 font-roboto"
-    >
-    </nav>
-    <noscript>
-      <p class="px-6 pb-8 text-text-color">
-        Enable JavaScript to load and search the catalog.
-      </p>
-    </noscript>
-  </div>
+
+    <template id="catalog-card-template">
+      <a data-catalog-card="" class="sf-catalog-card-link group min-w-0 rounded-[var(--sf-radius-control)]">
+        <article class="sf-card sf-catalog-card flex h-full flex-col overflow-hidden !rounded-[var(--sf-radius-control)]">
+          <div class="sf-catalog-media relative grid place-items-center overflow-hidden border-b border-[var(--sf-border-subtle)] bg-[var(--sf-field-bg)]">
+            <Icon name="ph:package" is:inline class="h-10 w-10 text-[color:var(--sf-muted)]" aria-hidden="true" />
+            <img loading="lazy" decoding="async" alt="" class="sf-catalog-thumb absolute inset-0 bg-[var(--sf-field-bg)] [&:not([src])]:opacity-0" />
+          </div>
+          <div class="flex flex-1 flex-col gap-3 p-4 text-sm text-[color:var(--sf-muted)]">
+            <div class="flex items-center justify-between gap-3 text-xs font-medium">
+              <span data-type class="shrink-0 rounded bg-[var(--sf-accent-soft)] px-2 py-1 text-navbar-text-color"></span>
+              <span data-version class="truncate tabular-nums"></span>
+            </div>
+            <div>
+              <h2 class="line-clamp-2 break-words text-xl font-semibold leading-6 tracking-tight text-text-color group-hover:text-navbar-text-color"></h2>
+              <p data-author class="mt-1 truncate"></p>
+            </div>
+            <p data-description class="line-clamp-3 break-words leading-6"></p>
+            <div data-tags class="flex items-center gap-2 pt-1 text-xs empty:hidden"></div>
+            <div class="mt-auto flex items-center justify-between border-t border-[var(--sf-border-subtle)] pt-3 font-semibold text-navbar-text-color">
+              View details
+              <Icon name="ph:arrow-right" is:inline class="h-4 w-4" aria-hidden="true" />
+            </div>
+          </div>
+        </article>
+      </a>
+    </template>
+  </main>
 </Layout>
 <script>
   import { catalogFetch, applyCatalogMedia } from "@utils/catalogFetch";
@@ -150,92 +157,104 @@ const lang = getLangFromUrl(Astro.url);
     type: "theme" | "plugin-sw" | "plugin-page";
   }
 
-  const esc = (s: string) =>
-    String(s ?? "").replace(
-      /[&<>"']/g,
-      (c) =>
-        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-          c
-        ]!,
-    );
-
   const currentPage = (): number => {
     const p = Number(new URLSearchParams(location.search).get("page") || "1");
     return Number.isSafeInteger(p) && p > 0 && p <= 1_000_000 ? p : 1;
   };
 
-  const renderCards = (
-    root: HTMLElement,
-    lang: string,
-    assets: [string, Asset][],
-  ) => {
-    root.innerHTML = assets
-      .map(([pName, a]) => {
-        const type =
-          a.type === "plugin-page" || a.type === "plugin-sw" ? "plugin" : a.type;
-        const tags = (Array.isArray(a.tags) ? a.tags : [])
-          .map(
-            (t) =>
-              `<span class="sf-chip sf-chip-accent">${esc(t)}</span>`,
-          )
-          .join("");
-        return `<a data-catalog-card="" href="package/?pkg=${esc(encodeURIComponent(pName))}" class="sf-catalog-card-link group block min-w-0 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-text-color">
-          <article class="sf-card sf-catalog-card flex h-full flex-col overflow-hidden">
-            <div class="sf-catalog-media relative overflow-hidden bg-input">
-              <img loading="lazy" decoding="async" data-catalog-src="${esc(`../../packages/${pName}/${a.image}`)}" alt="${esc(a.title)}" class="sf-catalog-thumb bg-navbar-text-color/10" />
-              <span class="sf-chip absolute left-3 top-3 capitalize backdrop-blur-sm">${esc(type)}</span>
-            </div>
-            <div class="flex flex-1 flex-col p-5 text-sm break-words">
-              <h2 class="line-clamp-2 text-xl font-semibold leading-tight">${esc(a.title)}</h2>
-              <p class="mt-2 text-xs font-medium uppercase tracking-wide text-text-color/55">By ${esc(a.author)}</p>
-              <p class="mt-3 line-clamp-3 leading-6 text-text-color/75">${esc(a.description)}</p>
-              <div class="mt-auto flex flex-wrap gap-2 pt-5">${tags}</div>
-              <div class="mt-4 flex items-center justify-between border-t border-border-color pt-3 text-xs text-text-color/60">
-                <span>v${esc(a.version)}</span>
-                <span class="font-semibold text-navbar-text-color transition group-hover:translate-x-0.5">View details <span aria-hidden="true">→</span></span>
-              </div>
-            </div>
-          </article>
-        </a>`;
-      })
-      .join("");
+  const renderCards = (root: HTMLElement, assets: [string, Asset][]) => {
+    const template = document.querySelector<HTMLTemplateElement>("#catalog-card-template")!;
+    const packages = assets.map(([name, asset]) => {
+      const card = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement;
+      const type = asset.type === "theme" ? "Theme" : "Plugin";
+      card.href = `package/?pkg=${encodeURIComponent(name)}`;
+      card.setAttribute("aria-label", `${asset.title}, ${type} by ${asset.author}`);
+      const image = card.querySelector("img")!;
+      image.dataset.catalogSrc = `../../packages/${name}/${asset.image}`;
+      image.addEventListener("error", () => { image.hidden = true; });
+      card.querySelector("[data-type]")!.textContent = type;
+      card.querySelector("[data-version]")!.textContent = `v${asset.version}`;
+      card.querySelector("h2")!.textContent = asset.title;
+      card.querySelector("[data-author]")!.textContent = `By ${asset.author}`;
+      card.querySelector("[data-description]")!.textContent = asset.description;
+
+      // Keep the row compact without limiting which tags can match a search.
+      const tags = Array.isArray(asset.tags) ? asset.tags : [];
+      const tagRow = card.querySelector<HTMLElement>("[data-tags]")!;
+      tagRow.title = tags.join(", ");
+      for (const tag of tags.slice(0, 3)) {
+        const chip = document.createElement("span");
+        chip.className = "truncate rounded border border-[var(--sf-border-subtle)] px-2 py-1";
+        chip.textContent = tag;
+        tagRow.append(chip);
+      }
+      if (tags.length > 3) tagRow.append(`+${tags.length - 3}`);
+      return {
+        card,
+        type: asset.type,
+        searchText: [asset.title, asset.author, asset.description, ...tags].join(" ").toLocaleLowerCase(),
+      };
+    });
+    root.replaceChildren(...packages.map(({ card }) => card));
+    return packages;
   };
 
-  const renderPagination = (
-    lang: string,
-    page: number,
-    pages: number,
-    query: string,
-    type: string,
-  ) => {
+  const renderPagination = (page: number, pages: number) => {
     const root = document.getElementById("catalog-pagination")!;
-    const link = (n: number, label: string, active = false) => {
-      const params = new URLSearchParams({ page: String(n) });
-      if (query) params.set("q", query);
-      if (type !== "all") params.set("type", type);
-      const accessibleLabel = label === String(n) ? `Page ${n}` : `${label} page (${n})`;
-      return `<a href="?${esc(params.toString())}" aria-label="${esc(accessibleLabel)}" ${active ? 'aria-current="page"' : ""} class="sf-pagination-link sf-btn inline-flex min-w-10 ${active ? "is-active" : ""}">${esc(label)}</a>`;
+    root.hidden = pages === 1 && page === 1;
+    document.getElementById("catalog-jump")!.hidden = pages === 1;
+    const input = document.querySelector<HTMLInputElement>("#catalog-page-input");
+    if (input) {
+      input.max = String(pages);
+      input.placeholder = String(Math.min(page, pages));
+    }
+    if (root.hidden) return;
+
+    const direction = (rel: string, label: string, n: number) => {
+      const link = root.querySelector<HTMLAnchorElement>(`[rel="${rel}"]`)!;
+      const enabled = n >= 1 && n <= pages;
+      if (enabled) link.dataset.page = String(n);
+      link.setAttribute("aria-disabled", String(!enabled));
+      link.setAttribute("aria-label", enabled ? `${label} page (${n})` : `${label} page`);
     };
-    const parts: string[] = [];
-    if (page > 1) parts.push(link(Math.min(page - 1, pages), "Previous"));
+    direction("prev", "Previous", Math.min(page - 1, pages));
+    direction("next", "Next", page + 1);
+
+    const list = document.getElementById("catalog-numbers")!;
     const numbers = [...new Set([1, page - 1, page, page + 1, pages])]
       .filter((n) => n > 0 && n <= pages)
       .sort((a, b) => a - b);
     numbers.forEach((n, index) => {
       if (index > 0 && n - numbers[index - 1] > 1) {
-        parts.push('<span aria-hidden="true" class="px-1 text-text-color">…</span>');
+        const gap = document.createElement("span");
+        gap.className = "max-sm:hidden";
+        gap.setAttribute("aria-hidden", "true");
+        gap.textContent = "…";
+        list.append(gap);
       }
-      parts.push(link(n, String(n), n === page));
+      const link = document.createElement("a");
+      link.dataset.page = String(n);
+      link.className = "sf-pagination-link sf-btn min-w-11 !px-2";
+      link.setAttribute("aria-label", `Page ${n}`);
+      link.textContent = String(n);
+      if (n === page) {
+        link.setAttribute("aria-current", "page");
+        link.classList.add("is-active");
+        const total = document.createElement("span");
+        total.className = "sm:hidden";
+        total.textContent = `/ ${pages}`;
+        link.append(total);
+      } else if (page <= pages) {
+        link.classList.add("max-sm:!hidden");
+      }
+      list.append(link);
     });
-    if (page < pages) parts.push(link(page + 1, "Next"));
-    root.innerHTML = parts.join("");
   };
 
   const load = async () => {
     const root = document.getElementById("catalog-cards");
     if (!root || root.dataset.initialized) return;
     root.dataset.initialized = "true";
-    const lang = root.getAttribute("data-lang") || "en_US";
     const page = currentPage();
     const form = document.getElementById("catalog-search") as HTMLFormElement;
     const filters = document.getElementById(
@@ -245,10 +264,12 @@ const lang = getLangFromUrl(Astro.url);
     const type = document.getElementById("catalog-type") as HTMLSelectElement;
     const clear = document.getElementById("catalog-clear") as HTMLButtonElement;
     const retry = document.getElementById("catalog-retry") as HTMLButtonElement;
+    const loading = document.getElementById("catalog-loading")!;
     const status = document.getElementById("catalog-status")!;
     const empty = document.getElementById("catalog-empty")!;
     const emptyTitle = document.getElementById("catalog-empty-title")!;
     const emptyHelp = document.getElementById("catalog-empty-help")!;
+    const emptyClear = document.getElementById("catalog-empty-clear")!;
     const params = new URLSearchParams(location.search);
     search.value = params.get("q") || "";
     const initialType = params.get("type");
@@ -256,11 +277,7 @@ const lang = getLangFromUrl(Astro.url);
       initialType === "theme" || initialType === "plugin" ? initialType : "all";
 
     let pages = 1;
-    let packages: {
-      card: HTMLAnchorElement;
-      searchText: string;
-      type: Asset["type"];
-    }[] = [];
+    let packages: ReturnType<typeof renderCards> = [];
     let filterFrame = 0;
     let filteredQuery: string | undefined;
     let filteredType: string | undefined;
@@ -294,26 +311,27 @@ const lang = getLangFromUrl(Astro.url);
       }
       clear.disabled = !query && type.value === "all";
       empty.hidden = visible > 0;
-      emptyTitle.textContent = packages.length
-        ? "No matches on this page"
-        : "No packages on this page";
-      emptyHelp.textContent = packages.length
-        ? "Try a different search, clear the filters, or browse another page."
-        : pages === 1 && page === 1
-          ? "The catalog has no packages yet. Check back soon."
-          : "Choose another page below to continue browsing the catalog.";
       status.textContent =
         page <= pages
           ? `${visible} of ${packages.length} packages shown on page ${page} of ${pages}.`
           : `No packages on page ${page}. The catalog has ${pages} ${pages === 1 ? "page" : "pages"}.`;
-      renderPagination(lang, page, pages, query, type.value);
+
+      // Retain the page controls (and keyboard focus) as the filters change.
+      const syncFilters = (params: URLSearchParams) => {
+        if (query) params.set("q", query);
+        else params.delete("q");
+        if (type.value !== "all") params.set("type", type.value);
+        else params.delete("type");
+      };
+      document.querySelectorAll<HTMLAnchorElement>("#catalog-pagination [data-page]").forEach((link) => {
+        const params = new URLSearchParams({ page: link.dataset.page! });
+        syncFilters(params);
+        link.href = `?${params}`;
+      });
 
       if (updateUrl) {
         const url = new URL(location.href);
-        if (query) url.searchParams.set("q", query);
-        else url.searchParams.delete("q");
-        if (type.value !== "all") url.searchParams.set("type", type.value);
-        else url.searchParams.delete("type");
+        syncFilters(url.searchParams);
         // Preserve Astro's history state while making filters bookmarkable.
         history.replaceState(history.state, "", url);
       }
@@ -331,15 +349,18 @@ const lang = getLangFromUrl(Astro.url);
       });
     });
     type.addEventListener("change", () => applyFilters(true));
-    clear.addEventListener("click", () => {
+    const resetFilters = () => {
       search.value = "";
       type.value = "all";
       applyFilters(true);
       search.focus();
-    });
+    };
+    clear.addEventListener("click", resetFilters);
+    emptyClear.addEventListener("click", resetFilters);
 
     const fetchAssets = async () => {
       retry.hidden = true;
+      loading.hidden = false;
       filters.disabled = true;
       root.setAttribute("aria-busy", "true");
       status.textContent = "Loading catalog…";
@@ -349,23 +370,16 @@ const lang = getLangFromUrl(Astro.url);
         const data = await res.json();
         if (!root.isConnected) return;
         const assets = Object.entries(data.assets || {}) as [string, Asset][];
-        pages = Math.max(1, parseInt(data.pages, 10) || 1);
-        renderCards(root, lang, assets);
-        const cards = root.querySelectorAll<HTMLAnchorElement>(
-          "[data-catalog-card]",
-        );
-        packages = assets.map(([, asset], index) => ({
-          card: cards[index],
-          type: asset.type,
-          searchText: [
-            asset.title,
-            asset.author,
-            asset.description,
-            ...(Array.isArray(asset.tags) ? asset.tags : []),
-          ]
-            .join(" ")
-            .toLocaleLowerCase(),
-        }));
+        pages = Math.min(1_000_000, Math.max(1, parseInt(data.pages, 10) || 1));
+        packages = renderCards(root, assets);
+        renderPagination(page, pages);
+        emptyClear.hidden = !packages.length;
+        if (packages.length) {
+          emptyHelp.textContent = pages > 1 ? "Try another search or page." : "Try another search or package type.";
+        } else {
+          emptyTitle.textContent = "No packages on this page";
+          emptyHelp.textContent = pages === 1 && page === 1 ? "Check back soon." : "Choose another page below.";
+        }
         filteredQuery = undefined;
         filteredType = undefined;
         filters.disabled = false;
@@ -375,10 +389,11 @@ const lang = getLangFromUrl(Astro.url);
         void applyCatalogMedia(root);
       } catch (e) {
         if (!root.isConnected) return;
-        status.textContent = "Failed to load the catalog. Try loading it again.";
+        status.textContent = "Failed to load the catalog.";
         retry.hidden = false;
         console.error("[catalog] load failed", e);
       } finally {
+        loading.hidden = true;
         root.setAttribute("aria-busy", "false");
       }
     };

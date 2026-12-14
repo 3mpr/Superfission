@@ -1,141 +1,112 @@
 ---
-import { Icon } from "astro-icon/components";
+import { MARKETPLACE_ENABLED } from "astro:env/client";
 import { getLangFromUrl, useTranslations } from "../i18n/utils";
-import HeaderButton from "./HeaderButton.astro";
 import { browserDestUrl, sfDestUrl } from "../utils/browserLink";
+import HeaderButton from "./HeaderButton.astro";
+
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
-import { MARKETPLACE_ENABLED } from "astro:env/client";
 ---
 
-<nav class="flex h-full w-full flex-col justify-start gap-2 overflow-y-auto border-l border-border-color bg-navbar-color p-4 pt-6 shadow-2xl sm:ml-auto sm:max-w-sm" id="mobilenav" aria-label="Main navigation">
-  <HeaderButton text={t("header.home")} route={`/${lang}/`}>
-    <Icon
-      name="ph:house-bold"
-      class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-    />
-  </HeaderButton>
-  <HeaderButton text="Browser" route={`/${lang}/browser/`}>
-    <Icon name="ph:browser" class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color" />
-  </HeaderButton>
-  <HeaderButton text="AI Chat" route={sfDestUrl(lang, 'ai')}>
-    <Icon name="ph:chat-circle-dots" class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color" />
-  </HeaderButton>
-  <HeaderButton text={t("header.games")} route={sfDestUrl(lang, 'games')}>
-    <Icon
-      name="ph:cube"
-      class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-    />
-  </HeaderButton>
-  <HeaderButton text="Extensions" route={sfDestUrl(lang, 'extensions')}>
-    <Icon
-      name="ph:puzzle-piece"
-      class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-    />
-  </HeaderButton>
-  <HeaderButton
-    text={t("header.settings")}
-    route={sfDestUrl(lang, 'settings')}
-  >
-    <Icon
-      name="ph:wrench-fill"
-      class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-    />
-  </HeaderButton>
-  {MARKETPLACE_ENABLED &&
-    <HeaderButton text={t("header.catalog")} route={sfDestUrl(lang, 'catalog')}>
-        <Icon
-            name="ph:shopping-bag-open-fill"
-        class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-        />
-    </HeaderButton>
-  }
-  <HeaderButton text={t("header.morelinks")} route={browserDestUrl(lang, "https://discord.gg/g6aHY2Ufhx")}>
-    <Icon
-      name="ph:link-bold"
-      class="h-6 w-6 text-text-color transition duration-500 group-hover:text-text-hover-color md:h-6 md:w-6"
-    />
-  </HeaderButton>
+<nav
+  id="mobilenav"
+  class="ml-auto flex h-full flex-col gap-2 overflow-y-auto overscroll-contain p-4"
+  aria-label={lang === "jp" ? "メインナビゲーション" : "Main navigation"}
+  data-no-obfuscate
+>
+  <HeaderButton text="Browser" route={`/${lang}/browser/`} jpText="ブラウザ" icon="ph:browser" />
+  <HeaderButton text="AI Chat" route={sfDestUrl(lang, 'ai')} jpText="AIチャット" icon="ph:chat-circle-dots" />
+  <HeaderButton text={t("header.games")} route={sfDestUrl(lang, 'games')} icon="ph:game-controller" />
+  <HeaderButton text="Extensions" route={sfDestUrl(lang, 'extensions')} jpText="拡張機能" icon="ph:puzzle-piece" />
+  {MARKETPLACE_ENABLED && (
+    <HeaderButton text="Catalog" route={sfDestUrl(lang, 'catalog')} jpText="カタログ" title={t("header.catalog")} icon="ph:shopping-bag" />
+  )}
+  <span class="my-2 h-px shrink-0 bg-[var(--sf-border-subtle)]" aria-hidden="true"></span>
+  <HeaderButton text={t("header.settings")} route={sfDestUrl(lang, 'settings')} icon="ph:gear-six" />
+  <HeaderButton text="Discord" route={browserDestUrl(lang, "https://discord.gg/g6aHY2Ufhx")} title={t("header.morelinks")} icon="ph:discord-logo" />
 </nav>
-<style is:global>
-    #mobilenav {
-        -webkit-transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
-        transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
-        transform: translateX(100%);
-        will-change: transform;
-    }
-    #mobilenavwrapper {
-        -webkit-transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
-        transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
-        transform: translateX(100%);
-        will-change: transform;
-        background: color-mix(in srgb, var(--background-primary) 42%, transparent);
-        backdrop-filter: blur(6px);
-    }
 
-    @media (prefers-reduced-motion: reduce) {
-        #mobilenav,
-        #mobilenavwrapper {
-            transition-duration: 1ms;
-        }
-    }
+<style is:global>
+  #mobilenavwrapper {
+    background: color-mix(in srgb, var(--background-primary, #14171f) 64%, transparent);
+  }
+
+  #mobilenavwrapper[aria-hidden="true"] {
+    display: none;
+  }
+
+  #mobilenav {
+    width: min(22rem, 100% - 3rem);
+    background: var(--sf-surface);
+    border-left: 1px solid var(--sf-border-subtle);
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
 </style>
+
 <script>
-    import { EventHandler } from "@utils/events";
-    import { Elements } from "@utils/index";
-    
-    const init = async () => {
-        const els = Elements.select([
-            { type: 'id', val: 'mobileNavTrigger' },
-            { type: 'id', val: 'right_caret' },
-            { type: 'id', val: 'hamburger_menu' },
-            { type: 'id', val: 'mobilenavwrapper' },
-            { type: 'id', val: 'mobilenav' }
-        ]);
-        const trigger = Elements.exists<HTMLButtonElement>(await els.next());
-        const rightCaret = Elements.exists<SVGElement>(await els.next());
-        const hamburgerMenu = Elements.exists<SVGElement>(await els.next());
-        const wrapper = Elements.exists<HTMLDivElement>(await els.next());
-        const mnm = Elements.exists<HTMLDivElement>(await els.next());
-        let isOpen = false;
-        wrapper.inert = true;
-        wrapper.setAttribute("aria-hidden", "true");
-        Elements.attachEvent(trigger, "click", async () => {
-            if (isOpen) {
-                rightCaret.style.display = "none";
-                hamburgerMenu.style.display = "block"; 
-                mnm.style.transform = "translateX(100%)";
-                wrapper.style.transform = "translateX(100%)";
-                wrapper.inert = true;
-                wrapper.setAttribute("aria-hidden", "true");
-                trigger.setAttribute("aria-expanded", "false");
-                trigger.setAttribute("aria-label", "Open navigation");
-                isOpen = false;
-            }
-            else { 
-                hamburgerMenu.style.display = "none";
-                rightCaret.style.display = "block";
-                mnm.style.display = "flex";
-                mnm.style.transform = "translateX(0%)";
-                wrapper.style.transform = "translateX(0%)";
-                wrapper.inert = false;
-                wrapper.setAttribute("aria-hidden", "false");
-                trigger.setAttribute("aria-expanded", "true");
-                trigger.setAttribute("aria-label", "Close navigation");
-                isOpen = true;
-            }
-        });
-        wrapper.addEventListener("keydown", (event) => {
-            if (event.key === "Escape" && isOpen) {
-                trigger.click();
-                trigger.focus();
-            }
-        });
-    }
-    new EventHandler({
-        events: {
-            "astro:page-load": init 
-        },
-        logging: false 
-    }).bind();
+  import { EventHandler } from "@utils/events";
+
+  let listeners: AbortController | undefined;
+
+  function init() {
+    listeners?.abort();
+    const trigger = document.getElementById("mobileNavTrigger");
+    const wrapper = document.getElementById("mobilenavwrapper");
+    const nav = document.getElementById("mobilenav");
+    // The workspace uses the same layout without a header.
+    if (!trigger || !wrapper || !nav) return;
+
+    listeners = new AbortController();
+    const { signal } = listeners;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const isOpen = () => trigger.getAttribute("aria-expanded") === "true";
+    const openLabel = trigger.getAttribute("aria-label")!;
+    const closeLabel = trigger.dataset.closeLabel!;
+    // Layout places the page content between the trigger and the drawer.
+    const content = wrapper.previousElementSibling;
+    const wasInert = content?.hasAttribute("inert");
+
+    const setOpen = (open: boolean, returnFocus: HTMLElement | null = trigger) => {
+      trigger.setAttribute("aria-expanded", String(open));
+      trigger.setAttribute("aria-label", open ? closeLabel : openLabel);
+      if (!open) returnFocus?.focus({ preventScroll: true });
+      wrapper.toggleAttribute("inert", !open);
+      wrapper.setAttribute("aria-hidden", String(!open));
+      if (!wasInert) content?.toggleAttribute("inert", open);
+      if (open) {
+        nav.scrollTop = 0;
+        nav.querySelector("a")?.focus({ preventScroll: true });
+      }
+    };
+
+    trigger.addEventListener("click", () => setOpen(!isOpen()), { signal });
+    wrapper.addEventListener("click", (event) => {
+      if (event.target === wrapper || (event.target instanceof Element && event.target.closest("a"))) {
+        setOpen(false);
+      }
+    }, { signal });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isOpen()) {
+        event.preventDefault();
+        setOpen(false);
+      }
+    }, { signal });
+    desktop.addEventListener("change", () => {
+      if (!desktop.matches || !isOpen()) return;
+      const current = document.querySelector<HTMLElement>('#navbar nav [aria-current="page"]');
+      setOpen(false, current ?? document.querySelector<HTMLAnchorElement>("#navbar nav a"));
+    }, { signal });
+    signal.addEventListener("abort", () => {
+      if (isOpen()) setOpen(false, null);
+    });
+  }
+
+  new EventHandler({
+    events: {
+      "astro:page-load": init,
+      "astro:before-swap": () => listeners?.abort(),
+    },
+    logging: false,
+  }).bind();
 </script>

@@ -82,7 +82,7 @@ import {
 import { parseAppearancePrefs, appearancePrefsToCssVars } from "./features/appearancePrefs";
 import { getAccentPalette, accentPaletteCssVars } from "./features/accentPalettes";
 import { parseFontSettings, fontSettingsToCssVars } from "./features/fontCustomization";
-import { parseMotionPrefs, motionPrefsToCssVars, motionKeyframePolicy } from "./features/motionPrefs";
+import { parseMotionPrefs, motionPrefsToCssVars, motionKeyframePolicy, resolveReduceMotion } from "./features/motionPrefs";
 import { parseAnimatedBackgroundSettings, buildAnimatedBackgroundCss, ANIMATED_BACKGROUND_CLASS_NAME } from "./features/animatedBackground";
 import { parseWallpaperSetting, getWallpaperPreset, wallpaperCssForUrl } from "./features/wallpapers";
 import { sanitizeCustomCss, wrapScopedCss, CUSTOM_CSS_STORAGE_KEY, CUSTOM_CSS_STYLE_ID } from "./features/customCss";
@@ -510,6 +510,7 @@ export function defineBrowserWorkspace(): void {
         private findDoc?: Document;
         private omniboxItems: OmniboxSuggestion[] = [];
         private omniboxIndex = -1;
+        private suggestionTarget?: { input: HTMLInputElement; list: HTMLElement };
         private omniboxRemoteTimer?: ReturnType<typeof setTimeout>;
         private omniboxRemoteGeneration = 0;
         private tabSearchOpen = false;
@@ -910,54 +911,8 @@ export function defineBrowserWorkspace(): void {
                     // Workspace message routing is best-effort.
                 }
             }, { signal });
-            this.element("[data-address-form]").addEventListener("submit", (event) => {
-                event.preventDefault();
-                if (this.omniboxIndex >= 0 && this.omniboxItems[this.omniboxIndex]) {
-                    this.activateOmniboxSuggestion(this.omniboxItems[this.omniboxIndex]);
-                    return;
-                }
-                this.hideOmniboxSuggestions();
-                const rawAddress = this.element<HTMLInputElement>("[data-address]").value;
-                if (!rawAddress.trim()) return;
-                void this.navigate(rawAddress);
-            }, { signal });
-            const addressInput = this.element<HTMLInputElement>("[data-address]");
-            addressInput.addEventListener("focus", () => {
-                if (!addressInput.value.trim()) this.renderOmniboxSuggestions(addressInput.value);
-            }, { signal });
-            addressInput.addEventListener("input", () => this.renderOmniboxSuggestions(addressInput.value), { signal });
-            addressInput.addEventListener("keydown", (event) => {
-                if (!this.omniboxItems.length) return;
-                if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    this.omniboxIndex = (this.omniboxIndex + 1) % this.omniboxItems.length;
-                    this.highlightOmniboxSelection();
-                } else if (event.key === "ArrowUp") {
-                    event.preventDefault();
-                    this.omniboxIndex = this.omniboxIndex <= 0
-                        ? this.omniboxItems.length - 1
-                        : this.omniboxIndex - 1;
-                    this.highlightOmniboxSelection();
-                } else if (event.key === "Escape") {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    this.hideOmniboxSuggestions();
-                }
-            }, { signal });
-            addressInput.addEventListener("blur", () => {
-                setTimeout(() => {
-                    if (document.activeElement !== addressInput) this.hideOmniboxSuggestions();
-                }, 120);
-            }, { signal });
-            this.querySelector<HTMLElement>("[data-omnibox-list]")?.addEventListener("mousedown", (event) => {
-                const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-omnibox-index]");
-                if (!btn) return;
-                event.preventDefault();
-                const idx = Number(btn.dataset.omniboxIndex);
-                if (Number.isInteger(idx) && this.omniboxItems[idx]) {
-                    this.activateOmniboxSuggestion(this.omniboxItems[idx]);
-                }
-            }, { signal });
+            this.bindSearch(this.element("[data-address-form]"), signal);
+            this.bindSearch(this.element("[data-newtab-form]"), signal);
             const findInput = this.querySelector<HTMLInputElement>("[data-find-input]");
             findInput?.addEventListener("input", () => this.runFindInPage(findInput.value), { signal });
             findInput?.addEventListener("keydown", (event) => {
@@ -1138,18 +1093,32 @@ export function defineBrowserWorkspace(): void {
                     }
                 } catch {}
             }, { signal });
-            this.querySelector<HTMLFormElement>("[data-shortcut-form]")?.addEventListener("submit", (event) => {
-                event.preventDefault();
-                const form = event.target as HTMLFormElement;
-                const urlInput = form.querySelector<HTMLInputElement>("[data-shortcut-url]");
-                const nameInput = form.querySelector<HTMLInputElement>("[data-shortcut-name]");
-                this.addCustomShortcut(nameInput?.value ?? "", urlInput?.value ?? "");
-                if (urlInput) urlInput.value = "";
-                if (nameInput) nameInput.value = "";
+            const shortcutForm = this.element<HTMLFormElement>("[data-shortcut-form]");
+            const dialog = shortcutForm.closest("dialog");
+            const shortcutUrl = this.element<HTMLInputElement>("[data-shortcut-url]");
+            const shortcutError = this.element("#shortcut-error");
+            const clearShortcutError = () => {
+                shortcutError.textContent = "";
+                shortcutUrl.removeAttribute("aria-invalid");
+            };
+            shortcutUrl.addEventListener("input", clearShortcutError, { signal });
+            dialog?.addEventListener("close", () => {
+                shortcutForm.reset();
+                clearShortcutError();
             }, { signal });
-            this.element("[data-newtab-form]").addEventListener("submit", (event) => {
+            shortcutForm.addEventListener("submit", (event) => {
                 event.preventDefault();
-                void this.navigate(this.element<HTMLInputElement>("[data-newtab-address]").value);
+                const value = shortcutUrl.value.trim();
+                const url = webUrl(value) ?? (this.isDirectHostAddress(value) ? webUrl(`https://${value}`) : null);
+                if (!url) {
+                    shortcutError.textContent = this.isJapanese() ? "有効なウェブサイトのアドレスを入力してください。" : "Enter a web address, such as example.com.";
+                    shortcutUrl.setAttribute("aria-invalid", "true");
+                    shortcutUrl.focus();
+                    return;
+                }
+                this.addCustomShortcut(this.element<HTMLInputElement>("[data-shortcut-name]").value, url);
+                if (dialog?.open) dialog.close();
+                this.querySelector<HTMLElement>('[data-action="open-shortcut"]')?.focus();
             }, { signal });
             const lensOverlay = this.querySelector<HTMLElement>("[data-lens-overlay]");
             if (lensOverlay) {
@@ -1416,8 +1385,7 @@ export function defineBrowserWorkspace(): void {
             this.querySelector<HTMLElement>(".workspace-tabs")?.addEventListener("dblclick", (event) => {
                 const raw = event.target as HTMLElement | null;
                 if (raw?.closest("button, .workspace-tab")) return;
-                this.newTab();
-                this.element<HTMLInputElement>("[data-address]").focus();
+                this.openNewTab();
             }, { signal });
             window.addEventListener("blur", () => { this.closeTabContextMenu(); this.closePageContextMenu(); this.hideTabPreview(); this.cancelTabLongPress(true); }, { signal });
             // Fit the shell to the visual viewport so the on-screen keyboard
@@ -1595,7 +1563,7 @@ export function defineBrowserWorkspace(): void {
         }
 
         private status(message: string): void {
-            const status = this.querySelector<HTMLElement>("[data-status]");
+            const status = this.querySelector<HTMLElement>(".workspace-status-row [data-status]");
             if (status) status.textContent = message;
         }
 
@@ -1605,9 +1573,13 @@ export function defineBrowserWorkspace(): void {
 
         private network(): void {
             const network = this.element("[data-network]");
-            network.textContent = navigator.onLine ? "Online" : "Offline";
+            network.textContent = this.isJapanese() ? (navigator.onLine ? "オンライン" : "オフライン") : (navigator.onLine ? "Online" : "Offline");
             network.dataset.offline = String(!navigator.onLine);
             if (!navigator.onLine) this.status2("You are offline. Saved bookmarks are available; web pages need a connection.", "オフラインです。ブックマークは利用できますが、ウェブページには接続が必要です。");
+        }
+
+        private openNewTab(): void {
+            if (this.newTab()) this.element<HTMLInputElement>("[data-newtab-address]").focus();
         }
 
         private newTab(
@@ -1625,7 +1597,7 @@ export function defineBrowserWorkspace(): void {
             const tab: BrowserTab = {
                 id: crypto.randomUUID(),
                 extId: this.nextExtTabId++,
-                title: opts?.title || "New tab",
+                title: opts?.title || (this.isJapanese() ? "新しいタブ" : "New tab"),
                 url: opts?.url ?? "",
                 attempt: 0,
                 pinned,
@@ -1887,7 +1859,7 @@ export function defineBrowserWorkspace(): void {
                 }
                 const title = document.createElement("span");
                 title.className = "workspace-tab-title";
-                title.textContent = tab.title;
+                title.append(tab.title);
                 select.append(icon, title);
                 // No native title tooltip: the custom hover preview card
                 // replaces it (aria-label above carries the same state).
@@ -2251,12 +2223,7 @@ export function defineBrowserWorkspace(): void {
             } catch {}
         }
 
-        private addCustomShortcut(rawTitle: string, rawUrl: string): void {
-            const url = webUrl(rawUrl.trim());
-            if (!url) {
-                this.status(this.isJapanese() ? "有効なhttp(s) URLを入力してください。" : "Enter a valid http(s) URL for the shortcut.");
-                return;
-            }
+        private addCustomShortcut(rawTitle: string, url: string): void {
             const title = rawTitle.trim().slice(0, 40) || new URL(url).hostname;
             this.customShortcuts = this.customShortcuts.filter((item) => item.url !== url);
             this.customShortcuts.unshift({ title, url });
@@ -2270,6 +2237,8 @@ export function defineBrowserWorkspace(): void {
             this.customShortcuts = this.customShortcuts.filter((item) => item.url !== url);
             this.saveCustomShortcuts();
             this.renderSavedPages();
+            this.querySelector<HTMLElement>('[data-action="add-shortcut"]')?.focus();
+            this.status2("Shortcut removed.", "ショートカットを削除しました。");
         }
 
         private renderSavedPages(): void {
@@ -2297,11 +2266,6 @@ export function defineBrowserWorkspace(): void {
                 overflow.setAttribute("aria-label", overflow.title);
                 bar.append(overflow);
             }
-            if (!bar.childNodes.length) {
-                const hint = document.createElement("p");
-                hint.textContent = this.isJapanese() ? "ページをブックマークするとここに表示されます。" : "Bookmark a page to keep it here.";
-                bar.append(hint);
-            }
             this.element("[data-bookmarks-bar]").replaceChildren(bar);
 
             const settings = parseNewTabSettings(this.toolkitReadJson(NEWTAB_SETTINGS_KEY));
@@ -2309,6 +2273,8 @@ export function defineBrowserWorkspace(): void {
             tiles.hidden = !settings.showQuickLinks;
             this.element("[data-shortcut-form]").hidden = !settings.showQuickLinks;
             if (!settings.showQuickLinks) {
+                const dialog = this.querySelector<HTMLDialogElement>(".workspace-shortcut-dialog[open]");
+                dialog?.close();
                 tiles.replaceChildren();
                 return;
             }
@@ -2329,6 +2295,7 @@ export function defineBrowserWorkspace(): void {
                 if (!mergedShortcuts.length) mergedShortcuts.push(...DEFAULT_SHORTCUTS);
             }
             const pages = mergedShortcuts.slice(0, 8);
+            const icons = Array.from(this.querySelectorAll<HTMLElement | SVGElement>("[data-shortcut-icons] [data-host]"));
             for (const page of pages) {
                 const button = document.createElement("button");
                 button.type = "button";
@@ -2340,12 +2307,10 @@ export function defineBrowserWorkspace(): void {
                 const icon = document.createElement("span");
                 icon.className = "workspace-shortcut-icon";
                 icon.setAttribute("aria-hidden", "true");
-                icon.textContent = title.slice(0, 1).toLocaleUpperCase();
                 const host = new URL(page.url).hostname;
-                let hue = 0;
-                for (const ch of host) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
-                icon.style.backgroundColor = `hsl(${hue} 60% 45%)`;
-                icon.style.color = "#fff";
+                const fallback = icons.find((node) => node.dataset.host === host);
+                if (fallback) icon.append(fallback.cloneNode(true));
+                else icon.append(Array.from(title)[0]?.toLocaleUpperCase() ?? "");
                 const faviconOrigin = this.faviconOriginFor(page.url);
                 if (faviconOrigin) {
                     icon.dataset.faviconOrigin = faviconOrigin;
@@ -2364,7 +2329,7 @@ export function defineBrowserWorkspace(): void {
                 }
                 const label = document.createElement("span");
                 label.className = "workspace-shortcut-label";
-                label.textContent = title;
+                label.append(title);
                 button.append(icon, label);
                 const wrap = document.createElement("span");
                 wrap.className = "workspace-shortcut-wrap";
@@ -2414,9 +2379,9 @@ export function defineBrowserWorkspace(): void {
         // "superfission-appearance-updated" for live re-application.
         private applyAppearanceCustomization(): void {
             try {
-                const vars: Record<string, string> = {
-                    ...appearancePrefsToCssVars(parseAppearancePrefs(this.toolkitReadJson(APPEARANCE_PREFS_KEY))),
-                };
+                const prefs = parseAppearancePrefs(this.toolkitReadJson(APPEARANCE_PREFS_KEY));
+                const vars = appearancePrefsToCssVars(prefs);
+                this.element(".workspace-bookmarks-bar").hidden = !prefs.showBookmarksBar;
                 const paletteId = this.toolkitRead(APPEARANCE_ACCENT_KEY);
                 const palette = paletteId ? getAccentPalette(paletteId) : null;
                 if (palette) {
@@ -2425,9 +2390,10 @@ export function defineBrowserWorkspace(): void {
                     // No palette picked: leave --sf-accent* unset so the
                     // active theme's own focus-ring accent keeps governing
                     // the chrome (the prefs default would flatten themes).
-                    delete vars["--sf-accent"];
-                    delete vars["--sf-accent-soft"];
-                    delete vars["--sf-accent-ring"];
+                    for (const name of ["--sf-accent", "--sf-accent-soft", "--sf-accent-ring", "--sf-accent-hover", "--sf-on-accent"]) {
+                        delete vars[name];
+                        this.style.removeProperty(name);
+                    }
                 }
                 // Font vars likewise only apply once the user has picked a
                 // font in Settings; otherwise themes/body fonts rule.
@@ -2439,7 +2405,8 @@ export function defineBrowserWorkspace(): void {
                 try {
                     systemReduced = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
                 } catch {}
-                Object.assign(vars, motionPrefsToCssVars(motion, systemReduced));
+                const reduced = systemReduced || resolveReduceMotion(motion, systemReduced);
+                Object.assign(vars, motionPrefsToCssVars(motion, reduced));
                 for (const [name, value] of Object.entries(vars)) {
                     try { this.style.setProperty(name, value); } catch {}
                 }
@@ -2455,7 +2422,7 @@ export function defineBrowserWorkspace(): void {
                 customEl.textContent = wrapScopedCss(custom.css);
 
                 // Background layer: animated background wins; otherwise the
-                // chosen wallpaper; otherwise the built-in fission artwork.
+                // chosen wallpaper; otherwise the built-in orbital artwork.
                 let bgEl = this.querySelector<HTMLStyleElement>("#sf-animated-bg-style");
                 if (!bgEl) {
                     bgEl = document.createElement("style");
@@ -2463,6 +2430,8 @@ export function defineBrowserWorkspace(): void {
                     this.appendChild(bgEl);
                 }
                 const bgSettings = parseAnimatedBackgroundSettings(this.toolkitReadJson(ANIMATED_BG_KEY));
+                const wallpaper = parseWallpaperSetting(this.toolkitReadJson(WALLPAPER_SETTING_KEY));
+                this.element(".workspace-orbit").hidden = bgSettings.kind !== "none" || wallpaper.kind !== "none";
                 const layer = this.querySelector<HTMLElement>("[data-sf-bg]");
                 if (layer) {
                     layer.classList.toggle(ANIMATED_BACKGROUND_CLASS_NAME, bgSettings.kind !== "none");
@@ -2470,13 +2439,12 @@ export function defineBrowserWorkspace(): void {
                 }
                 if (bgSettings.kind !== "none") {
                     bgEl.textContent = buildAnimatedBackgroundCss(bgSettings, {
-                        reducedMotion: motionKeyframePolicy(motion, systemReduced) === "static",
+                        reducedMotion: motionKeyframePolicy(motion, reduced) === "static",
                         ...(palette
                             ? { colors: { colorA: palette.swatches.accent, colorB: palette.swatches.accentSoft } }
                             : {}),
                     });
                 } else {
-                    const wallpaper = parseWallpaperSetting(this.toolkitReadJson(WALLPAPER_SETTING_KEY));
                     if (wallpaper.kind === "preset" && layer) {
                         layer.style.background = getWallpaperPreset((wallpaper as { id?: unknown }).id)?.cssBackground ?? "";
                         bgEl.textContent = "";
@@ -2501,7 +2469,11 @@ export function defineBrowserWorkspace(): void {
                 if (greeting) {
                     greeting.hidden = !settings.showGreeting;
                     if (settings.showGreeting) {
-                        greeting.textContent = greetingForHour(now.getHours(), settings.greetingName);
+                        const hour = now.getHours();
+                        const hello = hour < 12 ? "おはようございます" : hour < 18 ? "こんにちは" : "こんばんは";
+                        greeting.textContent = this.isJapanese()
+                            ? (settings.greetingName ? `${hello}、${settings.greetingName}` : hello)
+                            : greetingForHour(hour, settings.greetingName);
                     }
                 }
                 const clock = this.querySelector<HTMLElement>("[data-newtab-clock]");
@@ -2514,7 +2486,7 @@ export function defineBrowserWorkspace(): void {
                     date.hidden = !settings.showDate;
                     if (settings.showDate) {
                         try {
-                            date.textContent = now.toLocaleDateString(undefined, {
+                            date.textContent = now.toLocaleDateString(this.isJapanese() ? "ja-JP" : "en-US", {
                                 weekday: "long", month: "long", day: "numeric",
                             });
                         } catch {
@@ -4020,6 +3992,12 @@ export function defineBrowserWorkspace(): void {
             return formatCombo(this.keymapOverrides["last-active-tab"] ?? LAST_ACTIVE_TAB_COMBO, this.keymapPlatform());
         }
 
+        private updateCommandHint(): void {
+            const combo = resolveKeymap(this.keymapOverrides)["command-palette"];
+            const hint = formatCombo(combo, this.keymapPlatform());
+            for (const key of this.querySelectorAll("[data-command-key]")) key.textContent = hint;
+        }
+
         /** Capture the next key combination in a shortcut input and rebind it. */
         private captureKeymapShortcut(event: KeyboardEvent, input: HTMLInputElement): void {
             event.preventDefault();
@@ -4044,6 +4022,7 @@ export function defineBrowserWorkspace(): void {
                 return;
             }
             this.keymapOverrides = result.overrides;
+            this.updateCommandHint();
             this.saveToolkitStores();
             this.renderToolkit();
             this.status(`Shortcut updated: ${formatCombo(resolveKeymap(this.keymapOverrides)[id] ?? "", platform)}`);
@@ -4087,10 +4066,7 @@ export function defineBrowserWorkspace(): void {
             switch (id) {
                 case "command-palette": this.openCommandPalette(); break;
                 case "devtools": this.toggleDevTools(); break;
-                case "new-tab":
-                    this.newTab();
-                    this.element<HTMLInputElement>("[data-address]").focus();
-                    break;
+                case "new-tab": this.openNewTab(); break;
                 case "close-tab":
                     if (activeTab) this.closeTabById(activeTab.id);
                     break;
@@ -4114,6 +4090,7 @@ export function defineBrowserWorkspace(): void {
         }
 
         private handleWorkspaceKeydown(event: KeyboardEvent): void {
+            if (this.querySelector(".workspace-shortcut-dialog[open]")) return;
             const mod = event.ctrlKey || event.metaKey;
             const key = event.key.toLowerCase();
             const rawTarget = event.target as (Element | null);
@@ -4149,8 +4126,7 @@ export function defineBrowserWorkspace(): void {
                 this.toggleCloak();
             } else if (mod && !event.shiftKey && key === "t") {
                 event.preventDefault();
-                this.newTab();
-                this.element<HTMLInputElement>("[data-address]").focus();
+                this.openNewTab();
             } else if (mod && !event.shiftKey && key === "w") {
                 event.preventDefault();
                 const activeTab = this.active();
@@ -9137,6 +9113,58 @@ export function defineBrowserWorkspace(): void {
             this.highlightFindMatches();
         }
 
+        // Both fields support local matches. Only the toolbar requests remote
+        // completions; typing into the new-tab search stays local until submit.
+        private bindSearch(form: HTMLFormElement, signal: AbortSignal): void {
+            const input = form.querySelector("input")!;
+            const list = form.querySelector<HTMLElement>('[role="listbox"]');
+            const toolbar = input.hasAttribute("data-address");
+            const suggest = () => {
+                this.hideOmniboxSuggestions();
+                if (!list || (!toolbar && !input.value.trim())) return;
+                this.suggestionTarget = { input, list };
+                this.renderOmniboxSuggestions(input.value, toolbar);
+            };
+            form.addEventListener("submit", (event) => {
+                event.preventDefault();
+                const selected = this.suggestionTarget?.input === input && this.omniboxItems[this.omniboxIndex];
+                if (selected) return this.activateOmniboxSuggestion(selected);
+                this.hideOmniboxSuggestions();
+                if (input.value.trim()) void this.navigate(input.value);
+            }, { signal });
+            input.addEventListener("focus", () => {
+                if (!toolbar || !input.value.trim()) suggest();
+            }, { signal });
+            input.addEventListener("input", suggest, { signal });
+            input.addEventListener("keydown", (event) => {
+                if (event.isComposing || this.suggestionTarget?.input !== input) return;
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.hideOmniboxSuggestions();
+                    return;
+                }
+                const count = this.omniboxItems.length;
+                if (!count || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+                event.preventDefault();
+                this.omniboxIndex = event.key === "ArrowDown" ? (this.omniboxIndex + 1) % count
+                    : this.omniboxIndex <= 0 ? count - 1 : this.omniboxIndex - 1;
+                this.highlightOmniboxSelection();
+            }, { signal });
+            input.addEventListener("blur", () => {
+                if (this.suggestionTarget?.input === input) this.hideOmniboxSuggestions();
+            }, { signal });
+            const activate = (event: MouseEvent) => {
+                const row = (event.target as Element).closest<HTMLElement>("[data-omnibox-index]");
+                if (!row || this.suggestionTarget?.input !== input) return;
+                event.preventDefault();
+                const item = this.omniboxItems[Number(row.dataset.omniboxIndex)];
+                if (item) this.activateOmniboxSuggestion(item);
+            };
+            list?.addEventListener("mousedown", activate, { signal });
+            list?.addEventListener("click", activate, { signal });
+        }
+
         private hideOmniboxSuggestions(): void {
             this.omniboxRemoteGeneration++;
             if (this.omniboxRemoteTimer) {
@@ -9145,18 +9173,27 @@ export function defineBrowserWorkspace(): void {
             }
             this.omniboxItems = [];
             this.omniboxIndex = -1;
-            const list = this.querySelector<HTMLElement>("[data-omnibox-list]");
-            if (list) {
+            if (this.suggestionTarget) {
+                const { input, list } = this.suggestionTarget;
+                input.setAttribute("aria-expanded", "false");
+                input.removeAttribute("aria-activedescendant");
                 list.hidden = true;
                 list.replaceChildren();
+                this.suggestionTarget = undefined;
             }
         }
 
         private highlightOmniboxSelection(): void {
-            const list = this.querySelector<HTMLElement>("[data-omnibox-list]");
-            if (!list) return;
-            for (const btn of Array.from(list.querySelectorAll<HTMLElement>("[data-omnibox-index]"))) {
-                btn.classList.toggle("is-selected", Number(btn.dataset.omniboxIndex) === this.omniboxIndex);
+            if (!this.suggestionTarget) return;
+            const { list, input } = this.suggestionTarget;
+            for (const option of list.querySelectorAll<HTMLElement>("[data-omnibox-index]")) {
+                const selected = Number(option.dataset.omniboxIndex) === this.omniboxIndex;
+                option.classList.toggle("is-selected", selected);
+                option.setAttribute("aria-selected", String(selected));
+                if (selected) {
+                    input.setAttribute("aria-activedescendant", option.id);
+                    option.scrollIntoView?.({ block: "nearest" });
+                }
             }
         }
 
@@ -9170,9 +9207,7 @@ export function defineBrowserWorkspace(): void {
             void this.navigate(item.value);
         }
 
-        private renderOmniboxSuggestions(rawInput: string): void {
-            const list = this.querySelector<HTMLElement>("[data-omnibox-list]");
-            if (!list) return;
+        private renderOmniboxSuggestions(rawInput: string, remote: boolean): void {
             const q = rawInput.trim().toLocaleLowerCase();
             const items: OmniboxSuggestion[] = [];
             const seenValues = new Set<string>();
@@ -9235,19 +9270,16 @@ export function defineBrowserWorkspace(): void {
 
             this.omniboxItems = items;
             this.omniboxIndex = -1;
-            if (!items.length) {
-                this.hideOmniboxSuggestions();
-                if (q) this.scheduleRemoteOmniboxSuggestions(rawInput.trim());
-                return;
-            }
-            this.renderOmniboxList();
-            if (q) this.scheduleRemoteOmniboxSuggestions(rawInput.trim());
+            if (items.length) this.renderOmniboxList();
+            if (remote && q) this.scheduleRemoteOmniboxSuggestions(rawInput.trim());
         }
 
         private renderOmniboxList(): void {
-            const list = this.querySelector<HTMLElement>("[data-omnibox-list]");
-            if (!list) return;
-            const badges: Record<OmniboxSuggestion["kind"], string> = {
+            if (!this.suggestionTarget) return;
+            const { list, input } = this.suggestionTarget;
+            const badges: Record<OmniboxSuggestion["kind"], string> = this.isJapanese() ? {
+                tab: "タブに移動", sf: "Superfission", bookmark: "ブックマーク", history: "履歴", shortcut: "サイト", search: "検索",
+            } : {
                 tab: "Switch to tab",
                 sf: "Superfission",
                 bookmark: "Bookmark",
@@ -9257,27 +9289,27 @@ export function defineBrowserWorkspace(): void {
             };
             const fragment = document.createDocumentFragment();
             this.omniboxItems.forEach((item, index) => {
-                const li = document.createElement("li");
-                li.setAttribute("role", "option");
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "workspace-omnibox-item";
-                btn.dataset.omniboxIndex = String(index);
+                const option = document.createElement("li");
+                option.id = `${list.id}-${index}`;
+                option.setAttribute("role", "option");
+                option.className = "workspace-omnibox-item";
+                option.dataset.omniboxIndex = String(index);
                 const kind = document.createElement("span");
                 kind.className = "workspace-omnibox-kind";
-                kind.textContent = badges[item.kind];
+                kind.append(badges[item.kind]);
                 const text = document.createElement("span");
                 text.className = "workspace-omnibox-text";
-                text.textContent = item.label;
+                text.append(item.label);
                 const sub = document.createElement("span");
                 sub.className = "workspace-omnibox-sub";
-                sub.textContent = item.sub;
-                btn.append(kind, text, sub);
-                li.append(btn);
-                fragment.append(li);
+                sub.append(item.sub);
+                option.append(kind, text, sub);
+                fragment.append(option);
             });
             list.replaceChildren(fragment);
             list.hidden = false;
+            input.setAttribute("aria-expanded", "true");
+            this.highlightOmniboxSelection();
         }
 
         private scheduleRemoteOmniboxSuggestions(query: string): void {
@@ -10323,9 +10355,10 @@ export function defineBrowserWorkspace(): void {
         private closeLibrary(): void {
             this.element("[data-library]").hidden = true;
             this.libraryExpanded();
-            const compact = window.matchMedia?.("(max-width: 480px)").matches;
-            const fallback = this.library === "downloads" || this.library === "reading" || (compact && this.library === "history") ? "bookmarks" : this.library;
-            this.querySelector<HTMLElement>(`[data-action="${fallback}"]`)?.focus();
+            const fallback = this.library === "history" ? "history" : "bookmarks";
+            const button = this.querySelector<HTMLElement>(`[data-action="${fallback}"]`);
+            button?.focus();
+            if (document.activeElement !== button) this.querySelector<HTMLElement>(".workspace-menu summary")?.focus();
         }
 
         private libraryExpanded(): void {
@@ -10690,6 +10723,7 @@ export function defineBrowserWorkspace(): void {
                 }
             }
             this.keymapOverrides = parseKeymap(this.toolkitRead(KEYMAP_OVERRIDES_KEY));
+            this.updateCommandHint();
             this.feedSubscriptions = parseSubscriptions(this.toolkitRead(FEEDS_SUBS_KEY));
             this.feedReadState = parseFeedReadState(this.toolkitRead(FEEDS_STATE_KEY));
             this.feedItems = {};
@@ -10939,7 +10973,7 @@ export function defineBrowserWorkspace(): void {
                 return;
             }
             switch (value) {
-                case "new-tab": this.newTab(); this.element<HTMLInputElement>("[data-address]").focus(); break;
+                case "new-tab": this.openNewTab(); break;
                 case "close-tab": if (tab) this.closeTabById(tab.id); break;
                 case "reopen-tab": this.reopenClosedTab(); break;
                 case "last-active-tab": this.switchToLastActiveTab(); break;
@@ -11307,7 +11341,7 @@ export function defineBrowserWorkspace(): void {
                 case "scroll-bottom": this.scrollActiveFrame("bottom"); break;
                 case "back": this.traverseNav(tab, "back"); break;
                 case "forward": this.traverseNav(tab, "forward"); break;
-                case "new-tab": this.newTab(); this.element<HTMLInputElement>("[data-address]").focus(); break;
+                case "new-tab": this.openNewTab(); break;
                 case "reopen-tab": this.reopenClosedTab(); break;
                 case "reload": this.reloadTab(tab); break;
                 case "close-tab": if (tab) this.closeTabById(tab.id); break;
@@ -12113,10 +12147,12 @@ export function defineBrowserWorkspace(): void {
                     break;
                 case "tk-km-reset":
                     this.keymapOverrides = resetKeyBinding(this.keymapOverrides, target.dataset.id ?? "");
+                    this.updateCommandHint();
                     rerender();
                     break;
                 case "tk-km-reset-all":
                     this.keymapOverrides = {};
+                    this.updateCommandHint();
                     rerender();
                     this.status("Keyboard shortcuts reset to defaults.");
                     break;
@@ -13373,8 +13409,7 @@ export function defineBrowserWorkspace(): void {
                 return;
             }
             if (action === "new-tab") {
-                this.newTab();
-                this.element<HTMLInputElement>("[data-address]").focus();
+                this.openNewTab();
             } else if (action === "close-split") {
                 this.closeSplit();
             } else if (action === "toggle-tab-group") {
@@ -13458,6 +13493,8 @@ export function defineBrowserWorkspace(): void {
             else if (action === "translate-page") this.translateTab(tab);
             else if (action === "open-shortcuts-pop") this.openShortcutsPopover();
             else if (action === "close-shortcuts-pop") this.closeShortcutsPopover();
+            else if (action === "add-shortcut") this.element<HTMLDialogElement>(".workspace-shortcut-dialog").showModal();
+            else if (action === "cancel-shortcut") this.element<HTMLDialogElement>(".workspace-shortcut-dialog").close();
             else if (action === "remove-shortcut" && target.dataset.url) this.removeCustomShortcut(target.dataset.url);
             else if (action === "print-page") this.printActiveTab();
             else if (action === "reader") this.openReader();

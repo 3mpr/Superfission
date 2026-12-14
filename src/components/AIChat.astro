@@ -1,4 +1,5 @@
 ---
+import { Icon } from "astro-icon/components";
 import { AI_PARTNER, partnerBrowserUrl } from "../utils/aiPartner";
 
 interface Props {
@@ -18,56 +19,68 @@ const agentInputTitle = isJp
 <nebula-ai-chat class="ai-chat">
     <div class="ai-shell">
         <header class="ai-topbar">
-            <span class="ai-model-pill" data-model-pill title="Active model">No model</span>
-            <div class="ai-topbar-right">
-                <label class="ai-agent-toggle" title={agentToggleTitle}><input type="checkbox" data-agent-mode aria-describedby="ai-agent-mode-hint" title={agentInputTitle} /> Agent</label>
-                <button type="button" class="ai-icon-btn" data-action="new-chat" aria-label="New chat" title="New chat">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                </button>
-            </div>
+            <h1><Icon name="ph:chat-circle-dots-duotone" size="24" aria-hidden="true" /> AI Chat</h1>
+            <label class="ai-agent-toggle" title={agentToggleTitle}><input type="checkbox" data-agent-mode aria-describedby="ai-agent-mode-hint" title={agentInputTitle} /> Agent</label>
+            <button type="button" class="ai-btn" data-action="new-chat" aria-label="New chat" title="New chat">
+                <Icon name="ph:note-pencil" size="16" aria-hidden="true" /> New chat
+            </button>
         </header>
-        <p id="ai-agent-mode-hint" class="ai-agent-hint">Agent actions need your approval before they run in the tab.</p>
+        <p id="ai-agent-mode-hint" class="ai-agent-hint">{agentInputTitle}</p>
 
-        <details class="ai-connection" data-connection-details>
-            <summary>Connection <span class="ai-muted">· {AI_PARTNER.name} or any OpenAI-compatible endpoint · key stays in memory</span></summary>
+        <details class="ai-connection" data-connection-details open>
+            <summary>
+                <Icon name="ph:sliders-horizontal" size="20" aria-hidden="true" />
+                Connection
+                <span class="ai-next-key">Add an API key</span>
+                <span class="ai-next-model">Choose a model</span>
+                <span class="ai-model-pill" data-model-pill title="Active model">No model</span>
+                <Icon name="ph:caret-down-bold" size="16" aria-hidden="true" />
+            </summary>
             <div class="ai-connection-body">
                 <div class="ai-field-grid">
-                    <label class="ai-field" for="ai-base-url">
-                        <span>API base URL</span>
-                        <input id="ai-base-url" data-base-url type="url" value={AI_PARTNER.apiBase} maxlength="4096" required autocomplete="off" spellcheck="false" aria-describedby="ai-base-hint" />
-                    </label>
-                    <small id="ai-base-hint">Use crax-gpt or another OpenAI-compatible HTTPS endpoint, including its /v1 path.</small>
-
-                    <label class="ai-field" for="ai-api-key">
-                        <span>API key</span>
-                        <input id="ai-api-key" data-api-key type="password" placeholder="Paste your API key" maxlength="8192" required autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="ai-key-hint" />
-                    </label>
-                    <small id="ai-key-hint">Kept in memory for this page only. Never added to links or saved to browser storage.</small>
-
-                    <label class="ai-field" for="ai-model">
-                        <span>Model</span>
-                        <input id="ai-model" data-model type="text" list="ai-models" placeholder="Load models or enter a model ID" maxlength="256" required autocomplete="off" spellcheck="false" />
-                    </label>
-                    <datalist id="ai-models" data-models></datalist>
-                    <button type="button" class="ai-btn ai-btn-subtle ai-full-width" data-action="load-models">Load models</button>
-                    <label class="ai-remember"><input type="checkbox" data-remember-ai /> Remember key, settings &amp; chat on this device</label>
-                    <small>Off by default (memory only). When on, they are stored in this browser profile's local storage and restored on reload — anyone with access to this profile can read your key. Turn it off to erase them.</small>
+                    <div class="ai-field">
+                        <label for="ai-base-url">API base URL</label>
+                        <input class="sf-input" id="ai-base-url" data-base-url type="url" value={AI_PARTNER.apiBase} maxlength="4096" required autocomplete="off" spellcheck="false" aria-describedby="ai-base-hint" />
+                        <small id="ai-base-hint">Use {AI_PARTNER.name} or any OpenAI-compatible endpoint with HTTPS and a /v1 path.</small>
+                    </div>
+                    <div class="ai-field">
+                        <label for="ai-api-key">API key</label>
+                        <input class="sf-input" id="ai-api-key" data-api-key type="password" placeholder="Paste your API key" maxlength="8192" required autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="ai-key-hint" />
+                        <small class="ai-partner-line">
+                            Free API keys at <a href={partnerBrowserUrl(lang)} data-partner-link aria-describedby="ai-partner-hint">{AI_PARTNER.name}<Icon name="ph:arrow-up-right-bold" size="12" aria-hidden="true" /></a>.
+                            <span id="ai-partner-hint">Sign up and link Discord. Provider limits apply.</span>
+                        </small>
+                    </div>
                 </div>
-                <p class="ai-partner-line">
-                    Free API keys at <a href={partnerBrowserUrl(lang)} data-partner-link aria-describedby="ai-partner-hint">{AI_PARTNER.name} ↗</a>
-                    <span id="ai-partner-hint" class="ai-muted">— create an account and link Discord to unlock keys. Availability and limits are set by the provider.</span>
-                </p>
-                <p class="ai-privacy">Model lists and messages are sent through Wisp to the API provider you choose, avoiding browser CORS restrictions. Only use providers and Wisp servers you trust.</p>
+                <div class="ai-field">
+                    <label for="ai-model">Model</label>
+                    <div class="ai-model-row">
+                        <input class="sf-input" id="ai-model" data-model type="text" list="ai-models" placeholder="Choose or enter a model ID" maxlength="256" required autocomplete="off" spellcheck="false" />
+                        <datalist id="ai-models" data-models></datalist>
+                        <button type="button" class="ai-btn ai-load" data-action="load-models">
+                            <Icon name="ph:arrows-clockwise" size="16" aria-hidden="true" /> Load models
+                        </button>
+                        <button type="button" class="ai-btn ai-btn-primary ai-done" data-chat-done>
+                            Go to chat <Icon name="ph:arrow-right-bold" size="16" aria-hidden="true" />
+                        </button>
+                    </div>
+                </div>
+                <div class="ai-field">
+                    <label class="ai-remember"><input type="checkbox" data-remember-ai aria-describedby="ai-key-hint" /> Remember key, settings &amp; chat on this device</label>
+                    <small id="ai-key-hint">Memory only by default. Anyone using this browser profile can read a locally saved key. Turn off Remember to erase saved data.</small>
+                </div>
+                <small>Requests go to your provider through Wisp. Only use providers and Wisp servers you trust.</small>
             </div>
         </details>
 
         <section class="ai-conversation" aria-label="Conversation">
             <div class="ai-thread" data-thread role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions text" aria-busy="false" tabindex="0"></div>
             <div class="ai-empty" data-empty>
-                <p class="ai-empty-mark" aria-hidden="true">✦</p>
-                <h1 class="ai-empty-title">What can I help with?</h1>
-                <p class="ai-empty-sub">Ask anything, or switch on Agent to let the model work in this tab — with your approval first.</p>
+                <span class="sf-empty-icon" aria-hidden="true"><Icon name="ph:sparkle-duotone" size="32" /></span>
+                <h2 class="ai-empty-title">What can I help with?</h2>
+                <p class="ai-empty-sub">Ask a question or paste text to summarize.</p>
             </div>
+            <p class="ai-status" data-status role="status" aria-live="polite" aria-atomic="true">Ready when you are. Add an API key and choose a model.</p>
             <div class="ai-agent-live" data-agent-live hidden aria-live="polite"></div>
             <div class="ai-agent-approval" data-agent-approval hidden role="alertdialog" aria-labelledby="ai-agent-approval-title">
                 <p id="ai-agent-approval-title">Approval needed</p>
@@ -91,15 +104,14 @@ const agentInputTitle = isJp
                         <small id="ai-message-hint">Enter to send · Shift+Enter for new line</small>
                         <div class="ai-composer-actions">
                             <button type="button" class="ai-btn ai-btn-subtle" data-action="stop" hidden>Stop</button>
-                            <button type="submit" class="ai-send" data-send aria-label="Send message" title="Send">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+                            <button type="submit" class="ai-btn ai-btn-primary ai-send" data-send aria-label="Send message" title="Send">
+                                <Icon name="ph:arrow-up-bold" size="20" aria-hidden="true" />
                             </button>
                         </div>
                     </div>
                 </div>
-                <p class="ai-disclaimer">Superfission does not save chats; providers may retain requests. AI responses can be inaccurate.</p>
+                <p class="ai-disclaimer">By default, Superfission does not save chats; providers may retain requests. AI can make mistakes.</p>
             </form>
-            <p class="ai-status" data-status role="status" aria-live="polite" aria-atomic="true">Ready when you are. Add an API key and choose a model.</p>
         </section>
     </div>
     <noscript>AI chat requires JavaScript and a working Wisp connection.</noscript>
@@ -108,123 +120,132 @@ const agentInputTitle = isJp
 <script>
     import { defineAIChat } from "../utils/aiChatWorkspace";
     defineAIChat();
+
+    function initChatSetup() {
+        for (const panel of document.querySelectorAll<HTMLDetailsElement>("nebula-ai-chat [data-connection-details]")) {
+            // Restored chats can skip setup. Closing the panel never sends a draft.
+            panel.open = panel.querySelector("input:invalid") !== null;
+            panel.querySelector("[data-chat-done]")?.addEventListener("click", () => {
+                panel.open = false;
+                panel.closest("nebula-ai-chat")?.querySelector<HTMLTextAreaElement>("[data-message]")?.focus();
+            });
+        }
+    }
+    initChatSetup();
+    document.addEventListener("astro:after-swap", initChatSetup);
 </script>
 
 <style>
     .ai-chat {
+        --ai-accent: var(--sf-accent, var(--navbar-text-color));
+        --ai-header: var(--chrome-header-height, 4rem);
         display: block;
+        container-type: size;
         box-sizing: border-box;
-        height: calc(100dvh - 4rem);
-        color: var(--input-text-color);
-        font-family: var(--font-family), Roboto, system-ui, sans-serif;
+        margin-top: var(--ai-header);
+        height: calc(100dvh - var(--ai-header));
+        color: var(--navbar-link-color);
+        font-family: var(--sf-font-family, var(--font-family)), system-ui, sans-serif;
+        font-size: calc(0.875rem * var(--sf-font-scale, 1));
+        line-height: var(--sf-line-height, 1.5);
         background: var(--background-primary);
     }
-    .ai-shell { display: flex; flex-direction: column; width: 100%; max-width: 52rem; height: 100%; margin-inline: auto; padding-inline: 16px; box-sizing: border-box; }
+    :global(.nebula-embedded) .ai-chat, :global(nebula-browser) .ai-chat { --ai-header: 0px; }
+    .ai-shell { display: flex; flex-direction: column; max-width: 50rem; height: 100%; margin-inline: auto; padding: 0 16px max(8px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+    .ai-chat :global([data-icon]) { flex: none; width: 1.25em; height: 1.25em; fill: currentColor; stroke: none; }
     .ai-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-    h1 { margin: 0; }
-    small { display: block; font-size: 11px; line-height: 1.5; opacity: 0.72; }
-    .ai-muted { opacity: 0.65; }
+    small, .ai-agent-hint, .ai-disclaimer, .ai-status { color: var(--sf-muted); font-size: 0.875em; line-height: 1.5; }
+    .ai-chat :focus-visible { outline: 2px solid var(--ai-accent); outline-offset: 2px; }
 
-    /* Top bar: ChatGPT keeps this to a model label and a couple of icon actions. */
-    .ai-topbar { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
-    .ai-topbar-right { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
-    .ai-model-pill { flex: 0 1 auto; min-width: 0; max-width: 42ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; padding: 6px 10px; border-radius: 10px; color: var(--input-text-color); }
-    .ai-model-pill:hover { background: color-mix(in srgb, var(--input-background-color) 60%, transparent); }
-    .ai-agent-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-    .ai-agent-toggle:hover { background: color-mix(in srgb, var(--input-background-color) 60%, transparent); }
-    .ai-agent-toggle input { width: auto; min-width: auto; padding: 0; margin: 0; accent-color: var(--navbar-link-color); cursor: pointer; }
-    .ai-agent-hint { padding: 0 16px 6px; font-size: 11px; opacity: 0.55; }
-    .ai-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--input-text-color); cursor: pointer; }
-    .ai-icon-btn:hover { background: color-mix(in srgb, var(--input-background-color) 60%, transparent); }
-    .ai-icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+    .ai-topbar, h1, .ai-agent-toggle, .ai-remember, .ai-connection summary, .ai-model-row { display: flex; align-items: center; gap: 8px; }
+    .ai-topbar { flex: none; flex-wrap: wrap; padding-block: 12px; }
+    h1 { margin: 0 auto 0 0; font-size: 1.25em; font-weight: 650; }
+    h1 :global(svg), .ai-connection summary :global(svg:first-child), .sf-empty-icon { color: var(--ai-accent); }
+    label, .ai-btn { font-size: 0.9375em; font-weight: 600; }
+    .ai-agent-toggle, .ai-remember { cursor: pointer; min-height: 32px; }
+    .ai-agent-toggle { padding: 4px 8px; border-radius: var(--sf-radius-control); }
+    .ai-agent-toggle:has(:checked) { background: var(--sf-accent-soft); color: var(--ai-accent); }
+    input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ai-accent); cursor: pointer; }
+    .ai-agent-hint { margin: 0 0 8px; }
+    .ai-topbar:not(:has(:checked)) + .ai-agent-hint { display: none; }
 
-    /* Connection: a quiet collapsible strip, not a sidebar card. */
-    .ai-connection { margin: 0 16px 8px; border: 1px solid color-mix(in srgb, var(--border-color) 50%, transparent); border-radius: 12px; }
-    .ai-connection[open] { background: color-mix(in srgb, var(--input-background-color) 35%, transparent); }
-    .ai-connection summary { padding: 8px 12px; cursor: pointer; font-size: 12px; font-weight: 600; list-style-position: inside; border-radius: 12px; }
-    .ai-connection summary:hover { background: color-mix(in srgb, var(--input-background-color) 45%, transparent); }
-    .ai-connection summary:focus-visible { outline: 2px solid var(--navbar-link-color); outline-offset: -2px; }
-    .ai-connection-body { padding: 4px 12px 12px; }
-    .ai-field-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; max-width: 44rem; }
-    .ai-field { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
-    .ai-field-grid small { grid-column: auto; align-self: auto; }
-    .ai-remember { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .ai-remember input { width: auto; min-width: auto; padding: 0; margin: 0; accent-color: var(--navbar-link-color); cursor: pointer; }
-    .ai-partner-line, .ai-privacy { margin-top: 10px; font-size: 12px; line-height: 1.55; }
-    .ai-partner-line { margin-bottom: 0; }
-    .ai-partner-line a { color: var(--navbar-link-color); font-weight: 600; }
-    .ai-privacy { opacity: 0.72; margin-bottom: 0; }
+    .ai-connection { flex: none; background: var(--sf-surface); border: 1px solid var(--sf-border-subtle); border-radius: var(--sf-radius-card); }
+    .ai-connection summary { min-height: 48px; padding: 8px 16px; cursor: pointer; list-style: none; border-radius: inherit; font-weight: 600; }
+    .ai-connection summary::-webkit-details-marker { display: none; }
+    .ai-connection[open] summary :global(svg:last-child) { transform: rotate(180deg); }
+    .ai-connection summary span { margin-left: auto; min-width: 0; font-size: 0.9375em; font-weight: 500; }
+    .ai-model-pill { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sf-muted); }
+    .ai-next-key, .ai-next-model { display: none; color: var(--ai-accent); }
+    .ai-connection:has(:placeholder-shown) .ai-model-pill { display: none; }
+    .ai-connection:has([data-api-key]:placeholder-shown) .ai-next-key,
+    .ai-connection:has([data-api-key]:valid, [data-api-key]:disabled):has([data-model]:placeholder-shown) .ai-next-model { display: inline; }
+    .ai-connection-body, .ai-field-grid, .ai-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; align-content: start; }
+    .ai-connection-body { padding: 16px; border-top: 1px solid var(--sf-border-subtle); }
+    .ai-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ai-field { gap: 4px; }
+    .ai-field .sf-input { min-width: 0; min-height: 40px; padding: 8px 12px; border-color: var(--input-border-color); }
+    .ai-partner-line a { display: inline-flex; align-items: center; color: var(--ai-accent); text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
+    .ai-model-row { flex-wrap: wrap; }
+    .ai-model-row .sf-input { flex: 1 1 14rem; }
+    .ai-model-row .ai-btn { min-height: 40px; }
+    .ai-connection:has(input:invalid, input:disabled) .ai-done { display: none; }
 
-    .ai-conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-
-    /* Conversation column: centered like ChatGPT, 48rem readable measure. */
-    .ai-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px max(16px, calc((100% - 48rem) / 2)) 12px; }
+    .ai-conversation { display: flex; flex-direction: column; flex: 1 0 0; min-height: 0; }
+    .ai-thread { flex: 1; min-height: 8rem; overflow-y: auto; padding: 16px 4px; }
     .ai-thread:empty { display: none; }
-    .ai-thread:focus-visible { outline: 2px solid var(--navbar-link-color); outline-offset: -2px; }
-    .ai-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
-    .ai-empty-mark { margin: 0 0 10px; font-size: 26px; color: var(--navbar-link-color); }
-    .ai-empty-title { font-size: clamp(22px, 3vw, 30px); font-weight: 600; letter-spacing: -0.02em; }
-    .ai-empty-sub { max-width: 34rem; margin: 8px 0 0; font-size: 13px; line-height: 1.6; opacity: 0.6; }
-    .ai-empty[hidden] { display: none; }
+    .ai-thread:focus-visible { outline-offset: -2px; }
+    .ai-empty { flex: 1; display: grid; align-content: center; gap: 8px; text-align: center; padding-block: 24px; }
+    .ai-empty-title { font-size: clamp(1.25rem, 4cqi, 1.75rem); font-weight: 600; letter-spacing: -0.02em; }
+    .ai-empty-sub { color: var(--sf-muted); }
+    .ai-empty[hidden], .ai-connection[open] + .ai-conversation .ai-empty, .ai-thread[aria-busy="true"] + .ai-empty { display: none; }
 
-    .ai-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent); border-radius: 8px; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; background: transparent; color: var(--input-text-color); transition: background-color 120ms ease, border-color 120ms ease; }
-    .ai-btn:hover { background: color-mix(in srgb, var(--input-background-color) 70%, transparent); }
-    .ai-btn:disabled { opacity: 0.5; cursor: wait; }
+    .ai-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--sf-border-subtle); border-radius: var(--sf-radius-control); cursor: pointer; background: var(--sf-field-bg); color: inherit; }
+    .ai-btn:hover, .ai-agent-toggle:hover, .ai-connection summary:hover { background: var(--sf-surface-raised); border-color: var(--ai-accent); }
     .ai-btn[hidden] { display: none; }
-    .ai-btn-primary { background: var(--navbar-link-color); border-color: var(--navbar-link-color); color: var(--background-primary); }
-    .ai-btn-primary:hover { background: var(--navbar-link-color); filter: brightness(1.1); }
-    .ai-btn-subtle { background: var(--input-background-color); }
-    .ai-full-width { width: 100%; margin-top: 4px; }
+    .ai-load { color: var(--ai-accent); background: var(--sf-accent-soft); }
+    .ai-btn-primary { background: var(--ai-accent); border-color: transparent; color: var(--sf-on-accent, var(--background-primary)); }
+    .ai-btn-primary:hover { background: var(--sf-accent-hover, color-mix(in srgb, var(--ai-accent) 88%, var(--background-primary))); }
+    .ai-chat :disabled { opacity: 0.55; cursor: wait; }
 
-    input, textarea { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid color-mix(in srgb, var(--input-border-color) 65%, transparent); border-radius: 8px; padding: 8px 10px; background: var(--input-background-color); color: var(--input-text-color); font: inherit; font-size: 13px; transition: border-color 120ms ease; }
-    input::placeholder, textarea::placeholder { color: inherit; opacity: 0.55; }
-    input:focus-visible, textarea:focus-visible, .ai-btn:focus-visible, .ai-send:focus-visible { outline: 2px solid var(--navbar-link-color); outline-offset: 1px; }
-    .ai-btn:disabled, input:disabled, textarea:disabled { opacity: 0.55; }
-
-    .ai-agent-live { display: grid; gap: 3px; padding: 4px max(16px, calc((100% - 48rem) / 2)); }
+    .ai-agent-live { display: grid; flex: none; gap: 4px; max-height: 24cqh; overflow-y: auto; padding-block: 4px; }
     .ai-agent-live[hidden] { display: none; }
-    .ai-live-step { display: flex; gap: 8px; align-items: baseline; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--input-text-color); opacity: 0.9; overflow-wrap: anywhere; }
-    .ai-live-step .ai-live-mark { flex: 0 0 auto; width: 14px; text-align: center; color: var(--navbar-link-color); }
-    .ai-live-step[data-status="error"] .ai-live-mark { color: #f87171; }
-    .ai-live-step[data-status="denied"] { opacity: 0.6; }
-    .ai-live-stream { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; opacity: 0.65; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 72px; overflow-y: hidden; }
+    .ai-agent-live :global(.ai-live-step), .ai-agent-live :global(.ai-live-stream) { font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .ai-agent-live :global(.ai-live-step) { display: flex; gap: 8px; }
+    .ai-agent-live :global(.ai-live-mark) { color: var(--ai-accent); }
+    .ai-agent-live :global([data-status="error"] .ai-live-mark) { color: var(--sf-danger); }
+    .ai-agent-live :global(.ai-live-stream), .ai-agent-live :global([data-status="denied"]) { color: var(--sf-muted); }
 
-    .ai-agent-approval { display: grid; gap: 8px; margin: 8px max(16px, calc((100% - 48rem) / 2)); padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--navbar-link-color) 55%, transparent); border-left: 3px solid var(--navbar-link-color); border-radius: 12px; background: color-mix(in srgb, var(--input-background-color) 85%, var(--navbar-link-color)); }
+    .ai-agent-approval { display: grid; gap: 8px; margin-block: 8px; padding: 12px; border: 1px solid var(--ai-accent); border-radius: var(--sf-radius-control); background: var(--sf-accent-soft); }
     .ai-agent-approval[hidden] { display: none; }
     .ai-agent-approval > p:first-child { margin: 0; font-size: 13px; font-weight: 650; }
     .ai-agent-approval [data-agent-approval-text] { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
-    .ai-approval-risk { margin: 0; font-size: 11px; opacity: 0.7; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .ai-approval-risk { margin: 0; font-size: 0.9375em; color: var(--sf-muted); }
     .ai-agent-approval-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-    /* Composer: ChatGPT's rounded input tray anchored at the bottom. */
-    .ai-composer { padding: 6px max(16px, calc((100% - 48rem) / 2)) 0; }
-    .ai-composer-box { border: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent); border-radius: 22px; background: var(--input-background-color); padding: 12px 12px 8px 16px; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); transition: border-color 120ms ease, box-shadow 120ms ease; }
-    .ai-composer-box:focus-within { border-color: color-mix(in srgb, var(--navbar-link-color) 55%, var(--border-color)); box-shadow: 0 2px 14px rgb(0 0 0 / 18%); }
-    .ai-attachments { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .ai-composer { flex: none; margin-top: auto; }
+    .ai-composer-box { padding: 12px; border: 1px solid var(--input-border-color); border-radius: var(--sf-radius-card); background: var(--sf-field-bg); }
+    .ai-composer-box:focus-within { border-color: var(--ai-accent); box-shadow: 0 0 0 4px var(--sf-accent-soft); }
+    .ai-attachments, .ai-attachment-thumbs, .ai-attachments :global(.ai-attachment) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .ai-attachments { margin-bottom: 8px; }
     .ai-attachments[hidden] { display: none; }
-    .ai-attachment-label { font-size: 11px; font-weight: 600; }
-    .ai-attachment-thumbs { display: inline-flex; flex-wrap: wrap; gap: 10px; }
-    .ai-attachment { display: inline-flex; align-items: center; gap: 6px; }
-    .ai-attachment-thumb { height: 48px; width: auto; max-width: 140px; border-radius: 8px; border: 1px solid var(--border-color); object-fit: cover; }
-    .ai-attachment-remove { min-height: 28px; }
-    textarea { display: block; resize: none; min-height: 44px; max-height: 280px; padding: 2px 0; border: 0; border-radius: 0; background: transparent; font-size: 14px; line-height: 1.55; }
-    textarea:focus-visible { outline: 0; }
-    .ai-composer-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+    .ai-attachment-label { font-size: 0.9375em; font-weight: 600; }
+    .ai-attachments :global(.ai-attachment-thumb) { height: 48px; max-width: 136px; border-radius: 8px; object-fit: contain; }
+    .ai-attachments :global(.ai-attachment-remove) { min-height: 32px; padding: 4px 8px; color: var(--ai-accent); }
+    textarea { display: block; width: 100%; resize: none; min-height: 44px; max-height: min(280px, 28cqh); padding: 0; border: 0; background: transparent; color: var(--input-text-color); font: inherit; }
+    .ai-composer textarea:focus-visible { outline: 0; }
+    .ai-composer-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
     .ai-composer-bar small { flex: 1; min-width: 0; }
     .ai-composer-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .ai-send { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--navbar-link-color); color: var(--background-primary); cursor: pointer; }
-    .ai-send:hover { filter: brightness(1.1); }
-    .ai-send:disabled { opacity: 0.45; cursor: wait; }
-    .ai-send svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-    .ai-disclaimer { margin: 6px 0 0; text-align: center; font-size: 10.5px; opacity: 0.5; }
+    .ai-send { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 16px; }
+    .ai-disclaimer { margin: 8px 0 0; text-align: center; }
 
-    .ai-status { min-height: 16px; margin: 0; padding: 4px max(16px, calc((100% - 48rem) / 2)) 8px; font-size: 11px; opacity: 0.8; overflow-wrap: anywhere; }
-    .ai-status[data-error="true"] { color: #f87171; opacity: 1; }
+    .ai-status { flex: none; padding: 8px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .ai-status[data-error="true"] { color: var(--sf-danger); }
 
     /* Transcript: user turns are bubbles on the right; assistant turns are plain full-width text. */
-    .ai-thread :global(.ai-message) { margin: 0 0 18px; padding: 0; border: 0; }
+    .ai-thread :global(.ai-message) { margin: 0 0 16px; padding: 0; border: 0; }
     .ai-thread :global(.ai-message-label) { display: block; margin-bottom: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.5; }
-    .ai-thread :global(.ai-message-user) { width: fit-content; max-width: min(78%, 40rem); margin-left: auto; padding: 10px 16px; border-radius: 20px; background: color-mix(in srgb, var(--input-background-color) 88%, var(--input-text-color)); }
+    .ai-thread :global(.ai-message-user) { width: fit-content; max-width: min(88%, 40rem); margin-left: auto; padding: 8px 16px; border-radius: var(--sf-radius-card); background: var(--sf-accent-soft); }
     .ai-thread :global(.ai-message-user .ai-message-label) { display: none; }
     .ai-thread :global(.ai-message-assistant) { max-width: 100%; }
     .ai-thread :global(.ai-message-assistant .ai-message-label) { display: none; }
@@ -232,13 +253,12 @@ const agentInputTitle = isJp
     .ai-thread :global(.ai-message-tool .ai-message-label) { margin-bottom: 3px; }
     .ai-thread :global(.ai-message-images) { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
     .ai-thread :global(.ai-message-thumb) { max-height: 140px; max-width: 100%; border-radius: 8px; border: 1px solid var(--border-color); object-fit: contain; background: var(--background-primary); }
-    .ai-thread :global(.ai-message-content) { margin: 0; font-size: 13.5px; line-height: 1.68; overflow-wrap: anywhere; }
-    .ai-thread :global(.ai-message-user .ai-message-content) { font-size: 14px; }
+    .ai-thread :global(.ai-message-content) { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
     .ai-thread :global(.ai-message-tool .ai-message-content) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; opacity: 0.8; white-space: pre-wrap; max-height: 220px; overflow-y: auto; }
     .ai-thread :global(.ai-message-content p) { margin: 0 0 8px; }
     .ai-thread :global(.ai-message-content p:last-child), .ai-thread :global(.ai-message-content ul:last-child), .ai-thread :global(.ai-message-content ol:last-child) { margin-bottom: 0; }
     .ai-thread :global(.ai-message-content ul), .ai-thread :global(.ai-message-content ol) { margin: 0 0 8px; padding-left: 20px; }
-    .ai-thread :global(.ai-message-content a) { color: var(--navbar-link-color); }
+    .ai-thread :global(.ai-message-content a) { color: var(--ai-accent); text-decoration: underline; }
     .ai-thread :global(.ai-message-content blockquote) { margin: 0 0 8px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--border-color) 80%, transparent); opacity: 0.9; }
     .ai-thread :global(.ai-md-code) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--input-background-color) 80%, transparent); border: 1px solid color-mix(in srgb, var(--border-color) 50%, transparent); }
     .ai-thread :global(.ai-code) { margin: 0 0 10px; padding: 10px 12px; overflow-x: auto; border: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent); border-radius: 10px; background: var(--input-background-color); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; white-space: pre; }
@@ -250,15 +270,26 @@ const agentInputTitle = isJp
     .ai-thread :global(.ai-toolcall-name) { font-weight: 700; color: var(--navbar-link-color); }
     .ai-thread :global(.ai-toolcall-args) { opacity: 0.75; }
     .ai-thread :global(.ai-toolcall-status) { margin-left: auto; flex: 0 0 auto; }
-    .ai-thread :global(.ai-toolcall-status[data-state="error"]) { color: #f87171; }
+    .ai-thread :global(.ai-toolcall-status[data-state="error"]) { color: var(--sf-danger); }
     .ai-thread :global(.ai-toolcall-status[data-state="pending"]) { opacity: 0.6; }
     .ai-thread :global(.ai-toolcall-result) { margin: 0; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, var(--border-color) 45%, transparent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
 
-    @media (max-width: 700px) {
-        .ai-thread, .ai-composer, .ai-status, .ai-agent-live, .ai-agent-approval { padding-left: 10px; padding-right: 10px; }
-        .ai-agent-approval { margin-left: 10px; margin-right: 10px; }
-        .ai-thread :global(.ai-message-user) { max-width: 88%; }
-        input, textarea { font-size: 16px; }
+    @container (max-width: 38rem) {
+        .ai-field-grid { grid-template-columns: minmax(0, 1fr); }
+        .ai-connection-body, .ai-field-grid { gap: 12px; }
+        .ai-connection-body { padding: 12px; }
+        .ai-model-row .sf-input { flex-basis: 100%; }
+        .ai-model-row .ai-btn { flex: 1 0 auto; }
+    }
+    @container (max-width: 24rem) {
+        .ai-shell { padding-inline: 8px; }
+        .ai-topbar .ai-btn { padding-inline: 8px; }
+        .ai-agent-toggle { padding-inline: 4px; }
+    }
+    @media (max-width: 700px), (pointer: coarse) {
+        .ai-field .sf-input, textarea { font-size: max(1rem, 1em); }
+        .ai-btn, .ai-model-row .ai-btn, .ai-agent-toggle { min-height: 44px; }
+        .ai-send { width: 44px; }
     }
     @media (prefers-reduced-motion: reduce) {
         .ai-thread :global(.ai-message-streaming .ai-message-content::after) { animation: none; }

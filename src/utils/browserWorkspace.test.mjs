@@ -266,6 +266,42 @@ test("the new-tab search uses the same validated proxy navigation as the omnibox
     } finally { app.close(); }
 });
 
+test("new-tab search selects local shortcuts without requesting remote completions or leaking selection between fields", async () => {
+    const requests = [];
+    const app = await fixture(null, {
+        clientFetch: async (url) => { requests.push(url); return new Response(null, { status: 404 }); },
+    });
+    try {
+        await app.click("new-tab");
+        const input = app.query("[data-newtab-address]");
+        const list = app.query("[data-newtab-list]");
+        assert.equal(app.window.document.activeElement, input);
+        assert.equal(list.hidden, true);
+        const type = () => {
+            input.focus();
+            input.value = "wikip";
+            input.dispatchEvent(new app.window.Event("input", { bubbles: true }));
+            input.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+        };
+        type();
+        const selected = list.querySelector('[aria-selected="true"]');
+        assert.match(selected.textContent, /Wikipedia/);
+        assert.equal(selected.id, input.getAttribute("aria-activedescendant"));
+        assert.equal(input.getAttribute("aria-expanded"), "true");
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        assert.equal(requests.some((url) => url.includes("duckduckgo.com/ac/")), false);
+        app.query("[data-address]").focus();
+        assert.equal(list.hidden, true);
+        assert.equal(input.hasAttribute("aria-activedescendant"), false);
+        assert.equal(app.query("[data-omnibox-list]").hidden, false);
+        type();
+        assert.equal(app.query("[data-omnibox-list]").hidden, true);
+        app.query("[data-newtab-form]").requestSubmit();
+        await settle();
+        assert.deepEqual(app.state.navigations, ["https://www.wikipedia.org/"]);
+    } finally { app.close(); }
+});
+
 test("new-tab shortcuts remain local until clicked, then open through the proxy", async () => {
     const app = await fixture();
     try {
@@ -3154,6 +3190,32 @@ test("screenshot: menu action captures the active tab into Downloads", async () 
     } finally { app.close(); }
 });
 
+test("a rejected shortcut retains its draft and accepts a corrected bare hostname", async () => {
+    const app = await fixture();
+    try {
+        const name = app.query("[data-shortcut-name]");
+        const url = app.query("[data-shortcut-url]");
+        const form = app.query("[data-shortcut-form]");
+        name.value = "Docs";
+        url.value = "javascript:alert(1)";
+        form.requestSubmit();
+        assert.equal(name.value, "Docs");
+        assert.equal(url.value, "javascript:alert(1)");
+        assert.equal(url.getAttribute("aria-invalid"), "true");
+        assert.equal(app.window.localStorage.getItem("superfission-custom-shortcuts"), null);
+        url.value = "docs.example/guide";
+        url.dispatchEvent(new app.window.Event("input"));
+        assert.equal(url.hasAttribute("aria-invalid"), false);
+        form.requestSubmit();
+        const tile = app.query('[data-action="open-shortcut"]');
+        assert.equal(tile.dataset.url, "https://docs.example/guide");
+        assert.match(tile.textContent, /Docs/);
+        assert.equal(app.window.document.activeElement, tile);
+        await app.click("remove-shortcut");
+        assert.equal(app.window.document.activeElement, app.query('[data-action="add-shortcut"]'));
+    } finally { app.close(); }
+});
+
 test("custom New Tab shortcuts: add/remove persists, bookmarks bar overflow appears", async () => {
     const bookmarks = Array.from({ length: 8 }, (_, i) => ({
         url: `https://bar${i + 1}.example/`, title: `Bar ${i + 1}`, visitedAt: 1,
@@ -3671,6 +3733,7 @@ test("appearance: palette, animated background, custom CSS and new-tab clock app
         assert.ok(bgStyle, "animated background style element created");
         assert.match(bgStyle.textContent, /@keyframes sf-bg-aurora/, "aurora keyframes emitted");
         assert.equal(app.query("[data-sf-bg]").classList.contains("sf-animated-background"), true);
+        assert.equal(app.query(".workspace-orbit").hidden, true, "the default image does not cover a chosen background");
         // Custom CSS applied with the @import stripped by the sanitizer.
         const custom = app.query("#superfission-custom-css");
         assert.ok(custom, "custom css style element created");

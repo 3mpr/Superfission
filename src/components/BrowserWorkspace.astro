@@ -1,5 +1,9 @@
 ---
+import { Icon } from "astro-icon/components";
+import { MARKETPLACE_ENABLED } from "astro:env/client";
+import orbit from "../assets/orbit.webp";
 import Logo from "./Logo.astro";
+import ShortcutIcons from "./ShortcutIcons.astro";
 import AIChat from "./AIChat.astro";
 import ConnectionSettings from "./ConnectionSettings.astro";
 interface Props { lang?: string }
@@ -23,6 +27,12 @@ const tips = locale === "jp"
       menu: "ブラウザメニュー",
       dismiss: "閉じる",
       searchOrOpen: "検索またはアドレスを開く",
+      searchPlaceholder: "ウェブを検索するか、URL を入力",
+      customize: "カスタマイズ",
+      cancel: "キャンセル",
+      commands: "コマンド",
+      connectionLabel: "接続",
+      shortcuts: "サイトのショートカット",
       closeLens: "レンズを閉じる",
       screenCrop: "ブラウザの画面選択から高精細フレームを取得",
       closeSidePanel: "サイドパネルを閉じる",
@@ -45,7 +55,6 @@ const tips = locale === "jp"
       customShortcutUrl: "URL",
       addShortcut: "ショートカットを追加",
       readingList: "あとで読むリスト",
-      commandPalette: "コマンドパレット (Ctrl+Shift+P)",
       toolkit: "Superfission Toolkit — ノート、コレクション、タスクマネージャーなど",
       devtools: "DevTools — コンソール、要素、ネットワーク (Ctrl+Shift+I)",
     }
@@ -66,6 +75,12 @@ const tips = locale === "jp"
       menu: "Browser menu",
       dismiss: "Dismiss",
       searchOrOpen: "Search or open address",
+      searchPlaceholder: "Search the web or enter a URL",
+      customize: "Customize",
+      cancel: "Cancel",
+      commands: "Commands",
+      connectionLabel: "Connection",
+      shortcuts: "Site shortcuts",
       closeLens: "Close Lens",
       screenCrop: "Capture pixel-perfect GPU/video frame via browser screen picker",
       closeSidePanel: "Close side panel",
@@ -88,14 +103,13 @@ const tips = locale === "jp"
       customShortcutUrl: "URL",
       addShortcut: "Add shortcut",
       readingList: "Reading list",
-      commandPalette: "Command palette (Ctrl+Shift+P)",
       toolkit: "Superfission Toolkit — notes, collections, task manager and more",
       devtools: "DevTools — console, elements, network (Ctrl+Shift+I)",
     };
 ---
 
 <nebula-browser>
-  <div class="workspace-tabs" data-lang={locale} aria-label="Browser tabs">
+  <div class="workspace-tabs" data-lang={locale} aria-label="Browser tabs" data-no-obfuscate>
     <div class="workspace-rail-top">
       <button class="workspace-app" type="button" data-action="home" aria-label={tips.home} title={tips.home}>
         <span class="workspace-logo workspace-app-logo" aria-hidden="true"><Logo /></span>
@@ -114,13 +128,16 @@ const tips = locale === "jp"
     <div data-tabs role="tablist" aria-label="Open pages"></div>
     <button class="workspace-icon-button workspace-new-tab" type="button" data-action="new-tab" aria-label={tips.newTab} title={tips.newTab}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      <span class="workspace-new-tab-label">New tab</span>
+      <span class="workspace-new-tab-label">{tips.newTab}</span>
     </button>
     <span class="workspace-tab-spacer" aria-hidden="true"></span>
-    <span class="workspace-window-label">Superfission</span>
+    <button class="workspace-commands" type="button" data-action="open-command-palette" aria-controls="workspace-command-palette" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="m7 9 3 3-3 3m6 0h4" /></svg>
+      {tips.commands}<kbd data-command-key></kbd>
+    </button>
   </div>
 
-  <div class="workspace-toolbar" role="toolbar" aria-label="Page navigation">
+  <div class="workspace-toolbar" role="toolbar" aria-label="Page navigation" data-no-obfuscate>
     <button class="workspace-icon-button workspace-desktop-nav" type="button" data-action="back" aria-label={tips.back} title={tips.back}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14" /></svg>
     </button>
@@ -128,13 +145,13 @@ const tips = locale === "jp"
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5 7 7-7 7M5 12h14" /></svg>
     </button>
     <button class="workspace-icon-button" type="button" data-action="reload" aria-label={tips.reload} title={tips.reload}>
-      <svg data-reload-icon viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M19 12a7 7 0 1 0-2 5M20 12l-3-5" /></svg>
+      <svg data-reload-icon viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6m6 0a8.2 8.2 0 1 0-.7 6" /></svg>
       <svg data-stop-icon viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
     </button>
     <form data-address-form role="search" aria-label="Address bar">
       <button class="workspace-site-icon" type="button" data-action="toggle-site-info" data-site-icon aria-label={tips.siteInfo} title={tips.siteInfo} aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h7m4 0h5M4 16h3m4 0h9" /><circle cx="13" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></svg></button>
-      <label class="workspace-sr" for="workspace-address">Web address or search</label>
-      <input id="workspace-address" data-address type="text" inputmode="url" enterkeyhint="go" placeholder="Search the web or enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false" aria-autocomplete="list" aria-controls="workspace-omnibox-list" />
+      <label class="workspace-sr" for="workspace-address">{tips.searchOrOpen}</label>
+      <input id="workspace-address" data-address type="text" inputmode="url" enterkeyhint="go" placeholder={tips.searchPlaceholder} autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="workspace-omnibox-list" />
       <button class="workspace-zoom-badge" type="button" data-action="zoom-reset" data-zoom-badge hidden title={tips.zoomReset} aria-label={tips.zoomReset}>100%</button>
       <button class="workspace-icon-button workspace-reader-btn" type="button" data-action="reader" data-reader-btn hidden aria-label="Reader mode" title="Reader mode">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C10 3.5 7.5 3 4 3v16c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V3c-3.5 0-6 .5-8 2Zm0 0v16" /></svg>
@@ -148,34 +165,22 @@ const tips = locale === "jp"
       <ul id="workspace-omnibox-list" data-omnibox-list class="workspace-omnibox-list" role="listbox" aria-label="Address bar suggestions" hidden></ul>
     </form>
     <button class="workspace-icon-button workspace-secondary-tool" type="button" data-action="bookmarks" aria-label={tips.bookmarks} title={tips.bookmarks} aria-controls="workspace-library" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M14 4v16M7 8h4m-4 4h4" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V7a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v14l-5.5-3.7L5 21ZM8 3h10a1 1 0 0 1 1 1v13" /></svg>
+    </button>
+    <button class="workspace-icon-button workspace-history workspace-secondary-tool" type="button" data-action="history" aria-label={tips.history} title={tips.history} aria-controls="workspace-library" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a8.6 8.6 0 1 1 .6 6M12 7v5l3 2" /></svg>
     </button>
     <div data-ext-actions class="workspace-ext-actions" aria-label="Extension actions"></div>
-    <button class="workspace-icon-button workspace-secondary-tool" type="button" data-action="open-app" data-sf="connection" aria-label={tips.connection} title={tips.connection}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h7m4 0h5M4 16h3m4 0h9" /><circle cx="13" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></svg>
-    </button>
     <button class="workspace-icon-button workspace-secondary-tool" type="button" data-action="open-extensions" aria-label={tips.extensions} title={tips.extensions}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6c0-1.1.9-2 2-2s2 .9 2 2h6v4c-1.1 0-2 .9-2 2s.9 2 2 2v6h-6c0 1.1-.9 2-2 2s-2-.9-2-2H4v-4c1.1 0 2-.9 2-2s-.9-2-2-2V6z" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V6a1 1 0 0 1 1-1h4a2.6 2.6 0 1 1 5 0h4a1 1 0 0 1 1 1v4a2.6 2.6 0 1 1 0 5v4a1 1 0 0 1-1 1h-4a2.6 2.6 0 1 0-5 0H5a1 1 0 0 1-1-1v-4a2.6 2.6 0 1 0 0-5Z" /></svg>
     </button>
     <button class="workspace-icon-button workspace-lens-btn" type="button" data-action="lens-start" aria-label="Superfission Lens" title={tips.lens} aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" /><circle cx="12" cy="12" r="3" /><circle cx="16.5" cy="16.5" r="1" fill="currentColor" stroke="none" /></svg>
     </button>
-    <button class="workspace-icon-button workspace-secondary-tool" type="button" data-action="share-to-ai" aria-label={tips.shareToAi} title={tips.shareToAi}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M12 13V8m0 0-2 2m2-2 2 2M8 20h8" /></svg>
-    </button>
-    <button class="workspace-icon-button workspace-history workspace-secondary-tool" type="button" data-action="history" aria-label={tips.history} title={tips.history} aria-controls="workspace-library" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v5h5M3.5 10a9 9 0 1 1 .5 6M12 7v5l3 2" /></svg>
-    </button>
     <button class="workspace-icon-button workspace-media-btn" type="button" data-action="toggle-media-sessions" data-media-btn aria-controls="workspace-media-sessions" aria-expanded="false" aria-label={tips.mediaSessions} title={tips.mediaSessions} hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.5 9.5 0 0 1 0 13" /></svg>
     </button>
-    <button class="workspace-icon-button workspace-devtools-btn" type="button" data-action="toggle-devtools" data-devtools-btn aria-label={tips.devtools} title={tips.devtools} aria-controls="workspace-devtools" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 4l-3 16" /></svg>
-    </button>
-    <button class="workspace-icon-button workspace-palette-btn" type="button" data-action="open-command-palette" aria-label={tips.commandPalette} title={tips.commandPalette} aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4M5 8h6M5 12h4" /></svg>
-    </button>
-    <button class="workspace-icon-button workspace-toolkit-btn" type="button" data-action="open-toolkit" data-toolkit-btn aria-label={tips.toolkit} title={tips.toolkit} aria-controls="workspace-toolkit" aria-expanded="false">
+    <button class="workspace-icon-button workspace-toolkit-toggle" type="button" data-action="open-toolkit" data-toolkit-btn aria-label={tips.toolkit} title={tips.toolkit} aria-controls="workspace-toolkit" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg>
     </button>
     <details class="workspace-menu">
@@ -183,9 +188,9 @@ const tips = locale === "jp"
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="12" cy="19" r="1" /></svg>
       </summary>
       <nav aria-label="Superfission pages">
-        <p>Superfission</p>
+        <button type="button" class="workspace-menu-command" data-action="open-command-palette"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><span>{locale === "jp" ? "コマンドパレット" : "Command palette"}</span><kbd data-command-key></kbd></button>
         <div class="workspace-menu-zoom" role="group" aria-label="Page zoom">
-          <span>Zoom</span>
+          <span>{locale === "jp" ? "ズーム" : "Zoom"}</span>
           <div class="workspace-menu-zoom-controls">
             <button type="button" data-action="zoom-out" aria-label="Zoom out">−</button>
             <button type="button" data-action="zoom-reset" data-menu-zoom-value aria-label={tips.zoomReset}>100%</button>
@@ -198,32 +203,36 @@ const tips = locale === "jp"
         <button type="button" data-action="new-tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span data-i18n="newTab">New tab</span></button>
         <button type="button" data-action="reopen-tab" data-menu-reopen disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v5h5M3.5 12a8.5 8.5 0 1 1 2.5 6" /></svg><span data-i18n="reopenTab">Reopen closed tab</span></button>
         <button type="button" data-action="toggle-tab-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><span data-i18n="searchTabs">Search tabs</span></button>
-        <button type="button" data-action="open-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16.5 16.5 4 4M8 11h6" /></svg><span data-i18n="findInPage">Find in page…</span></button>
+        <button type="button" data-action="toggle-vertical-tabs" data-menu-vertical-tabs><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg><span data-vertical-label>Vertical tabs</span></button>
+        <p>{locale === "jp" ? "ライブラリ" : "Library"}</p>
         <button type="button" data-action="show-history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v5h5M3.5 10a9 9 0 1 1 .5 6M12 7v5l3 2" /></svg><span data-i18n="history">History</span></button>
         <button type="button" data-action="show-bookmarks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" /></svg><span data-i18n="bookmarks">Bookmarks</span></button>
         <button type="button" data-action="show-downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" /></svg><span data-i18n="downloads">Downloads</span></button>
-        <button type="button" data-action="open-command-palette"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4M5 8h6M5 12h4" /></svg><span data-palette-menu-label>Command palette</span></button>
-        <button type="button" data-action="open-toolkit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg><span data-toolkit-menu-label>Toolkit</span></button>
-        <button type="button" data-action="toggle-devtools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 4l-3 16" /></svg><span data-devtools-menu-label>DevTools</span></button>
         <button type="button" data-action="show-reading" aria-label={tips.readingList}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></svg><span data-reading-menu-label>Reading list</span></button>
+        <p>{locale === "jp" ? "ページ" : "Page"}</p>
+        <button type="button" data-action="open-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16.5 16.5 4 4M8 11h6" /></svg><span data-i18n="findInPage">Find in page…</span></button>
+        <button type="button" data-action="translate-page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12M9 3v3m3 0c-1 5-4 9-9 11M6 9c1 3 3 5 5 6m1 6 5-12 5 12m-8-4h6" /></svg><span data-translate-label>Translate page</span></button>
         <button type="button" data-action="save-page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" /></svg><span data-i18n="savePage">Save page as…</span></button>
         <button type="button" data-action="print-page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v6H6z" /></svg><span data-i18n="print">Print…</span></button>
         <button type="button" data-action="screenshot" aria-label={tips.screenshot} title={tips.screenshot}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h2l2-2h8l2 2h2v10H4z" /><circle cx="12" cy="13" r="3.5" /></svg><span data-screenshot-label>Screenshot</span></button>
-        <button type="button" data-action="open-devtools-elements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" /><circle cx="12" cy="12" r="3" /></svg><span data-i18n="inspectElement">Inspect element</span></button>
-        <button type="button" data-action="open-devtools-console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M12 19h7" /></svg><span data-i18n="javaScriptConsole">JavaScript console</span></button>
-        <button type="button" data-action="open-shortcuts-pop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg><span data-shortcuts-label>Keyboard shortcuts</span></button>
-        <button type="button" data-action="translate-page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 0 3-3m-3 3L9 3M5 12h14M7 12l3 9 2-4 2 4 3-9" /></svg><span data-translate-label>Translate page</span></button>
-        <button type="button" data-action="toggle-cloak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z" /></svg><span data-cloak-label>Cloak tab</span></button>
-        <button type="button" data-action="toggle-vertical-tabs" data-menu-vertical-tabs><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg><span data-vertical-label>Vertical tabs</span></button>
+        <p>{locale === "jp" ? "ツール" : "Tools"}</p>
+        <button type="button" data-action="open-toolkit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg><span data-toolkit-menu-label>{locale === "jp" ? "ツールキット" : "Toolkit"}</span></button>
         <button type="button" data-action="lens-start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" /><circle cx="12" cy="12" r="3" /></svg>Superfission Lens</button>
-        <button type="button" data-action="share-to-ai"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M12 13V8m0 0-2 2m2-2 2 2M8 20h8" /></svg><span data-i18n="shareTab">Share external tab</span></button>
+        <button type="button" data-action="share-to-ai" title={tips.shareToAi}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M12 13V8m0 0-2 2m2-2 2 2M8 20h8" /></svg><span data-i18n="shareTab">Share external tab</span></button>
         <button type="button" data-action="open-app" data-sf="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 10h.01M12 10h.01M16 10h.01" /></svg><span data-i18n="aiChat">AI chat</span></button>
         <button type="button" data-action="open-app" data-sf="games"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5.5" /><path d="M7.5 10.5v4M5.5 12.5h4M16 11h.01M18.5 13.5h.01" /></svg><span data-i18n="games">Games</span></button>
-        <button type="button" data-action="open-app" data-sf="catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM12 12 4 7.5m8 4.5 8-4.5M12 12v9" /></svg><span data-i18n="catalog">Catalog</span></button>
+        {MARKETPLACE_ENABLED && <button type="button" data-action="open-app" data-sf="catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM12 12 4 7.5m8 4.5 8-4.5M12 12v9" /></svg><span data-i18n="catalog">Catalog</span></button>}
         <button type="button" data-action="open-app" data-sf="extensions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6c0-1.1.9-2 2-2s2 .9 2 2h6v4c-1.1 0-2 .9-2 2s.9 2 2 2v6h-6c0 1.1-.9 2-2 2s-2-.9-2-2H4v-4c1.1 0 2-.9 2-2s-.9-2-2-2V6z" /></svg><span data-i18n="extensions">Extensions</span></button>
+        <p>{locale === "jp" ? "設定" : "Settings"}</p>
         <button type="button" data-action="open-app" data-sf="connection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h7m4 0h5M4 16h3m4 0h9" /><circle cx="13" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></svg><span data-i18n="connection">Connection settings</span></button>
         <button type="button" data-action="open-app" data-sf="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M8.5 10h.01M12 7.5h.01M15.5 10h.01M12 15.5c1.5 0 2-.8 2-1.8 0-.7-.4-1.2-1-1.7" /></svg><span data-i18n="appearance">Appearance</span></button>
         <button type="button" data-action="open-app" data-sf="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></svg><span data-i18n="tabCloak">Tab cloak</span></button>
+        <button type="button" data-action="toggle-cloak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z" /></svg><span data-cloak-label>Cloak tab</span></button>
+        <button type="button" data-action="open-shortcuts-pop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg><span data-shortcuts-label>Keyboard shortcuts</span></button>
+        <p>{locale === "jp" ? "開発者向け" : "Developer"}</p>
+        <button type="button" data-action="toggle-devtools" data-devtools-btn title={tips.devtools} aria-controls="workspace-devtools" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 4l-3 16" /></svg><span data-devtools-menu-label>DevTools</span></button>
+        <button type="button" data-action="open-devtools-elements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" /><circle cx="12" cy="12" r="3" /></svg><span data-i18n="inspectElement">Inspect element</span></button>
+        <button type="button" data-action="open-devtools-console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M12 19h7" /></svg><span data-i18n="javaScriptConsole">JavaScript console</span></button>
       </nav>
     </details>
   </div>
@@ -232,7 +241,7 @@ const tips = locale === "jp"
     <div data-bookmarks-bar class="workspace-bookmarks-list"></div>
     <button type="button" class="workspace-all-bookmarks" data-action="show-bookmarks">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /></svg>
-      <span>All bookmarks</span>
+      <span>{locale === "jp" ? "すべてのブックマーク" : "All bookmarks"}</span>
     </button>
   </div>
 
@@ -252,104 +261,66 @@ const tips = locale === "jp"
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
         </button>
       </div>
-      <section data-empty class="workspace-empty" aria-label="New tab">
-        <div class="workspace-fission-bg" aria-hidden="true">
-          <div data-sf-bg class="workspace-sf-bg"></div>
-          <div class="workspace-fission-grid"></div>
-          <div class="workspace-fission-glow workspace-fission-glow-left"></div>
-          <div class="workspace-fission-glow workspace-fission-glow-right"></div>
-          <div class="workspace-fission-glow workspace-fission-glow-core"></div>
-          <svg class="workspace-fission-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
-            <defs>
-              <radialGradient id="sf-nt-core" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#7cc4ff" stop-opacity="0.34" />
-                <stop offset="45%" stop-color="#a78bfa" stop-opacity="0.12" />
-                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
-              </radialGradient>
-              <linearGradient id="sf-nt-ring-a" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.48" />
-                <stop offset="50%" stop-color="#a78bfa" stop-opacity="0.22" />
-                <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.36" />
-              </linearGradient>
-              <linearGradient id="sf-nt-ring-b" x1="100%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.42" />
-                <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.16" />
-                <stop offset="100%" stop-color="#7cc4ff" stop-opacity="0.44" />
-              </linearGradient>
-              <linearGradient id="sf-nt-ray" x1="0%" y1="50%" x2="100%" y2="50%">
-                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
-                <stop offset="50%" stop-color="#fbbf24" stop-opacity="0.28" />
-                <stop offset="100%" stop-color="#a78bfa" stop-opacity="0" />
-              </linearGradient>
-            </defs>
-            <g class="workspace-fission-rays">
-              <line x1="120" y1="300" x2="1320" y2="300" stroke="url(#sf-nt-ray)" stroke-width="1" />
-              <line x1="220" y1="115" x2="1220" y2="485" stroke="url(#sf-nt-ray)" stroke-width="0.9" opacity="0.65" />
-              <line x1="220" y1="485" x2="1220" y2="115" stroke="url(#sf-nt-ray)" stroke-width="0.9" opacity="0.65" />
-            </g>
-            <circle class="workspace-fission-pulse" cx="720" cy="300" r="240" fill="url(#sf-nt-core)" />
-            <circle cx="720" cy="300" r="168" fill="none" stroke="#7cc4ff" stroke-opacity="0.13" stroke-width="1" stroke-dasharray="4 10" />
-            <circle cx="720" cy="300" r="310" fill="none" stroke="#a78bfa" stroke-opacity="0.11" stroke-width="1" stroke-dasharray="2 12" />
-            <circle cx="720" cy="300" r="465" fill="none" stroke="#38bdf8" stroke-opacity="0.08" stroke-width="1" />
-            <g class="workspace-fission-orbit-a">
-              <ellipse cx="720" cy="300" rx="520" ry="185" fill="none" stroke="url(#sf-nt-ring-a)" stroke-width="1.3" transform="rotate(-24 720 300)" />
-              <circle cx="1195" cy="88" r="4.5" fill="#7cc4ff" fill-opacity="0.88" />
-              <circle cx="245" cy="512" r="3.5" fill="#fbbf24" fill-opacity="0.85" />
-            </g>
-            <g class="workspace-fission-orbit-b">
-              <ellipse cx="720" cy="300" rx="510" ry="190" fill="none" stroke="url(#sf-nt-ring-b)" stroke-width="1.2" stroke-dasharray="14 8" transform="rotate(52 720 300)" />
-              <circle cx="408" cy="112" r="4" fill="#a78bfa" fill-opacity="0.86" />
-              <circle cx="1032" cy="488" r="4" fill="#38bdf8" fill-opacity="0.86" />
-            </g>
-            <g fill="#7cc4ff" fill-opacity="0.35">
-              <circle cx="188" cy="176" r="2" />
-              <circle cx="1264" cy="214" r="2.2" />
-              <circle cx="1136" cy="726" r="2" />
-              <circle cx="310" cy="702" r="2.2" />
-              <circle cx="942" cy="128" r="1.8" />
-              <circle cx="512" cy="760" r="1.8" />
-            </g>
-          </svg>
-        </div>
-        <div class="workspace-newtab-content">
-          <div class="workspace-newtab-logo" aria-hidden="true">
-            <span class="workspace-newtab-logo-ring"></span>
-            <Logo />
-          </div>
-          <h1 class="workspace-wordmark">Superfission</h1>
+      <section data-empty class="workspace-empty" aria-label={tips.newTab} data-no-obfuscate>
+        <div data-sf-bg aria-hidden="true"></div>
+        <img class="workspace-orbit" src={orbit.src} width={orbit.width} height={orbit.height} alt="" />
+        <div class="workspace-newtab-header">
           <div class="workspace-newtab-meta">
-            <p class="workspace-newtab-greeting" data-newtab-greeting hidden></p>
             <p class="workspace-newtab-clock" data-newtab-clock hidden></p>
-            <p class="workspace-newtab-date" data-newtab-date hidden></p>
+            <div>
+              <p class="workspace-newtab-greeting" data-newtab-greeting hidden></p>
+              <p class="workspace-newtab-date" data-newtab-date hidden></p>
+            </div>
           </div>
-          <form data-newtab-form class="workspace-newtab-search" role="search" aria-label="New tab search">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg>
-            <label class="workspace-sr" for="workspace-newtab-address">Search the web or enter a URL</label>
-            <input id="workspace-newtab-address" data-newtab-address type="text" inputmode="search" enterkeyhint="go" placeholder="Search the web or enter a URL" autocomplete="off" autocapitalize="off" spellcheck="false" />
-            <button class="workspace-icon-button" type="submit" aria-label={tips.searchOrOpen} title={tips.searchOrOpen}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
-            </button>
-          </form>
-          <div data-shortcuts class="workspace-shortcuts" aria-label="Site shortcuts"></div>
-          <form data-shortcut-form class="workspace-shortcut-form">
-            <input data-shortcut-name type="text" maxlength="40" placeholder={tips.customShortcutName} aria-label={tips.customShortcutName} autocomplete="off" />
-            <input data-shortcut-url type="text" inputmode="url" placeholder={tips.customShortcutUrl} aria-label={tips.customShortcutUrl} autocomplete="off" autocapitalize="off" spellcheck="false" required />
-            <button type="submit" aria-label={tips.addShortcut} title={tips.addShortcut}>{tips.addShortcut}</button>
-          </form>
-          <div class="workspace-app-pills" aria-label="Superfission tools">
-            <button type="button" class="workspace-app-pill" data-action="open-app" data-sf="ai">AI Chat</button>
-            <button type="button" class="workspace-app-pill" data-action="open-app" data-sf="games">Games</button>
-            <button type="button" class="workspace-app-pill" data-action="open-app" data-sf="extensions">Extensions</button>
-            <button type="button" class="workspace-app-pill" data-action="open-app" data-sf="catalog">Catalog</button>
-            <button type="button" class="workspace-app-pill" data-action="open-app" data-sf="connection">Connection settings</button>
-          </div>
-          <p class="workspace-newtab-note">Your space to explore. Your bookmarks stay on this device.</p>
-          <button type="button" class="workspace-customize" data-action="open-app" data-sf="settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z" /></svg>
-            Customize Superfission
+          <button type="button" class="workspace-customize" data-action="open-app" data-sf="settings" aria-label={tips.customize} title={tips.customize}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3m5 0h8M4 17h8m5 0h3" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="14.5" cy="17" r="2.5" /></svg>
+            <span>{tips.customize}</span>
           </button>
         </div>
+        <div class="workspace-newtab-content">
+          <h1 class="workspace-wordmark"><span class="workspace-logo" aria-hidden="true"><Logo /></span>Superfission</h1>
+          <form data-newtab-form class="workspace-newtab-search" role="search" aria-label={tips.newTab}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg>
+            <label class="workspace-sr" for="workspace-newtab-address">{tips.searchPlaceholder}</label>
+            <input id="workspace-newtab-address" data-newtab-address type="text" inputmode="search" enterkeyhint="go" placeholder={tips.searchPlaceholder} autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="workspace-newtab-list" required />
+            <button class="workspace-icon-button" type="submit" aria-label={tips.searchOrOpen} title={tips.searchOrOpen}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+            </button>
+            <ul id="workspace-newtab-list" data-newtab-list class="workspace-omnibox-list" role="listbox" aria-label={tips.searchOrOpen} hidden></ul>
+          </form>
+          <div class="workspace-shortcuts" role="group" aria-label={tips.shortcuts}>
+            <div data-shortcuts></div>
+            <button class="workspace-shortcut workspace-add-shortcut" type="button" data-action="add-shortcut" aria-haspopup="dialog" aria-label={tips.addShortcut} title={tips.addShortcut}>
+              <span class="workspace-shortcut-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>
+              <span class="workspace-shortcut-label">{locale === "jp" ? "追加" : "Add"}</span>
+            </button>
+          </div>
+        </div>
+        <nav class="workspace-apps" aria-label="Superfission">
+          <button type="button" data-action="open-app" data-sf="ai"><Icon name="ph:sparkle-fill" aria-hidden="true" /><span data-i18n="aiChat">AI chat</span></button>
+          <button type="button" data-action="open-app" data-sf="games"><Icon name="ph:game-controller" aria-hidden="true" /><span data-i18n="games">Games</span></button>
+          <button type="button" data-action="open-app" data-sf="extensions"><Icon name="ph:puzzle-piece" aria-hidden="true" /><span data-i18n="extensions">Extensions</span></button>
+          {MARKETPLACE_ENABLED
+            ? <button type="button" data-action="open-app" data-sf="catalog"><Icon name="ph:storefront" aria-hidden="true" /><span data-i18n="catalog">Catalog</span></button>
+            : <button type="button" data-action="show-downloads"><Icon name="ph:download-simple" aria-hidden="true" /><span data-i18n="downloads">Downloads</span></button>}
+          <button type="button" data-action="open-app" data-sf="connection" title={tips.connection}><Icon name="ph:wifi-high" aria-hidden="true" /><span>{tips.connectionLabel}</span></button>
+        </nav>
       </section>
+      <dialog class="workspace-shortcut-dialog" aria-labelledby="shortcut-dialog-title" data-no-obfuscate>
+        <form data-shortcut-form class="workspace-shortcut-form">
+          <h2 id="shortcut-dialog-title">{tips.addShortcut}</h2>
+          <label>{tips.customShortcutName}<input data-shortcut-name type="text" maxlength="40" autocomplete="off" /></label>
+          <label>{tips.customShortcutUrl}
+            <input data-shortcut-url type="text" inputmode="url" placeholder="https://example.com" aria-describedby="shortcut-error" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+          </label>
+          <p id="shortcut-error" role="alert"></p>
+          <div>
+            <button type="button" data-action="cancel-shortcut">{tips.cancel}</button>
+            <button type="submit">{tips.addShortcut}</button>
+          </div>
+        </form>
+      </dialog>
+      <div hidden data-shortcut-icons data-no-obfuscate><ShortcutIcons /></div>
       <section data-load-error class="workspace-load-error" role="alert" hidden>
         <div class="workspace-load-error-card">
           <span class="workspace-load-error-icon" aria-hidden="true">!</span>
@@ -485,6 +456,9 @@ const tips = locale === "jp"
     </button>
     <button class="workspace-mobile-btn" type="button" data-action="forward" aria-label={tips.forward} title={tips.forward}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5 7 7-7 7M5 12h14" /></svg>
+    </button>
+    <button class="workspace-mobile-btn" type="button" data-action="show-bookmarks" aria-label={tips.bookmarks} title={tips.bookmarks}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V7a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v14l-5.5-3.7L5 21ZM8 3h10a1 1 0 0 1 1 1v13" /></svg>
     </button>
     <button class="workspace-mobile-btn workspace-mobile-lens" type="button" data-action="lens-start" aria-label="Superfission Lens" title={tips.lens} aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" /><circle cx="12" cy="12" r="3" /><circle cx="16.5" cy="16.5" r="1" fill="currentColor" stroke="none" /></svg>
@@ -741,9 +715,9 @@ const tips = locale === "jp"
     <button type="button" role="menuitem" data-action="page-ctx-inspect" data-page-inspect>Inspect element</button>
   </div>
 
-  <div class="workspace-status-row">
-    <p data-status role="status" aria-live="polite">Ready</p>
-    <span data-network></span>
+  <div class="workspace-status-row" data-no-obfuscate>
+    <p data-status role="status" aria-live="polite">{locale === "jp" ? "準備完了" : "Ready"}</p>
+    <button type="button" data-action="open-app" data-sf="connection" title={tips.connection}><span data-network></span><span class="workspace-sr">{tips.connection}</span></button>
   </div>
   <div data-ai-source hidden><AIChat lang={locale} /></div>
   <div data-connection-source hidden><ConnectionSettings lang={locale} /></div>
@@ -757,12 +731,12 @@ const tips = locale === "jp"
 
 <style is:global>
   nebula-browser {
-    --workspace-strip: var(--navbar-color, #171b24);
+    --workspace-strip: color-mix(in srgb, var(--navbar-color, #171b24) 90%, black);
     --workspace-surface: var(--background-primary, #14171f);
-    --workspace-toolbar: color-mix(in srgb, var(--background-primary, #14171f) 90%, var(--input-text-color, #edf2ff));
-    --workspace-input: var(--background-primary, #14171f);
+    --workspace-toolbar: color-mix(in srgb, var(--background-lighter, #1d222e) 97%, var(--input-text-color, #edf2ff));
+    --workspace-input: color-mix(in srgb, var(--workspace-surface) 92%, black);
     --workspace-text: var(--input-text-color, #edf2ff);
-    --workspace-muted: color-mix(in srgb, var(--workspace-text) 65%, var(--workspace-surface));
+    --workspace-muted: color-mix(in srgb, var(--workspace-text) 72%, var(--workspace-surface));
     --workspace-border: color-mix(in srgb, var(--workspace-text) 14%, var(--workspace-surface));
     --workspace-hover: color-mix(in srgb, var(--workspace-text) 9%, transparent);
     --workspace-accent: var(--sf-accent, var(--focus-ring-color, #7cc4ff));
@@ -776,7 +750,8 @@ const tips = locale === "jp"
     isolation: isolate;
     color: var(--workspace-text);
     background: var(--workspace-surface);
-    font: 400 13px/1.5 Arial, system-ui, sans-serif;
+    font: 400 13px/1.5 var(--sf-font-family, var(--font-family, system-ui)), sans-serif;
+    letter-spacing: var(--sf-letter-spacing, normal);
   }
 
   nebula-browser *, nebula-browser *::before, nebula-browser *::after { box-sizing: border-box; }
@@ -814,14 +789,14 @@ const tips = locale === "jp"
   nebula-browser .workspace-rail-collapse { display: none; width: 28px; height: 28px; padding: 5px; }
   nebula-browser .workspace-vertical-toggle { width: 28px; height: 28px; padding: 5px; color: var(--workspace-muted); }
   nebula-browser .workspace-vertical-toggle[aria-pressed="true"] { color: var(--workspace-accent); background: var(--workspace-hover); }
-  nebula-browser .workspace-app { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--workspace-accent); }
+  nebula-browser .workspace-app { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; color: var(--workspace-accent); }
   nebula-browser .workspace-app:hover { background: var(--workspace-hover); }
   nebula-browser .workspace-app svg { width: 23px; height: 23px; }
   nebula-browser .workspace-logo { display: block; color: var(--workspace-accent); }
   nebula-browser .workspace-logo svg { width: 100%; height: 100%; fill: currentColor; stroke: none; }
-  nebula-browser .workspace-app-logo { width: 23px; height: 23px; }
+  nebula-browser .workspace-app-logo { width: 32px; height: 32px; }
   nebula-browser .workspace-tab-error { color: #e37455; }
-  nebula-browser [data-tabs] { display: flex; align-items: flex-end; flex: 1 1 0%; width: 0; gap: 4px; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  nebula-browser [data-tabs] { display: flex; align-items: flex-end; flex: 0 1 auto; gap: 4px; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   nebula-browser [data-tabs]::-webkit-scrollbar { display: none; }
   nebula-browser .workspace-tab { position: relative; display: flex; flex: 0 1 232px; align-items: center; gap: 4px; width: 232px; min-width: 120px; height: 36px; padding: 0 6px 0 10px; border-radius: 10px 10px 0 0; -webkit-touch-callout: none; user-select: none; }
   nebula-browser .workspace-tab[data-group-color]::after { content: none; }
@@ -840,10 +815,7 @@ const tips = locale === "jp"
   nebula-browser .workspace-tab:not(.is-active):not([data-group-color])::after { position: absolute; right: -3px; top: 9px; width: 1px; height: 18px; background: var(--workspace-border); content: ""; }
   nebula-browser .workspace-tab:hover { background: var(--workspace-hover); }
   nebula-browser .workspace-tab.is-active { background: var(--workspace-toolbar); }
-  nebula-browser .workspace-tab.is-active::before, nebula-browser .workspace-tab.is-active::after { position: absolute; bottom: 0; width: 8px; height: 8px; pointer-events: none; content: ""; }
-  nebula-browser .workspace-tab.is-active::before { left: -8px; border-radius: 0 0 8px 0; box-shadow: 4px 0 0 var(--workspace-toolbar); }
-  nebula-browser .workspace-tab.is-active::after { right: -8px; border-radius: 0 0 0 8px; box-shadow: -4px 0 0 var(--workspace-toolbar); }
-  nebula-browser .workspace-tab [role="tab"] { justify-content: flex-start; flex: 1; gap: 8px; min-width: 0; height: 32px; padding: 0 4px; border-radius: 6px; text-align: left; font-size: 12px; }
+  nebula-browser .workspace-tab [role="tab"] { justify-content: flex-start; flex: 1; gap: 8px; min-width: 0; height: 32px; padding: 0 4px; border-radius: 6px; text-align: left; font-size: calc(13px * var(--sf-ui-scale, 1)); }
   nebula-browser .workspace-tab [role="tab"]:hover { background: transparent; }
   nebula-browser .workspace-tab-icon { width: 16px; height: 16px; color: var(--workspace-muted); }
   nebula-browser .workspace-tab.is-active .workspace-tab-icon { color: var(--workspace-accent); }
@@ -872,7 +844,11 @@ const tips = locale === "jp"
   nebula-browser .workspace-tab-spacer { display: none; }
   nebula-browser .workspace-tab-pinned-divider { display: none; }
   nebula-browser .workspace-tab [role="tab"]:focus-visible { outline-offset: -2px; }
-  nebula-browser .workspace-window-label { flex: 0 0 auto; white-space: nowrap; align-self: center; margin: 0 4px 4px 12px; color: var(--workspace-muted); font-size: 11px; letter-spacing: .02em; }
+  nebula-browser .workspace-commands { flex: none; margin: 0 0 5px auto; height: 32px; padding: 0 6px 0 10px; font-size: 12px; color: var(--workspace-muted); border-radius: 8px; }
+  nebula-browser .workspace-commands:hover { color: var(--workspace-text); }
+  nebula-browser .workspace-commands svg { width: 17px; height: 17px; }
+  nebula-browser [data-command-key] { padding: 2px 6px; background: var(--workspace-hover); border: 1px solid var(--workspace-border); border-radius: 5px; font: 500 11px/1.3 system-ui, sans-serif; color: var(--workspace-muted); }
+  nebula-browser [data-command-key]:empty { display: none; }
 
   /* Vertical Tabs Layout (desktop & tablet >640px) */
   @media (min-width: 641px) {
@@ -909,7 +885,7 @@ const tips = locale === "jp"
     nebula-browser.is-vertical-tabs .workspace-rail-brand { display: block; }
     nebula-browser.is-vertical-tabs .workspace-rail-collapse { display: inline-flex; }
     nebula-browser.is-vertical-tabs .workspace-tab-spacer,
-    nebula-browser.is-vertical-tabs .workspace-window-label { display: none; }
+    nebula-browser.is-vertical-tabs .workspace-commands { display: none; }
     nebula-browser.is-vertical-tabs [data-tabs] {
       flex: 1 1 auto;
       flex-direction: row;
@@ -1033,7 +1009,11 @@ const tips = locale === "jp"
   nebula-browser .workspace-tab-group-chip-name { overflow: hidden; text-overflow: ellipsis; }
   nebula-browser .workspace-tab-group-chip-count { color: var(--workspace-muted); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
-  nebula-browser .workspace-toolbar { position: relative; display: flex; flex: 0 0 48px; align-items: center; gap: 4px; min-width: 0; padding: 6px 8px; background: var(--workspace-toolbar); }
+  nebula-browser .workspace-toolbar { position: relative; display: flex; flex: 0 0 calc(var(--sf-density-control-height, 40px) + 12px); align-items: center; gap: 4px; min-width: 0; padding: 6px 12px; background: var(--workspace-toolbar); }
+  nebula-browser .workspace-toolbar > .workspace-icon-button { border-radius: 9px; }
+  nebula-browser .workspace-toolbar > .workspace-toolkit-toggle { color: var(--workspace-accent); }
+  nebula-browser .workspace-toolbar > .workspace-icon-button svg { width: 19px; height: 19px; }
+  nebula-browser:has(.workspace-empty:not([hidden])) :is(.workspace-lens-btn, .workspace-mobile-lens) { display: none; }
   /* Fixed-size toolbar controls must never shrink below their hit target;
      only the address form flexes. */
   nebula-browser .workspace-toolbar > * { flex-shrink: 0; }
@@ -1055,22 +1035,21 @@ const tips = locale === "jp"
   nebula-browser .workspace-ext-actions::-webkit-scrollbar { display: none; }
   nebula-browser .workspace-ext-actions:empty { display: none; }
   nebula-browser .workspace-ext-action { flex: 0 0 auto; padding: 6px 8px; font-size: 12px; font-weight: 600; line-height: 1; }
-  nebula-browser [data-address-form] { position: relative; display: flex; flex: 1 1 auto; align-items: center; gap: 2px; height: 36px; min-width: min(200px, 34vw); margin: 0 4px; padding: 2px 4px; border: 2px solid transparent; border-radius: 24px; background: var(--workspace-input); }
+  nebula-browser [data-address-form] { position: relative; display: flex; flex: 1 1 auto; align-items: center; gap: 2px; height: clamp(34px, var(--sf-density-control-height, 40px), 44px); min-width: min(200px, 34vw); margin: 0 6px; padding: 2px 6px; border: 1px solid var(--workspace-border); border-radius: 24px; background: var(--workspace-input); }
   nebula-browser [data-address-form]:hover { background: color-mix(in srgb, var(--workspace-input) 94%, var(--workspace-text)); }
-  nebula-browser [data-address-form]:focus-within { border-color: var(--workspace-accent); background: var(--workspace-input); }
+  nebula-browser [data-address-form]:focus-within { box-shadow: 0 0 0 2px var(--sf-accent-soft); border-color: var(--workspace-accent); background: var(--workspace-input); }
   nebula-browser .workspace-site-icon { display: grid; flex: 0 0 28px; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: var(--workspace-hover); color: var(--workspace-muted); cursor: pointer; }
   nebula-browser .workspace-site-icon:hover { color: var(--workspace-accent); }
   nebula-browser .workspace-site-icon svg { width: 16px; height: 16px; }
   nebula-browser .workspace-zoom-badge { flex: 0 0 auto; height: 24px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--workspace-accent) 40%, var(--workspace-border)); border-radius: 999px; background: color-mix(in srgb, var(--workspace-accent) 14%, transparent); color: var(--workspace-accent); font-size: 11px; font-weight: 600; }
   nebula-browser .workspace-omnibox-list { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 35; display: flex; flex-direction: column; gap: 2px; max-height: min(360px, 55dvh); margin: 0; padding: 6px; overflow-y: auto; list-style: none; border: 1px solid var(--workspace-border); border-radius: 14px; background: color-mix(in srgb, var(--workspace-toolbar) 97%, black); backdrop-filter: blur(14px); box-shadow: 0 14px 36px rgb(0 0 0 / 48%); }
-  nebula-browser .workspace-omnibox-list li { display: block; }
-  nebula-browser .workspace-omnibox-item { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 8px; text-align: left; font-size: 12px; }
+  nebula-browser .workspace-omnibox-item { display: flex; align-items: center; gap: 10px; flex: none; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 8px; text-align: left; font-size: 14px; cursor: pointer; }
   nebula-browser .workspace-omnibox-item.is-selected,
   nebula-browser .workspace-omnibox-item:hover { background: var(--workspace-hover); }
   nebula-browser .workspace-omnibox-kind { flex: 0 0 auto; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--workspace-accent) 16%, transparent); color: var(--workspace-accent); font-size: 10px; font-weight: 600; }
   nebula-browser .workspace-omnibox-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   nebula-browser .workspace-omnibox-sub { max-width: 42%; overflow: hidden; color: var(--workspace-muted); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
-  nebula-browser .workspace-menu-zoom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; padding: 6px 8px 10px; border-bottom: 1px solid var(--workspace-border); font-size: 12px; color: var(--workspace-muted); }
+  nebula-browser .workspace-menu-zoom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 8px; padding: 4px 10px 12px; border-bottom: 1px solid var(--workspace-border); font-size: 13px; color: var(--workspace-muted); }
   nebula-browser .workspace-menu-zoom-controls { display: inline-flex; align-items: center; gap: 4px; }
   nebula-browser .workspace-menu-zoom-controls button { width: auto !important; min-width: 30px; height: 28px; padding: 0 8px !important; border: 1px solid var(--workspace-border); border-radius: 8px !important; font-size: 12px; font-weight: 600; justify-content: center; }
   nebula-browser .workspace-menu-zoom-controls svg { width: 14px; height: 14px; }
@@ -1205,13 +1184,17 @@ const tips = locale === "jp"
   nebula-browser .workspace-shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 6px; border-radius: 8px; font-size: 12px; }
   nebula-browser .workspace-shortcut-row:hover { background: var(--workspace-hover); }
   nebula-browser .workspace-shortcut-row kbd { flex: 0 0 auto; padding: 2px 7px; border: 1px solid var(--workspace-border); border-bottom-width: 2px; border-radius: 6px; background: var(--workspace-surface); font-family: inherit; font-size: 11px; font-weight: 600; white-space: nowrap; }
-  nebula-browser .workspace-shortcut-form { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(100%, 560px); margin-top: 14px; }
-  nebula-browser .workspace-shortcut-form input { flex: 1 1 150px; min-width: 0; height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 999px; background: var(--workspace-input); font-size: 12px; }
-  nebula-browser .workspace-shortcut-form button { flex: 0 0 auto; min-height: 34px; padding: 6px 14px; border: 1px solid var(--workspace-border); border-radius: 999px; background: var(--workspace-toolbar); font-size: 12px; font-weight: 600; }
-  nebula-browser .workspace-shortcut-form button:hover { border-color: var(--workspace-accent); color: var(--workspace-accent); }
-  nebula-browser .workspace-shortcut-wrap { position: relative; display: inline-flex; }
-  nebula-browser .workspace-shortcut-remove { position: absolute; top: 2px; right: 2px; z-index: 2; display: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; background: var(--workspace-surface); color: var(--workspace-muted); font-size: 11px; line-height: 1; }
-  nebula-browser .workspace-shortcut-wrap:hover .workspace-shortcut-remove, nebula-browser .workspace-shortcut-remove:focus-visible { display: flex; align-items: center; justify-content: center; }
+  nebula-browser .workspace-shortcut-dialog { width: min(400px, 92vw); max-height: 90dvh; margin: auto; padding: 24px; border: 1px solid var(--workspace-border); border-radius: var(--sf-radius-card); background: var(--workspace-toolbar); color: var(--workspace-text); box-shadow: var(--sf-shadow-card); }
+  nebula-browser .workspace-shortcut-dialog::backdrop { background: rgb(3 7 16 / 62%); backdrop-filter: blur(5px); }
+  nebula-browser .workspace-shortcut-form { display: grid; gap: 16px; font-weight: 500; }
+  nebula-browser .workspace-shortcut-form h2 { font-size: 20px; font-weight: 600; }
+  nebula-browser .workspace-shortcut-form input { display: block; width: 100%; height: 44px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--workspace-border); border-radius: var(--sf-radius-control); background: var(--workspace-input); font-size: 16px; font-weight: 400; }
+  nebula-browser #shortcut-error { color: var(--sf-danger); }
+  nebula-browser #shortcut-error:empty { display: none; }
+  nebula-browser .workspace-shortcut-form > div { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  nebula-browser .workspace-shortcut-form button { min-height: 42px; border-radius: var(--sf-radius-control); font-size: 14px; }
+  nebula-browser .workspace-shortcut-form [type="submit"] { background: var(--workspace-accent); color: var(--sf-on-accent, var(--workspace-surface)); }
+  nebula-browser .workspace-shortcut-form [type="submit"]:hover { background: var(--sf-accent-hover, var(--navbar-link-hover-color)); }
   nebula-browser .workspace-tab-preview { position: fixed; z-index: 44; display: flex; flex-direction: column; gap: 2px; width: min(280px, calc(100vw - 16px)); padding: 10px 12px; border: 1px solid var(--workspace-border); border-radius: 12px; background: color-mix(in srgb, var(--workspace-toolbar) 97%, black); backdrop-filter: blur(14px); box-shadow: 0 14px 36px rgb(0 0 0 / 48%); pointer-events: none; }
   nebula-browser .workspace-tab-preview strong { overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
   nebula-browser .workspace-tab-preview-thumb { width: 100%; height: auto; max-height: 180px; margin-bottom: 6px; border: 1px solid var(--workspace-border); border-radius: 8px; background: var(--workspace-toolbar); object-fit: cover; object-position: top; }
@@ -1270,16 +1253,18 @@ const tips = locale === "jp"
   nebula-browser .workspace-menu > summary { list-style: none; cursor: pointer; }
   nebula-browser .workspace-menu > summary::-webkit-details-marker { display: none; }
   nebula-browser .workspace-menu[open] > summary { background: var(--workspace-hover); }
-  nebula-browser .workspace-menu nav { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; width: min(244px, calc(100vw - 16px)); max-height: min(480px, calc(100dvh - 116px)); overflow-y: auto; overscroll-behavior: contain; padding: 8px; border: 1px solid var(--workspace-border); border-radius: 14px; background: var(--workspace-toolbar); box-shadow: 0 12px 32px rgb(0 0 0 / 42%); }
-  nebula-browser .workspace-menu nav p { margin: 8px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--workspace-border); color: var(--workspace-muted); font-size: 12px; }
-  nebula-browser .workspace-menu nav a, nebula-browser .workspace-menu nav button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 6px; }
-  nebula-browser .workspace-menu nav a > span { margin-left: auto; }
-  nebula-browser .workspace-menu nav a:hover, nebula-browser .workspace-menu nav button:hover { background: var(--workspace-hover); }
+  nebula-browser .workspace-menu nav { position: absolute; top: calc(100% + 8px); right: 0; z-index: 36; width: min(296px, calc(100vw - 16px)); max-height: min(680px, calc(100dvh - 128px)); overflow-y: auto; overscroll-behavior: contain; padding: 8px; border: 1px solid var(--workspace-border); border-radius: 14px; background: var(--workspace-toolbar); box-shadow: 0 12px 32px rgb(0 0 0 / 42%); }
+  nebula-browser .workspace-menu nav p { margin: 8px 4px 4px; padding: 12px 8px 4px; border-top: 1px solid var(--workspace-border); color: var(--workspace-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+  nebula-browser .workspace-menu nav > button { display: flex; justify-content: flex-start; gap: 12px; width: 100%; padding: 9px 12px; text-align: left; border-radius: 8px; }
+  nebula-browser .workspace-menu nav > button svg { width: 18px; height: 18px; color: var(--workspace-muted); }
+  nebula-browser .workspace-menu .workspace-menu-command { background: var(--workspace-input); color: var(--workspace-text); }
+  nebula-browser .workspace-menu .workspace-menu-command:hover { background: var(--workspace-hover); }
+  nebula-browser .workspace-menu kbd { margin-left: auto; white-space: nowrap; }
 
   nebula-browser .workspace-bookmarks-bar { display: flex; flex: 0 0 32px; align-items: center; gap: 8px; min-width: 0; padding: 0 12px 4px; border-bottom: 1px solid var(--workspace-border); background: var(--workspace-toolbar); }
+  nebula-browser .workspace-bookmarks-bar:has([data-bookmarks-bar]:empty) { display: none; }
   nebula-browser .workspace-bookmarks-list { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   nebula-browser .workspace-bookmarks-list::-webkit-scrollbar { display: none; }
-  nebula-browser .workspace-bookmarks-list > p { overflow: hidden; margin: 0; color: var(--workspace-muted); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
   nebula-browser .workspace-bookmarks-list button { flex: 0 0 auto; max-width: 160px; height: 26px; padding: 4px 8px; border-radius: 16px; font-size: 11px; }
   nebula-browser .workspace-bookmarks-list button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   nebula-browser .workspace-bookmarks-list svg { width: 14px; height: 14px; }
@@ -1309,128 +1294,157 @@ const tips = locale === "jp"
   nebula-browser .workspace-load-error-card h2 { margin: 0; font-size: 17px; font-weight: 650; }
   nebula-browser .workspace-load-error-card p { margin: 0; color: var(--workspace-muted); font-size: 13px; line-height: 1.6; }
   nebula-browser .workspace-load-error-card button { min-width: 96px; min-height: 38px; margin-top: 4px; padding: 8px 18px; border-radius: 999px; background: var(--workspace-accent); color: #10151c; font-weight: 650; }
-  nebula-browser .workspace-empty { position: relative; isolation: isolate; display: flex; justify-content: center; width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; background: var(--workspace-surface); }
-  nebula-browser .workspace-fission-bg { pointer-events: none; position: fixed; inset: 0; z-index: 0; overflow: hidden; }
-  nebula-browser .workspace-empty > .workspace-fission-bg { position: absolute; }
-  nebula-browser .workspace-fission-grid {
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(color-mix(in srgb, var(--workspace-accent) 9%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--workspace-accent) 9%, transparent) 1px, transparent 1px);
-    background-size: 44px 44px;
-    mask-image: radial-gradient(ellipse 78% 68% at 50% 34%, #000 18%, transparent 86%);
-    -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 34%, #000 18%, transparent 86%);
-  }
-  nebula-browser .workspace-fission-glow { position: absolute; border-radius: 50%; filter: blur(68px); will-change: transform, opacity; }
-  nebula-browser .workspace-fission-glow-left {
-    top: -12%;
-    left: 10%;
-    width: clamp(260px, 42vw, 560px);
-    height: clamp(260px, 42vw, 560px);
-    background: radial-gradient(circle, color-mix(in srgb, var(--workspace-accent) 30%, #38bdf8) 0%, transparent 72%);
-    opacity: 0.42;
-  }
-  nebula-browser .workspace-fission-glow-right {
-    right: 8%;
-    bottom: -16%;
-    width: clamp(280px, 44vw, 600px);
-    height: clamp(280px, 44vw, 600px);
-    background: radial-gradient(circle, color-mix(in srgb, var(--workspace-accent) 22%, #a78bfa) 0%, transparent 72%);
-    opacity: 0.36;
-  }
-  nebula-browser .workspace-fission-glow-core {
-    top: 14%;
-    left: 50%;
-    width: clamp(220px, 34vw, 440px);
-    height: clamp(160px, 24vw, 300px);
-    transform: translateX(-50%);
-    background: radial-gradient(ellipse, color-mix(in srgb, #fbbf24 18%, var(--workspace-accent)) 0%, transparent 74%);
-    opacity: 0.24;
-  }
-  nebula-browser .workspace-fission-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0.9; fill: none; stroke: none; }
-  nebula-browser .workspace-newtab-content { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; width: min(100%, 680px); margin-top: clamp(36px, 9.5vh, 108px); padding: 0 32px 44px; text-align: center; }
-  nebula-browser .workspace-newtab-logo {
+  /* The middle column follows the available tab width, including when the
+     vertical rail or the library is open. Leave the horizon clear below it. */
+  nebula-browser .workspace-empty {
+    --orbit-glass: rgb(18 30 53 / 78%);
+    --orbit-edge: rgb(213 230 255 / 22%);
+    --orbit-accent: var(--sf-accent, #85caff);
     position: relative;
+    isolation: isolate;
+    container: newtab / inline-size;
     display: grid;
-    place-items: center;
-    width: 82px;
-    height: 82px;
-    margin-bottom: 16px;
-    border-radius: 50%;
-    border: 1px solid color-mix(in srgb, var(--workspace-accent) 42%, var(--workspace-border));
-    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--workspace-accent) 24%, var(--workspace-toolbar)), color-mix(in srgb, var(--workspace-surface) 86%, transparent));
-    color: var(--workspace-accent);
-    box-shadow: 0 0 36px color-mix(in srgb, var(--workspace-accent) 32%, transparent), inset 0 1px 0 rgb(255 255 255 / 16%);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(16px, 3fr) auto minmax(32px, 7fr) auto;
+    justify-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    color: #f7faff;
+    background: #090f20;
   }
-  nebula-browser .workspace-newtab-logo svg { width: 52px; height: 52px; fill: currentColor; stroke: none; filter: drop-shadow(0 0 12px color-mix(in srgb, var(--workspace-accent) 52%, transparent)); }
-  nebula-browser .workspace-newtab-logo-ring {
-    position: absolute;
-    inset: -7px;
-    border-radius: 50%;
-    border: 1px dashed color-mix(in srgb, var(--workspace-accent) 44%, transparent);
-    pointer-events: none;
+  nebula-browser .workspace-orbit, nebula-browser [data-sf-bg] {
+    pointer-events: none; position: absolute; inset: 0; z-index: -1;
+    width: 100%; height: 100%; object-fit: cover; object-position: 50% 72%;
+    background-position: center; background-size: cover; background-repeat: no-repeat;
+  }
+  nebula-browser [data-sf-bg] { z-index: -2; }
+  nebula-browser .workspace-empty:has(.workspace-orbit[hidden]) { background: var(--workspace-surface); }
+  nebula-browser .workspace-empty:has(.workspace-orbit[hidden])::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(5 12 28 / 45%);
+  }
+  nebula-browser .workspace-newtab-header {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    width: 100%; padding: clamp(16px, 3.5dvh, 36px) clamp(16px, 3cqw, 48px) 0;
+  }
+  nebula-browser .workspace-newtab-meta { display: flex; align-items: center; gap: 16px; min-width: 0; text-shadow: 0 1px 6px #060b18; }
+  nebula-browser .workspace-newtab-clock { font-size: clamp(24px, 3cqw, 36px); font-weight: 500; line-height: 1.1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  nebula-browser .workspace-newtab-clock:not([hidden]) + div:has(p:not([hidden])) { padding-inline-start: 16px; border-inline-start: 1px solid var(--orbit-edge); }
+  nebula-browser .workspace-newtab-meta > div { min-width: 0; }
+  nebula-browser .workspace-newtab-greeting { max-width: 32ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 500; }
+  nebula-browser .workspace-newtab-date { color: #c4d1e9; font-size: 13px; }
+  nebula-browser .workspace-customize, nebula-browser .workspace-apps {
+    border: 1px solid var(--orbit-edge);
+    background: var(--orbit-glass);
+    backdrop-filter: var(--sf-blur-filter, blur(12px));
+    box-shadow: 0 4px 20px rgb(0 0 0 / 16%), inset 0 1px 0 rgb(255 255 255 / 4%);
+  }
+  nebula-browser .workspace-customize { flex: none; min-height: 40px; padding: 8px 16px; border-radius: 24px; font-weight: 500; }
+  nebula-browser .workspace-customize:hover { border-color: var(--orbit-accent); background: #203450; }
+  nebula-browser .workspace-customize svg { width: 17px; height: 17px; }
+  nebula-browser .workspace-newtab-content {
+    grid-row: 3; width: min(calc(100% - 32px), 700px);
+    display: grid; justify-items: center; gap: clamp(18px, 3.5dvh, 32px);
+    grid-template-columns: minmax(0, 1fr);
   }
   nebula-browser .workspace-wordmark {
-    margin: 0 0 14px;
-    color: var(--workspace-text);
-    background: linear-gradient(120deg, var(--workspace-text) 16%, color-mix(in srgb, var(--workspace-accent) 82%, #38bdf8) 58%, color-mix(in srgb, var(--workspace-accent) 55%, #a78bfa) 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    font-size: clamp(40px, 4.5vw, 60px);
+    display: flex; align-items: center; gap: .12em; margin: 0;
+    font-size: clamp(28px, 8.8cqw, 60px);
     font-weight: 600;
-    letter-spacing: -2px;
-    line-height: 1.15;
-    filter: drop-shadow(0 6px 24px color-mix(in srgb, var(--workspace-accent) 22%, transparent));
+    letter-spacing: -.045em; line-height: 1.1;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 32%);
+  }
+  nebula-browser .workspace-wordmark .workspace-logo {
+    width: 1.45em; height: 1.45em; color: var(--orbit-accent);
+    filter: drop-shadow(0 0 14px color-mix(in srgb, var(--orbit-accent) 35%, transparent));
   }
   nebula-browser .workspace-newtab-search {
-    display: flex;
-    flex: 0 0 50px;
-    align-items: center;
-    gap: 12px;
-    width: min(100%, 584px);
-    height: 50px;
-    padding: 0 8px 0 20px;
-    border: 1px solid color-mix(in srgb, var(--workspace-accent) 28%, var(--workspace-border));
-    border-radius: 28px;
-    background: color-mix(in srgb, var(--workspace-toolbar) 78%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 10px 30px rgb(0 0 0 / 26%), inset 0 1px 0 rgb(255 255 255 / 8%);
-    text-align: left;
+    position: relative; z-index: 1; display: flex; align-items: center; gap: 14px;
+    width: 100%; height: 62px; padding: 8px 9px 8px 22px;
+    border: 1px solid rgb(189 214 255 / 34%);
+    border-radius: calc(var(--sf-radius-control) * 3);
+    background: rgb(32 47 75 / 86%);
+    backdrop-filter: var(--sf-blur-filter, blur(12px));
+    box-shadow: 0 12px 36px rgb(0 0 0 / 22%), inset 0 1px 0 rgb(255 255 255 / 9%);
   }
-  nebula-browser .workspace-newtab-search > svg { color: var(--workspace-muted); }
-  nebula-browser .workspace-newtab-search:hover { border-color: color-mix(in srgb, var(--workspace-accent) 52%, var(--workspace-border)); box-shadow: 0 12px 34px rgb(0 0 0 / 32%), 0 0 24px color-mix(in srgb, var(--workspace-accent) 16%, transparent); }
-  nebula-browser .workspace-newtab-search:focus-within { border-color: var(--workspace-accent); outline: 0; box-shadow: 0 0 0 2px color-mix(in srgb, var(--workspace-accent) 45%, transparent), 0 14px 36px rgb(0 0 0 / 34%), 0 0 32px color-mix(in srgb, var(--workspace-accent) 26%, transparent); }
-  nebula-browser [data-newtab-address] { flex: 1; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; font-size: 14px; }
+  nebula-browser .workspace-newtab-search > svg { width: 24px; height: 24px; color: #c6d7f3; }
+  nebula-browser .workspace-newtab-search:hover { border-color: rgb(189 214 255 / 68%); }
+  nebula-browser .workspace-newtab-search:focus-within { border-color: var(--orbit-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--orbit-accent) 18%, transparent); }
+  nebula-browser [data-newtab-address] { flex: 1; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; font-size: max(16px, calc(17px * var(--sf-font-scale, 1))); color: white; }
+  nebula-browser [data-newtab-address]::placeholder { color: #c2cee2; text-overflow: ellipsis; }
   nebula-browser [data-newtab-address]:focus-visible { outline: 0; }
-  nebula-browser .workspace-newtab-search button { color: var(--workspace-accent); }
-  nebula-browser .workspace-shortcuts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: min(100%, 560px); margin-top: 24px; }
-  nebula-browser .workspace-app-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(100%, 560px); margin-top: 18px; }
-  nebula-browser .workspace-app-pill { min-height: 33px; padding: 6px 14px; border: 1px solid color-mix(in srgb, var(--workspace-accent) 22%, var(--workspace-border)); border-radius: 999px; background: color-mix(in srgb, var(--workspace-toolbar) 72%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--workspace-text); font-size: 12px; font-weight: 500; box-shadow: 0 4px 14px rgb(0 0 0 / 16%); }
-  nebula-browser .workspace-app-pill:hover { border-color: var(--workspace-accent); color: var(--workspace-accent); transform: translateY(-1px); box-shadow: 0 8px 20px color-mix(in srgb, var(--workspace-accent) 22%, transparent); }
-  nebula-browser .workspace-shortcut { display: flex; flex: 0 0 88px; flex-direction: column; gap: 10px; width: 88px; min-height: 104px; padding: 12px 4px; border: 1px solid transparent; border-radius: 14px; }
-  nebula-browser .workspace-shortcut:hover { border-color: color-mix(in srgb, var(--workspace-accent) 30%, var(--workspace-border)); background: color-mix(in srgb, var(--workspace-toolbar) 65%, transparent); backdrop-filter: blur(10px); transform: translateY(-2px); }
-  nebula-browser .workspace-shortcut-icon { display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%; background: var(--workspace-toolbar); color: var(--workspace-accent); font-size: 20px; font-weight: 600; box-shadow: 0 6px 18px rgb(0 0 0 / 28%), 0 0 0 1px rgb(255 255 255 / 12%) inset; }
+  nebula-browser .workspace-newtab-search > button { width: 44px; height: 44px; color: var(--sf-on-accent, #0a1a31); background: var(--orbit-accent); }
+  nebula-browser .workspace-newtab-search > button:hover { background: var(--sf-accent-hover, #bbe2ff); }
+  nebula-browser .workspace-newtab-search > button svg { width: 22px; height: 22px; stroke-width: 2; }
+  nebula-browser [data-newtab-list] { max-height: min(320px, 36dvh); color: var(--workspace-text); }
+  nebula-browser .workspace-shortcuts { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; gap: 8px; }
+  nebula-browser [data-shortcuts] { display: contents; }
+  nebula-browser .workspace-shortcuts:has([data-shortcuts][hidden]) { display: none; }
+  nebula-browser .workspace-shortcut-wrap, nebula-browser .workspace-add-shortcut { position: relative; flex: 1 1 64px; min-width: 0; max-width: 88px; }
+  nebula-browser .workspace-shortcut-wrap .workspace-shortcut { width: 100%; }
+  nebula-browser .workspace-shortcut { display: flex; flex-direction: column; gap: 12px; padding: 6px 0; border-radius: var(--sf-radius-card); }
+  nebula-browser .workspace-shortcut:hover { background: transparent; }
+  nebula-browser .workspace-shortcut-icon {
+    display: grid; place-items: center; width: 56px; height: 56px;
+    background: var(--orbit-glass); border: 1px solid var(--orbit-edge); border-radius: var(--sf-radius-card);
+    color: var(--orbit-accent); font-size: 24px; font-weight: 600;
+    box-shadow: 0 5px 14px rgb(0 0 0 / 20%), inset 0 1px 0 rgb(255 255 255 / 5%);
+  }
+  nebula-browser .workspace-shortcut:hover .workspace-shortcut-icon { background: #2e4163; border-color: var(--orbit-accent); }
+  nebula-browser .workspace-shortcut .workspace-shortcut-icon:has([data-host], img) { background: #f5f8ff; color: #0c1220; }
+  nebula-browser .workspace-shortcut-icon svg { width: 30px; height: 30px; stroke: none; }
+  nebula-browser .workspace-shortcut-icon [data-host="www.wikipedia.org"] { font: 34px/1 Georgia, serif; }
+  nebula-browser .workspace-shortcut-icon [data-host="www.reddit.com"] { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #ff4500; color: white; }
+  nebula-browser [data-host="www.reddit.com"] svg { width: 26px; height: 26px; }
+  nebula-browser .workspace-add-shortcut .workspace-shortcut-icon { border-style: dashed; border-color: #99b3d8; color: #dceaff; }
+  nebula-browser .workspace-add-shortcut svg { width: 26px; height: 26px; stroke: currentColor; }
+  nebula-browser .workspace-shortcut-remove { position: absolute; top: -3px; right: 0; width: 28px; height: 28px; padding: 0; border: 1px solid var(--orbit-edge); border-radius: 50%; background: #101c34; font-size: 18px; }
+  nebula-browser .workspace-shortcut-remove:hover { background: #ac343c; color: white; }
+  @media (hover: hover) and (pointer: fine) {
+    nebula-browser .workspace-shortcut-wrap:not(:hover, :focus-within) .workspace-shortcut-remove { opacity: 0; pointer-events: none; }
+  }
   nebula-browser .workspace-tab-favicon { border-radius: 4px; object-fit: contain; }
   nebula-browser [data-stop-icon] { display: none; }
   nebula-browser [data-action="reload"].is-stopping [data-stop-icon] { display: block; }
   nebula-browser [data-action="reload"].is-stopping [data-reload-icon] { display: none; }
   nebula-browser .workspace-shortcut-favicon { width: 30px; height: 30px; border-radius: 8px; object-fit: contain; }
-  nebula-browser .workspace-shortcut-label { width: 100%; overflow: hidden; color: var(--workspace-text); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
-  nebula-browser .workspace-newtab-note { margin: 24px 0 0; color: var(--workspace-muted); font-size: 11px; }
-  nebula-browser .workspace-sf-bg { position: absolute; inset: 0; pointer-events: none; background-position: center; background-size: cover; background-repeat: no-repeat; }
-  nebula-browser .workspace-newtab-meta { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 0 24px; }
-  nebula-browser .workspace-newtab-greeting { margin: 0; color: var(--workspace-muted); font-size: calc(13px * var(--sf-font-scale, 1)); font-weight: 500; }
-  nebula-browser .workspace-newtab-clock { margin: 0; color: var(--workspace-text); font-size: calc(24px * var(--sf-font-scale, 1)); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1.2; }
-  nebula-browser .workspace-newtab-date { margin: 0; color: var(--workspace-muted); font-size: calc(12px * var(--sf-font-scale, 1)); }
-  nebula-browser { font-family: var(--sf-font-family, inherit); letter-spacing: var(--sf-letter-spacing, normal); }
+  nebula-browser .workspace-shortcut-label { width: 100%; overflow: hidden; font-size: calc(13px * var(--sf-font-scale, 1)); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 5px #070d1d; }
   nebula-browser .workspace-tab { border-radius: var(--sf-tab-radius, 10px 10px 0 0); height: var(--sf-tab-height, 36px); padding-left: var(--sf-tab-pad-inline, 10px); }
-  nebula-browser .workspace-newtab-search { border-radius: calc(var(--sf-radius-control, 12px) + 16px); }
-  nebula-browser .workspace-customize { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; padding: 8px 16px; border: 1px solid color-mix(in srgb, var(--workspace-accent) 28%, var(--workspace-border)); border-radius: 20px; background: color-mix(in srgb, var(--workspace-toolbar) 72%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--workspace-accent); font-size: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 22%); }
-  nebula-browser .workspace-customize:hover { border-color: var(--workspace-accent); filter: brightness(1.12); transform: translateY(-1px); }
-  nebula-browser .workspace-customize svg { width: 16px; height: 16px; }
+  nebula-browser .workspace-apps {
+    grid-row: 5; display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap;
+    max-width: calc(100% - 24px); margin-bottom: clamp(20px, 4dvh, 44px); padding: 6px;
+    background: rgb(12 22 41 / 86%); border-radius: var(--sf-radius-card);
+  }
+  nebula-browser .workspace-apps button { padding: 10px 16px; min-height: 42px; border-radius: var(--sf-radius-control); font-size: 14px; font-weight: 500; }
+  nebula-browser .workspace-apps button:hover { background: rgb(166 207 255 / 16%); }
+  nebula-browser .workspace-apps svg { width: 21px; height: 21px; color: #a8d8ff; stroke: none; }
+  nebula-browser .workspace-apps [data-sf="ai"] svg { color: #c6b4ff; }
+  nebula-browser .workspace-apps [data-sf="games"] svg { color: #86e8ca; }
+  nebula-browser .workspace-apps :is([data-sf="catalog"], [data-action="show-downloads"]) svg { color: #ffcd97; }
+  @container newtab (max-width: 700px) {
+    nebula-browser .workspace-shortcuts { max-width: 408px; }
+    nebula-browser .workspace-shortcut-wrap, nebula-browser .workspace-add-shortcut { flex: none; width: min(92px, (100% - 24px) / 4); }
+    nebula-browser .workspace-shortcuts:has(.workspace-shortcut-wrap:nth-child(8)) :is(.workspace-shortcut-wrap, .workspace-add-shortcut) { width: calc((100% - 32px) / 5); }
+    nebula-browser .workspace-shortcut { gap: 8px; }
+    nebula-browser .workspace-shortcut-icon { width: 48px; height: 48px; }
+    nebula-browser .workspace-customize { width: 42px; height: 42px; padding: 0; }
+    nebula-browser .workspace-customize span { display: none; }
+    nebula-browser .workspace-customize svg { width: 21px; height: 21px; }
+    nebula-browser .workspace-newtab-search { height: 54px; gap: 8px; padding: 6px 6px 6px 16px; }
+    nebula-browser .workspace-newtab-search > button { width: 40px; height: 40px; }
+    nebula-browser .workspace-apps { margin-bottom: 16px; padding: 4px; gap: 0; width: min(100% - 20px, 460px); }
+    nebula-browser .workspace-apps button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; padding: 8px 0; font-size: clamp(10px, 2.9cqw, 13px); }
+    nebula-browser .workspace-apps span { max-width: 100%; overflow-wrap: anywhere; }
+    nebula-browser .workspace-orbit { object-position: 70% 76%; }
+  }
+  @container newtab (max-width: 460px) {
+    nebula-browser .workspace-newtab-meta { gap: 10px; }
+    nebula-browser .workspace-newtab-clock:not([hidden]) + div:has(p:not([hidden])) { padding-inline-start: 10px; }
+    nebula-browser .workspace-newtab-date, nebula-browser .workspace-shortcut-label { font-size: 12px; }
+    nebula-browser .workspace-newtab-search > svg { width: 20px; height: 20px; }
+    nebula-browser .workspace-newtab-search input::placeholder { font-size: 14px; }
+  }
 
   nebula-browser [data-library] { display: flex; flex: 0 0 320px; flex-direction: column; gap: 16px; width: 320px; max-width: 100%; overflow-y: auto; padding: 16px; border-left: 1px solid var(--workspace-border); background: var(--workspace-surface); scrollbar-width: thin; }
   nebula-browser .workspace-library-heading { display: flex; align-items: center; justify-content: space-between; }
@@ -1529,18 +1543,23 @@ const tips = locale === "jp"
   nebula-browser .workspace-mobile-btn svg { width: 21px; height: 21px; }
   nebula-browser .workspace-mobile-lens { color: var(--workspace-accent); background: color-mix(in srgb, var(--workspace-accent) 12%, transparent); }
 
-  nebula-browser .workspace-status-row { display: flex; flex: 0 0 24px; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; padding: 0 max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px, env(safe-area-inset-left)); border-top: 1px solid var(--workspace-border); color: var(--workspace-muted); background: var(--workspace-surface); font-size: 10px; }
-  nebula-browser [data-status] { overflow: hidden; margin: 0; white-space: nowrap; text-overflow: ellipsis; }
+  nebula-browser .workspace-status-row { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--workspace-border); color: var(--workspace-muted); background: var(--workspace-strip); font-size: 12px; }
+  nebula-browser .workspace-status-row > button { padding: 4px 8px; min-height: 28px; }
+  nebula-browser .workspace-status-row > button:focus-visible { outline-offset: -2px; }
+  nebula-browser .workspace-status-row [data-status] { overflow: hidden; margin: 0; white-space: nowrap; text-overflow: ellipsis; }
   nebula-browser [data-network] { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; }
-  nebula-browser [data-network]::before { width: 5px; height: 5px; border-radius: 50%; background: #81c995; content: ""; }
+  nebula-browser [data-network]::before { width: 7px; height: 7px; border-radius: 50%; background: #61dbaa; content: ""; }
   nebula-browser [data-network][data-offline="true"]::before { background: #fdd663; }
 
+  @media (max-width: 1000px) {
+    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-secondary-tool { display: none; }
+  }
   @media (max-width: 820px) {
-    nebula-browser .workspace-window-label { display: none; }
-    nebula-browser .workspace-toolbar > .workspace-secondary-tool { display: none; }
-    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-palette-btn,
-    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-toolkit-btn,
-    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-devtools-btn { display: none; }
+    nebula-browser .workspace-commands, nebula-browser .workspace-toolbar > .workspace-secondary-tool { display: none; }
+    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-toolkit-toggle,
+    nebula-browser.is-vertical-tabs .workspace-toolbar > .workspace-lens-btn { display: none; }
+    nebula-browser.is-vertical-tabs [data-address-form] { min-width: 0; }
+    nebula-browser.is-vertical-tabs .workspace-ext-actions { max-width: 52px; }
   }
 
   @media (max-width: 720px) {
@@ -1550,8 +1569,6 @@ const tips = locale === "jp"
     nebula-browser .workspace-ai-panel.is-docked { width: min(100%, 420px); }
     nebula-browser .workspace-stage.is-ext-sidepanel-docked > iframe { right: 0; width: 100%; }
     nebula-browser .workspace-ext-sidepanel { width: min(100%, 420px); }
-    nebula-browser .workspace-newtab-content { margin-top: 48px; padding-inline: 20px; }
-    nebula-browser .workspace-shortcuts { max-width: 400px; }
   }
 
   @media (max-width: 640px) {
@@ -1574,22 +1591,20 @@ const tips = locale === "jp"
     }
     nebula-browser .workspace-toolbar > .workspace-desktop-nav,
     nebula-browser .workspace-toolbar > .workspace-lens-btn,
-    nebula-browser .workspace-toolbar > .workspace-palette-btn,
-    nebula-browser .workspace-toolbar > .workspace-toolkit-btn,
-    nebula-browser .workspace-toolbar > .workspace-devtools-btn { display: none; }
-    nebula-browser [data-address-form] { position: static; min-width: 140px; }
-    nebula-browser .workspace-omnibox-list { left: 8px; right: 8px; top: calc(100% + 6px); }
+    nebula-browser .workspace-toolbar > .workspace-toolkit-toggle { display: none; }
+    nebula-browser [data-address-form] { position: static; min-width: 0; }
+    nebula-browser [data-omnibox-list] { left: 8px; right: 8px; top: calc(100% + 6px); }
     nebula-browser .workspace-toolbar > .workspace-icon-button,
     nebula-browser .workspace-menu > summary.workspace-icon-button { width: 38px; height: 38px; padding: 8px; }
     nebula-browser [data-address-form] { height: 42px; margin-inline: 2px; padding: 2px 4px 2px 8px; }
     nebula-browser .workspace-site-icon { flex-basis: 34px; width: 34px; height: 34px; }
     nebula-browser [data-address] { height: 34px; padding-inline: 6px; font-size: 16px; }
     nebula-browser [data-address-form] .workspace-icon-button { width: 34px; height: 34px; padding: 7px; }
-    nebula-browser .workspace-ext-actions { max-width: 104px; overflow-x: auto; scrollbar-width: none; }
+    nebula-browser .workspace-ext-actions { max-width: 48px; overflow-x: auto; scrollbar-width: none; }
     nebula-browser .workspace-ext-actions::-webkit-scrollbar { display: none; }
     nebula-browser .workspace-bookmarks-bar { display: none; }
     nebula-browser .workspace-mobile-bar { display: flex; }
-    nebula-browser .workspace-status-row { flex-basis: 26px; font-size: 11px; }
+    nebula-browser .workspace-status-row { font-size: 11px; }
     nebula-browser .workspace-find-bar { left: 8px; right: 8px; max-width: none; }
     nebula-browser .workspace-find-bar input { flex: 1; width: auto; min-width: 0; font-size: 16px; }
     nebula-browser [data-library] { inset: 0; width: 100%; border-left: 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
@@ -1597,7 +1612,7 @@ const tips = locale === "jp"
     nebula-browser [data-library-folder], nebula-browser [data-move-folder], nebula-browser [data-bookmark-move] input { height: 42px; font-size: 16px; }
     nebula-browser [data-library-items] li button:first-child { min-height: 44px; }
     nebula-browser [data-library-items] li button:last-child, nebula-browser [data-action="open-history-background"] { flex: 0 0 38px; width: 38px; height: 38px; }
-    nebula-browser .workspace-menu nav { width: min(268px, calc(100vw - 16px)); }
+    nebula-browser .workspace-menu nav { max-height: calc(100dvh - 136px - env(safe-area-inset-top)); }
     nebula-browser .workspace-menu nav a, nebula-browser .workspace-menu nav button { min-height: 44px; font-size: 14px; }
     nebula-browser .workspace-ext-popup { left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 130px); }
     nebula-browser .workspace-ai-panel.is-docked { width: 100%; border-left: 0; }
@@ -1609,18 +1624,10 @@ const tips = locale === "jp"
     nebula-browser .workspace-lens-form input { height: 40px; font-size: 16px; }
     nebula-browser .workspace-lens-submit { height: 40px; padding: 0 16px; font-size: 13px; }
     nebula-browser .workspace-lens-chip { min-height: 36px; padding: 6px 12px; font-size: 12px; }
-    nebula-browser .workspace-empty { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
-    nebula-browser .workspace-newtab-content { margin-top: 24px; padding: 0 16px 32px; }
-    nebula-browser .workspace-newtab-logo { width: 64px; height: 64px; margin-bottom: 12px; }
-    nebula-browser .workspace-newtab-logo svg { width: 40px; height: 40px; }
-    nebula-browser .workspace-wordmark { margin-bottom: 20px; font-size: clamp(32px, 9.5vw, 44px); letter-spacing: -1.4px; }
-    nebula-browser .workspace-newtab-search { height: 48px; padding: 0 6px 0 16px; }
-    nebula-browser [data-newtab-address] { font-size: 16px; }
-    nebula-browser .workspace-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 340px; margin-top: 20px; }
-    nebula-browser .workspace-shortcut { flex: initial; width: 100%; min-height: 92px; padding: 10px 4px; gap: 8px; }
-    nebula-browser .workspace-app-pills { gap: 8px; margin-top: 16px; }
-    nebula-browser .workspace-app-pill { min-height: 38px; padding: 8px 14px; font-size: 13px; }
-    nebula-browser .workspace-customize { min-height: 40px; margin-top: 18px; }
+    nebula-browser .workspace-newtab-content { gap: 20px; }
+    nebula-browser .workspace-empty { grid-template-rows: auto minmax(20px, 2fr) auto minmax(32px, 5fr) auto; }
+    nebula-browser [data-address-form]:has([data-address]:focus) :is(.workspace-bookmark, .workspace-reader-btn, .workspace-zoom-badge) { display: none; }
+    nebula-browser .workspace-toolbar:has([data-address]:focus) > :is(.workspace-ext-actions, .workspace-media-btn) { display: none; }
     nebula-browser .workspace-restore { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
     nebula-browser .workspace-restore p { flex-basis: calc(100% - 40px); }
     nebula-browser .workspace-restore [data-action="dismiss-restore"] { order: -1; }
@@ -1635,27 +1642,32 @@ const tips = locale === "jp"
     nebula-browser [data-tab-search-input] { font-size: 16px; }
   }
 
-  @media (max-height: 600px) {
-    nebula-browser .workspace-newtab-content { margin-top: 16px; }
-    nebula-browser .workspace-newtab-logo { width: 52px; height: 52px; margin-bottom: 10px; }
-    nebula-browser .workspace-newtab-logo svg { width: 34px; height: 34px; }
-    nebula-browser .workspace-wordmark { margin-bottom: 14px; font-size: clamp(28px, 6vw, 40px); }
-    nebula-browser .workspace-newtab-note { display: none; }
+  @media (max-height: 690px) {
+    nebula-browser .workspace-empty { grid-template-rows: auto minmax(8px, 1fr) auto minmax(16px, 4fr) auto; }
+    nebula-browser .workspace-newtab-content { gap: 12px; }
+    nebula-browser .workspace-wordmark { font-size: clamp(28px, 8cqw, 40px); }
+    nebula-browser .workspace-newtab-header { padding-top: 12px; }
+    nebula-browser .workspace-apps { margin-bottom: 12px; }
+    nebula-browser .workspace-orbit { opacity: .65; }
+  }
+  @media (max-height: 620px) and (max-width: 640px) {
+    nebula-browser .workspace-newtab-header { padding-top: 6px; }
+    nebula-browser .workspace-newtab-content { gap: 8px; }
+    nebula-browser .workspace-shortcut { gap: 4px; padding: 0; }
+    nebula-browser .workspace-shortcut-icon { width: 42px; height: 42px; }
+    nebula-browser .workspace-apps { margin-bottom: 8px; }
+    nebula-browser .workspace-apps button { padding: 4px 0; }
+  }
+  @media (max-height: 550px) {
+    nebula-browser .workspace-empty { grid-template-rows: auto 12px auto 20px auto; }
+    nebula-browser .workspace-wordmark { display: none; }
+    nebula-browser .workspace-orbit { opacity: .32; }
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    nebula-browser button, nebula-browser a { transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 180ms ease; }
+    nebula-browser button, nebula-browser a { transition-property: background-color, color, border-color, transform, box-shadow; transition-duration: var(--sf-motion-duration, 160ms); transition-timing-function: var(--sf-easing, ease); }
+    nebula-browser .workspace-shortcut:hover { transform: translateY(calc(-2px * var(--sf-motion-enabled, 1))); }
     nebula-browser .workspace-tab-loading { animation: workspace-tab-spin 1s linear infinite; transform-origin: center; }
-    nebula-browser .workspace-newtab-logo-ring { animation: workspace-tab-spin 28s linear infinite; }
-    nebula-browser .workspace-fission-orbit-a { transform-origin: 720px 300px; animation: workspace-fission-sway-a 38s ease-in-out infinite; }
-    nebula-browser .workspace-fission-orbit-b { transform-origin: 720px 300px; animation: workspace-fission-sway-b 46s ease-in-out infinite; }
-    nebula-browser .workspace-fission-pulse { transform-origin: 720px 300px; animation: workspace-fission-breathe 10s ease-in-out infinite; }
-    nebula-browser .workspace-fission-glow-left { animation: workspace-fission-float 16s ease-in-out infinite; }
-    nebula-browser .workspace-fission-glow-right { animation: workspace-fission-float 20s ease-in-out infinite reverse; }
     @keyframes workspace-tab-spin { to { transform: rotate(360deg); } }
-    @keyframes workspace-fission-sway-a { 0%, 100% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(8deg) scale(1.03); } }
-    @keyframes workspace-fission-sway-b { 0%, 100% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(-9deg) scale(0.97); } }
-    @keyframes workspace-fission-breathe { 0%, 100% { opacity: 0.65; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.08); } }
-    @keyframes workspace-fission-float { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(24px, -18px, 0); } }
   }
 </style>

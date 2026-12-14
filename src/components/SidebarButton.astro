@@ -1,17 +1,23 @@
 ---
-const { title, route } = Astro.props;
+interface Props {
+  title: string;
+  route: string;
+  isCurrent: boolean;
+}
+
+const { title, route, isCurrent } = Astro.props;
 ---
 
 <a
   href={route}
-  class="snap-center snap-always group flex flex-col items-center md:p-0 max-sm:p-3 sm:p-3 bg-navbar-color w-full rounded-3xl md:flex-row md:bg-none md:rounded-none"
+  aria-current={isCurrent ? "page" : undefined}
+  class:list={[
+    "flex h-full min-h-11 items-center justify-center gap-2 rounded-[var(--sf-radius-control)] px-2 py-2 text-sm transition-colors md:min-h-12 md:justify-start md:gap-3 md:px-3",
+    isCurrent
+      ? "font-semibold text-navbar-text-color forced-colors:underline"
+      : "font-medium text-[color:var(--sf-muted)] hover:bg-[var(--sf-surface-raised)] hover:text-text-color active:bg-[var(--sf-accent-soft)]",
+  ]}
 >
-  <div class="xl:p-2 max-sm:p-2 sm:p-2 md:p-0">
-    <slot />
-  </div>
-  <div
-    class="max-md:min-w-24 font-roboto text-center font-bold text-text-color roboto transition duration-500 group-hover:text-text-hover-color md:text-xl text-nowrap"
-  >
-    {title}
-  </div>
+  <slot />
+  <span class="min-w-0 break-words">{title}</span>
 </a>

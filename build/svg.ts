@@ -126,7 +126,7 @@ function parseHtml(html: string): ParsedHtml {
 		// opening <head> is captured by the head-tag scan below (which only matches
 		// OPEN tags, never </head>) and emitted as an unclosed element inside the
 		// SVG body — a fatal XML mismatch (e.g. Astro emits an explicit <head>).
-		.replace(/<\/?head[^>]*>/gi, '')
+		.replace(/<\/?head(?:\s[^>]*)?>/gi, '')
 		.trim();
 
 	const inlineStyles: string[] = [];

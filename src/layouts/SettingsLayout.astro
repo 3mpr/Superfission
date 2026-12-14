@@ -1,5 +1,6 @@
 ---
 import { Icon } from "astro-icon/components";
+import SidebarButton from "@components/SidebarButton.astro";
 import { getLangFromUrl, useTranslations } from "../i18n/utils";
 
 interface Props {
@@ -9,7 +10,7 @@ interface Props {
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 const { title } = Astro.props;
-const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
+const currentPath = Astro.url.pathname.replace(/\/*$/, "/");
 
 const settingsLinks = [
   {
@@ -20,123 +21,71 @@ const settingsLinks = [
   {
     title: t("settings.proxy"),
     route: `/${lang}/settings/pr/`,
-    icon: "ph:globe-hemisphere-east-fill",
+    icon: "ph:globe-hemisphere-east",
   },
   {
     title: t("settings.tab"),
     route: `/${lang}/settings/tab/`,
-    icon: "ph:laptop-fill",
+    icon: "ph:tabs",
   },
-  { title: "Miscellaneous", route: `/${lang}/settings/misc/`, icon: "ph:gear" },
-  { title: "Credits", route: `/${lang}/settings/credits/`, icon: "ph:user" },
-].map((link) => ({
-  ...link,
-  isCurrent: currentPath === link.route.replace(/\/+$/, ""),
-}));
+  {
+    title: lang === "jp" ? "その他" : "Miscellaneous",
+    route: `/${lang}/settings/misc/`,
+    icon: "ph:sliders-horizontal",
+  },
+  {
+    title: lang === "jp" ? "クレジット" : "Credits",
+    route: `/${lang}/settings/credits/`,
+    icon: "ph:users-three",
+  },
+] as const;
+const current = settingsLinks.find(({ route }) => route === currentPath);
+const pageTitle = current?.title ?? title;
 ---
 
-<div class="flex flex-row font-roboto" data-no-obfuscate>
-  <div
-    class="sf-settings sf-fission-surface fixed inset-x-0 top-16 bottom-0 z-0 flex min-h-0 flex-col bg-primary text-text-color md:flex-row"
+<div
+  class="sf-settings fixed inset-x-0 bottom-0 top-16 overflow-y-auto overscroll-contain bg-primary text-text-color md:flex md:overflow-hidden"
+  data-no-obfuscate
+>
+  <a
+    href="#settings-content"
+    class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-[var(--sf-radius-control)] focus:bg-[var(--sf-surface-raised)] focus:p-3"
   >
-    <div class="sf-fission-orbits" aria-hidden="true">
-      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
-        <defs>
-          <linearGradient id="sf-set-ring" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28" />
-            <stop offset="50%" stop-color="#a78bfa" stop-opacity="0.16" />
-            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.22" />
-          </linearGradient>
-        </defs>
-        <g class="sf-orbit-drift">
-          <ellipse cx="1160" cy="180" rx="420" ry="150" fill="none" stroke="url(#sf-set-ring)" stroke-width="1.2" transform="rotate(-24 1160 180)" />
-          <circle cx="1540" cy="10" r="3.5" fill="#7cc4ff" fill-opacity="0.65" />
-        </g>
-        <g class="sf-orbit-drift-reverse">
-          <ellipse cx="1160" cy="180" rx="390" ry="145" fill="none" stroke="url(#sf-set-ring)" stroke-width="1" stroke-dasharray="10 8" transform="rotate(52 1160 180)" />
-        </g>
-        <circle class="sf-core-pulse" cx="1160" cy="180" r="92" fill="none" stroke="#7cc4ff" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="3 9" />
-      </svg>
+    {lang === "jp" ? `${pageTitle}に移動` : `Skip to ${pageTitle}`}
+  </a>
+  <nav
+    aria-labelledby="settings-title"
+    data-settings-navigation
+    class="border-b border-[var(--sf-border-subtle)] bg-[var(--sf-surface)] p-2 md:w-56 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r md:px-3 md:py-6 lg:w-60 lg:py-8"
+  >
+    <h1
+      id="settings-title"
+      class="sr-only md:not-sr-only md:mb-4 md:px-3 md:text-xl md:font-semibold md:leading-8 md:tracking-tight"
+    >
+      {t("settings.settings")}
+    </h1>
+    <ul class="flex flex-wrap gap-1 md:flex-col md:flex-nowrap">
+      {settingsLinks.map((link) => (
+        <li class="max-w-full grow basis-1/4 sm:basis-auto md:min-w-0 md:grow-0">
+          <SidebarButton title={link.title} route={link.route} isCurrent={link.route === currentPath}>
+            <Icon name={link.icon} class="h-5 w-5 shrink-0" aria-hidden="true" />
+          </SidebarButton>
+        </li>
+      ))}
+    </ul>
+  </nav>
+
+  <main
+    id="settings-content"
+    aria-labelledby="settings-title settings-page-title"
+    tabindex="-1"
+    class="min-w-0 flex-1 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] focus-visible:!-outline-offset-4 sm:p-6 md:overflow-y-auto lg:p-8"
+  >
+    <div class="sf-settings__content">
+      <h2 id="settings-page-title" class="mb-4 text-2xl font-semibold tracking-tight md:mb-6 lg:text-[1.75rem]">
+        {pageTitle}
+      </h2>
+      <slot />
     </div>
-    <a
-      href="#settings-content"
-      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-lg focus:bg-navbar-color focus:p-3 focus:text-text-color focus:outline focus:outline-2 focus-visible:outline-offset-2 focus:outline-text-hover-color"
-    >
-      Skip to {title}
-    </a>
-    <nav
-      aria-label={t("settings.settings")}
-      tabindex="0"
-      data-settings-navigation
-      class="relative z-10 shrink-0 snap-x snap-proximity scroll-px-3 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-border-color bg-navbar-color/75 p-3 backdrop-blur-xl md:w-[17rem] md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-r lg:w-[19rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text-hover-color"
-    >
-      <ul class="flex w-max min-w-full items-stretch gap-2 md:w-full md:min-w-0 md:flex-col md:gap-2">
-        {settingsLinks.map(({ title: linkTitle, route, icon, isCurrent }) => (
-          <li class="shrink-0 snap-start">
-            <a
-              href={route}
-              aria-current={isCurrent ? "page" : undefined}
-              class:list={[
-                "group flex min-h-12 min-w-24 flex-row items-center justify-center gap-2 rounded-xl border bg-navbar-color px-3 py-2 transition-colors hover:border-text-hover-color/60 hover:text-text-hover-color motion-reduce:transition-none md:w-full md:min-w-0 md:justify-start md:gap-3 md:border-l-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-hover-color",
-                isCurrent
-                   ? "border-text-hover-color bg-input text-text-hover-color"
-                   : "border-transparent text-text-color",
-              ]}
-            >
-               <Icon name={icon} class="h-5 w-5 shrink-0 opacity-80 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-              <span class="min-w-0 whitespace-nowrap text-center text-[15px] font-semibold md:whitespace-normal md:break-words md:text-left">
-                {linkTitle}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-    <main
-      id="settings-content"
-      aria-labelledby="settings-title settings-page-title"
-      tabindex="-1"
-      class="relative z-10 min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-8 lg:p-10 lg:pt-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text-hover-color"
-    >
-      <div class="mb-6 border-b border-border-color pb-4">
-        <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-navbar-text-color">Superfission preferences</p>
-        <h1 id="settings-title" class="text-2xl font-bold tracking-tight md:text-3xl">
-        {t("settings.settings")}
-        </h1>
-        <h2 id="settings-page-title" class="mt-1 text-xl font-semibold tracking-tight text-text-color">{title}</h2>
-      </div>
-      <div class="sf-settings__content">
-        <slot />
-      </div>
-    </main>
-  </div>
+  </main>
 </div>
-
-<script>
-  function revealCurrentSettingsLink() {
-    const navigation = document.querySelector<HTMLElement>(
-      "[data-settings-navigation]",
-    );
-    const currentLink = navigation?.querySelector<HTMLElement>(
-      '[aria-current="page"]',
-    );
-    if (!navigation || !currentLink || navigation.scrollWidth <= navigation.clientWidth) {
-      return;
-    }
-
-    const navigationBounds = navigation.getBoundingClientRect();
-    const linkBounds = currentLink.getBoundingClientRect();
-    if (
-      linkBounds.left < navigationBounds.left + 12 ||
-      linkBounds.right > navigationBounds.right - 12
-    ) {
-      // Reveal only the horizontal navigation, without moving the page or stealing focus.
-      navigation.scrollLeft +=
-        linkBounds.left - navigationBounds.left -
-        (navigation.clientWidth - linkBounds.width) / 2;
-    }
-  }
-
-  revealCurrentSettingsLink();
-  document.addEventListener("astro:page-load", revealCurrentSettingsLink);
-</script>

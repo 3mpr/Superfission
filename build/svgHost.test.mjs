@@ -114,8 +114,9 @@ test('emits XML-well-formed SVG containing an XHTML iframe covering the viewport
 
 test('converts built app HTML into the SVG foreignObject instead of an iframe host', () => {
 	const svg = buildStaticSvg(
-		'<html><head><title>Superfission app</title></head><body><main>Superfission app content</main></body></html>'
+		'<html><head><title>Superfission app</title></head><body><header id="navbar">Menu</header><main>Superfission app content</main></body></html>'
 	);
+	assert.match(svg, /<header id="navbar">Menu<\/header>/, 'keep the application header when stripping the head wrapper');
 	assert.match(
 		svg,
 		/<foreignObject[\s\S]*<body[^>]*>[\s\S]*Superfission app content[\s\S]*<\/foreignObject>/
