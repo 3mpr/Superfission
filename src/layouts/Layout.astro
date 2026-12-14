@@ -164,10 +164,10 @@ const lang = getLangFromUrl(Astro.url);
       initSuperfissionBrowserLinks();
     </script>
     {!noHeader && <Header />}
-    <div class="fixed inset-0 z-10 h-full w-full">
+    <div class="sf-page-container fixed inset-0 z-10">
       <slot />
     </div>
-    <div id="mobilenavwrapper" class="fixed inset-x-0 top-16 bottom-0 z-20 w-full" inert aria-hidden="true">
+    <div id="mobilenavwrapper" class="fixed inset-x-0 top-[var(--chrome-header-height)] bottom-0 z-20" inert aria-hidden="true">
       <MobileNavigation />
     </div>
     <video
@@ -191,7 +191,20 @@ const lang = getLangFromUrl(Astro.url);
     /> 
     <style is:global>
       :root {
-        --chrome-header-height: 4rem;
+        --chrome-header-height: calc(4rem + env(safe-area-inset-top));
+      }
+
+      :root.nebula-embedded { --chrome-header-height: 0px; }
+
+      /* In landscape, keep standalone pages clear of both display cutouts.
+         The browser workspace handles its own chrome and framed pages. */
+      .sf-page-container > :is(.sf-page-shell, .sf-settings, .sf-fission-surface) {
+        inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+        bottom: env(safe-area-inset-bottom);
+      }
+
+      .sf-page-container > .ai-chat {
+        margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
       }
 
       html {
@@ -227,14 +240,12 @@ const lang = getLangFromUrl(Astro.url);
       .nebula-embedded #navbar,
       .nebula-embedded #mobilenavwrapper { display: none !important; }
 
-      .nebula-embedded [class~="top-16"] { top: 0 !important; }
-
-      .nebula-embedded [class~="mt-16"] { margin-top: 0 !important; height: 100% !important; }
-      .nebula-embedded .sf-page-shell { margin-top: 0 !important; height: 100% !important; }
-
-      .nebula-embedded .ai-chat { height: 100dvh !important; }
-
-      .nebula-embedded .ai-conversation { height: max(640px, calc(100dvh - 164px)) !important; }
+      /* Avoid Safari's focus zoom without disabling pinch-to-zoom. */
+      @media (pointer: coarse) {
+        :is(input:not([type=checkbox], [type=radio], [type=range]), textarea, select):focus {
+          font-size: max(16px, 1rem) !important;
+        }
+      }
 
       #navbar {
         background: color-mix(in srgb, var(--navbar-color) 92%, transparent);

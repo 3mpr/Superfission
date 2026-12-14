@@ -42,6 +42,7 @@ A full web browser in the browser: virtual tabs, split view, bookmarks and histo
 ## Features
 
 - **Tabbed browser workspace** at `/en_US/browser/` or `/jp/browser/`: up to 12 tabs with back, forward, reload, and a persistent address bar. Closed tabs release their controller frames.
+- **On phones**, tap **+** on the bottom bar for a new tab or tap the **tab count** to switch, close, or reopen tabs. Tap **…** beside a tab for actions like pinning and muting. Your preferred horizontal or vertical tab layout returns on wider screens.
 - **Bring-your-own-key AI chat** at `/en_US/ai/` or `/jp/ai/`: OpenAI-compatible model discovery and conversations over your selected Wisp connection. Superfission partner [crax-gpt](https://gpt.crax.lol) offers free API keys with generous limits; the chat's partner link opens the site through Superfission's browser. The provider controls availability, limits, and account requirements.
 - **Tab switching and cleanup**: press `Ctrl+\` (`Cmd+\` on macOS) to return to the last active tab. Rebind it in Toolkit → Keyboard shortcuts. Right-click a tab to close tabs on either side (above or below in vertical mode); pinned tabs stay open.
 - **Local bookmarks** with filtering and validated JSON import/export (up to 200 bookmarks). In Bookmarks, choose **Select** to move individual bookmarks or all visible results to an existing or new folder.

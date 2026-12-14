@@ -16,23 +16,23 @@ try {
 ---
 
 <Layout title="Chango Games">
-    <main class="sf-fission-surface fixed inset-0 z-0 mt-16 flex h-[calc(100%-4rem)] w-full flex-col bg-primary font-roboto text-text-color">
-        <div class="flex items-center justify-between gap-4 border-b border-border-color bg-navbar-color/80 px-4 py-3 sm:px-6">
+    <main class="sf-fission-surface !fixed inset-x-0 bottom-0 top-[var(--chrome-header-height)] z-0 flex flex-col overflow-y-auto overscroll-y-contain bg-primary font-roboto text-text-color [overflow-wrap:anywhere]">
+        <div class="flex shrink-0 items-center justify-between gap-4 border-b border-border-color bg-navbar-color/80 px-4 py-3 sm:px-6 [@media(max-height:28rem)]:py-2">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-[0.16em] text-navbar-text-color">Superfission arcade</p>
                 <h1 class="mt-1 text-lg font-semibold sm:text-xl">Chango Games</h1>
             </div>
             <span class="hidden rounded-full border border-border-color bg-input px-3 py-1 text-xs text-text-color/65 sm:inline-flex sm:items-center sm:gap-2"><span class="h-1.5 w-1.5 rounded-full bg-navbar-text-color" aria-hidden="true"></span>Ready to play</span>
         </div>
-        <div class="relative flex min-h-0 flex-1 items-center justify-center p-6">
-            <div class="w-full max-w-md text-center">
+        <div class="flex shrink-0 grow items-center justify-center p-4 sm:p-6 [@media(max-height:28rem)]:py-2">
+            <div class="w-full min-w-0 max-w-md text-center">
                 {configError ? (
                     <p id="space-config-error" role="alert" class="rounded-2xl border border-input-border-color bg-navbar-color px-5 py-4 text-sm leading-6 shadow-xl shadow-black/20">{configError}</p>
                 ) : (
                     <>
                         <h2 class="text-xl font-semibold">Games open in the Superfission browser</h2>
                         <p class="mt-3 text-sm leading-6 text-text-color/70">Play Space games in a Superfission browser tab, with the address bar, tabs, bookmarks, and history.</p>
-                        <a id="games-browser-link" href={gamesHref} class="mt-6 inline-flex items-center justify-center rounded-full bg-navbar-text-color px-6 py-3 text-sm font-semibold text-primary transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navbar-text-color">Open games in Superfission browser</a>
+                        <a id="games-browser-link" href={gamesHref} class="mt-6 inline-flex min-h-12 w-full max-w-full touch-manipulation items-center justify-center rounded-full bg-navbar-text-color px-4 py-3 text-sm font-semibold text-primary transition hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navbar-text-color sm:min-h-11 sm:w-auto sm:px-6 [@media(max-height:28rem)]:mt-3">Open games in Superfission browser</a>
                     </>
                 )}
             </div>

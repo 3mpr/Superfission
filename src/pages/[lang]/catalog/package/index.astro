@@ -5,14 +5,14 @@ export const getStaticPaths = () => STATIC_PATHS.map(({ params }) => ({ params: 
 ---
 
 <Layout title="Package">
-  <div
+  <main
     id="package-root"
-    class="sf-fission-surface fixed inset-0 z-0 mt-16 flex h-[calc(100%-4rem)] w-full flex-col items-center overflow-y-auto bg-primary px-4 py-8 font-roboto text-text-color sm:px-6 sm:py-12"
+    class="sf-fission-surface !fixed inset-x-0 bottom-0 top-[var(--chrome-header-height)] z-0 overflow-y-auto overscroll-contain bg-primary p-4 font-roboto text-text-color [overflow-wrap:anywhere] sm:px-6 sm:py-12 [&>*]:mx-auto"
   >
     <div class="flex min-h-[18rem] w-full max-w-5xl items-center justify-center rounded-3xl border border-border-color bg-navbar-color/70 shadow-xl shadow-black/10">
       <h1 class="text-2xl font-bold">Loading package…</h1>
     </div>
-  </div>
+  </main>
 </Layout>
 <script>
   import { catalogFetch, applyCatalogMedia } from "@utils/catalogFetch";
@@ -33,11 +33,12 @@ export const getStaticPaths = () => STATIC_PATHS.map(({ params }) => ({ params: 
     new URLSearchParams(location.search).get("pkg") || "";
 
   const media = (pkg: string, a: any): string => {
+    const preview = "w-full rounded-xl max-sm:aspect-video sm:h-full";
     if (a.background_video)
-      return `<video data-catalog-src="${esc(`/packages/${pkg}/${a.background_video}`)}" controls class="md:w-[44rem] md:h-[25rem] h-[12rem] w-full object-cover rounded-xl">Your browser does not support the video tag.</video>`;
+      return `<video data-catalog-src="${esc(`/packages/${pkg}/${a.background_video}`)}" controls playsinline class="${preview} object-cover">Your browser does not support the video tag.</video>`;
     if (a.backgroundImage)
-      return `<div data-catalog-bg="${esc(`/packages/${pkg}/${a.backgroundImage}`)}" class="md:w-[44rem] md:h-[25rem] h-[12rem] w-full object-cover bg-center rounded-xl"></div>`;
-    return `<img loading="lazy" data-catalog-src="${esc(`/packages/${pkg}/${a.image}`)}" alt="${esc(a.title)}" class="md:w-[44rem] md:h-[25rem] h-[12rem] w-full object-cover rounded-xl" />`;
+      return `<div data-catalog-bg="${esc(`/packages/${pkg}/${a.backgroundImage}`)}" class="${preview} bg-cover bg-center sm:min-h-[16rem]"></div>`;
+    return `<img loading="lazy" data-catalog-src="${esc(`/packages/${pkg}/${a.image}`)}" alt="${esc(a.title)}" class="${preview} object-cover sm:min-h-[16rem]" />`;
   };
 
   const renderDetail = (pkg: string, a: any) => {
@@ -50,21 +51,21 @@ export const getStaticPaths = () => STATIC_PATHS.map(({ params }) => ({ params: 
       a.type === "plugin-page" || a.type === "plugin-sw" ? "plugin" : a.type;
     root.innerHTML = `
       <div class="w-full max-w-5xl overflow-hidden rounded-3xl border border-border-color bg-navbar-color shadow-2xl shadow-black/20">
-        <div class="grid items-stretch lg:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)]">
-          <div class="min-h-[16rem] bg-input p-3 sm:p-5 [&>img]:h-full [&>img]:min-h-[16rem] [&>img]:w-full [&>img]:object-cover [&>video]:h-full [&>video]:w-full [&>div]:h-full [&>div]:min-h-[16rem]">${media(pkg, a)}</div>
-          <div class="flex flex-col p-6 sm:p-10">
-            <div class="mb-5 flex items-center justify-between gap-4">
+        <div class="grid grid-cols-1 items-stretch lg:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)]">
+          <div class="min-w-0 bg-input p-3 sm:min-h-[16rem] sm:p-5">${media(pkg, a)}</div>
+          <div class="flex min-w-0 flex-col p-4 sm:p-10">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-5 sm:gap-4">
               <span class="rounded-full bg-navbar-text-color/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-navbar-text-color">${esc(type)}</span>
               <span class="text-xs text-text-color/55">v${esc(a.version || "1.0")}</span>
             </div>
-            <h1 class="text-3xl font-bold leading-tight sm:text-4xl">${esc(a.title)}</h1>
+            <h1 class="text-2xl font-bold leading-tight sm:text-4xl">${esc(a.title)}</h1>
             <p class="mt-3 text-sm text-text-color/60">Created by <strong class="text-text-color">${esc(a.author)}</strong></p>
-            <p class="mt-6 leading-7 text-text-color/80">${esc(a.description)}</p>
-            <div class="mt-auto flex flex-col gap-3 pt-8 sm:flex-row">
+            <p class="mt-4 leading-7 text-text-color/80 sm:mt-6">${esc(a.description)}</p>
+            <div class="mt-auto flex flex-col gap-3 pt-5 sm:flex-row sm:pt-8">
               <button class="min-h-12 flex-1 rounded-xl border border-navbar-text-color bg-navbar-text-color px-6 py-3 font-semibold text-primary transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-color" id="install">Install</button>
               <button class="hidden min-h-12 flex-1 rounded-xl border border-input-border-color bg-input px-6 py-3 font-semibold text-text-color transition hover:bg-lighter focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-color" id="uninstall">Uninstall</button>
             </div>
-            <a href="../" class="mt-5 inline-flex items-center justify-center rounded-xl border border-border-color px-4 py-3 text-sm font-semibold text-text-color/75 transition hover:bg-input hover:text-text-color focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-color">← Back to catalog</a>
+            <a href="../" class="mt-3 inline-flex items-center justify-center rounded-xl border border-border-color px-4 py-3 text-sm font-semibold text-text-color/75 transition hover:bg-input hover:text-text-color focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-color sm:mt-5">← Back to catalog</a>
           </div>
         </div>
       </div>`;

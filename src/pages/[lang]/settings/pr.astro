@@ -56,7 +56,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
             }} 
             both={{enabled: false}}
         />
-        <div class="flex w-full flex-col gap-3">
+        <div class="flex min-w-0 flex-col gap-3">
           <label for="wispurl" class="sr-only">Wisp server</label>
           <label for="inputOnSelectValuecustom" class="sr-only">Custom Wisp WebSocket URL</label>
           <SettingsCard
@@ -78,7 +78,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
               showOnSelect: { value: 'custom' }
             }}
           />
-          <div class="sf-card w-full p-4">
+          <div class="sf-card w-full p-3 sm:p-4">
             <button
               id="testwispurl"
               type="button"
@@ -96,7 +96,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
             >
               No connectivity test run yet.
             </p>
-            <p id="wispTestHint" class="mt-2 text-xs leading-5 text-input-text opacity-70">
+            <p id="wispTestHint" class="mt-2 text-sm text-input-text opacity-70 md:text-xs md:leading-5">
               Tests do not save settings. Latency measures WebSocket connection setup, not proxy speed or Wisp compatibility.
             </p>
           </div>

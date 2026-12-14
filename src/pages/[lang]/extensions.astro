@@ -12,26 +12,28 @@ const lang = getLangFromUrl(Astro.url);
     data-lang={lang}
     data-no-obfuscate
     lang="en"
-    class="extensions-page sf-page-shell fixed inset-0 z-0 mt-16 h-[calc(100%-4rem)] overflow-y-auto overscroll-contain bg-primary px-4 pb-12 font-roboto text-text-color sm:px-6"
+    class="extensions-page sf-page-shell fixed inset-x-0 bottom-0 top-[var(--chrome-header-height)] z-0 overflow-y-auto overscroll-y-contain bg-primary px-3 pb-12 font-roboto text-text-color sm:px-6"
   >
-    <div class="mx-auto max-w-4xl pt-6 sm:pt-10">
+    <div class="mx-auto max-w-4xl pt-4 sm:pt-10">
       <h1 class="text-[1.75rem] font-bold leading-10 tracking-tight sm:text-[2rem]">Extensions</h1>
 
-      <div class="ext-surface mt-6">
+      <div class="ext-surface mt-4 sm:mt-6">
         <section aria-labelledby="extensions-cws-title" class="px-4 pb-2 pt-4 sm:px-6 sm:pb-3 sm:pt-6">
           <h2 id="extensions-cws-title" class="text-xl font-semibold tracking-tight">Install from a store</h2>
-          <form id="extensions-cws-form" class="mt-4 flex flex-col gap-2 sm:flex-row">
+          <form id="extensions-cws-form" class="mt-4 flex flex-col gap-2 min-[480px]:flex-row">
             <label class="sr-only" for="extensions-cws-input">Store link, extension ID or Firefox slug</label>
             <input
               id="extensions-cws-input"
               type="text"
               inputmode="url"
+              enterkeyhint="go"
               autocomplete="off"
               autocapitalize="off"
+              autocorrect="off"
               spellcheck="false"
               aria-describedby="extensions-stores"
               placeholder="Paste a store link, ID or slug"
-              class="sf-input min-w-0 text-base sm:flex-1"
+              class="sf-input min-w-0 text-base min-[480px]:flex-1"
             />
             <button id="extensions-cws-submit" type="submit" class="sf-btn sf-btn-primary">
               <Icon name="ph:download-simple" class="h-5 w-5" aria-hidden="true" />
@@ -66,10 +68,10 @@ const lang = getLangFromUrl(Astro.url);
               Choose the folder containing <code>manifest.json</code> (Manifest V2 or V3). Unzip archives first.
               If your browser can’t select folders, select all the extension files instead.
             </p>
-            <div class="sf-load-actions mt-4 grid grid-cols-2 gap-2 sm:grid-cols-[auto_auto_1fr]">
-              <button id="extensions-select-folder" type="button" class="sf-btn">Select folder</button>
-              <button id="extensions-select-files" type="button" class="sf-btn">Select files</button>
-              <button id="extensions-load" type="button" class="sf-btn sf-btn-primary col-span-2 sm:col-auto sm:justify-self-end">Load unpacked</button>
+            <div class="sf-load-actions mt-4 flex flex-wrap gap-2 sm:grid sm:grid-cols-[auto_auto_1fr]">
+              <button id="extensions-select-folder" type="button" class="sf-btn flex-[1_1_7.5rem]">Select folder</button>
+              <button id="extensions-select-files" type="button" class="sf-btn flex-[1_1_7.5rem]">Select files</button>
+              <button id="extensions-load" type="button" class="sf-btn sf-btn-primary basis-full sm:justify-self-end">Load unpacked</button>
             </div>
             <input id="extensions-folder-input" type="file" multiple="" class="sr-only" aria-label="Unpacked extension folder" tabindex="-1" />
             <input id="extensions-files-input" type="file" multiple="" class="sr-only" aria-label="Unpacked extension files" tabindex="-1" />
@@ -80,7 +82,7 @@ const lang = getLangFromUrl(Astro.url);
       <p id="extensions-error" role="alert" hidden="" class="sf-alert mt-4 px-4 py-3 text-sm leading-6"></p>
       <p id="extensions-status" role="status" aria-live="polite"></p>
 
-      <section aria-labelledby="extensions-installed-title" class="mt-6">
+      <section aria-labelledby="extensions-installed-title" class="mt-4 sm:mt-6">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 id="extensions-installed-title" class="text-xl font-semibold tracking-tight">
             Installed <span id="extensions-count" class="ext-muted text-base font-normal tabular-nums"></span>
@@ -118,6 +120,7 @@ const lang = getLangFromUrl(Astro.url);
   .extensions-page {
     --ext-accent: var(--sf-accent, var(--navbar-text-color, #38bdf8));
     overflow-wrap: anywhere;
+    scroll-padding-block: 0.75rem;
   }
   .extensions-page .ext-surface {
     background: var(--sf-surface);
@@ -146,6 +149,10 @@ const lang = getLangFromUrl(Astro.url);
     line-height: 1.5rem;
   }
   .extensions-page .ext-link { color: var(--ext-accent); font-weight: 500; }
+  .extensions-page :is(button, summary) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: var(--sf-accent-soft);
+  }
   .extensions-page summary { cursor: pointer; }
   .extensions-page summary.flex::-webkit-details-marker { display: none; }
   .extensions-page .ext-link:hover { text-decoration: underline; }
@@ -197,10 +204,22 @@ const lang = getLangFromUrl(Astro.url);
     #extensions-list .ext-switch span::before { background: ButtonText; }
   }
 
+  @media (max-height: 480px) {
+    .extensions-page > div { padding-top: 0.75rem; }
+    .extensions-page h1 + .ext-surface { margin-top: 0.75rem; }
+  }
+
   @media (max-width: 639px) {
+    .extensions-page :is(.sf-btn, .sf-input) { padding-inline: 0.75rem; }
     #extensions-list .sf-ext-card { padding-inline: 1rem; }
-    #extensions-list .ext-heading { grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 0.5rem; }
+    #extensions-list .ext-heading {
+      grid-template-columns: 3rem minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 0.5rem;
+    }
     #extensions-list .ext-heading .sf-ext-actions { grid-column: 1 / -1; }
+    #extensions-list .sf-ext-actions .sf-btn { flex: 1 1 6.5rem; }
+    #extensions-list details :is(summary, .sf-btn) { width: 100%; }
   }
 </style>
 
@@ -639,7 +658,7 @@ const lang = getLangFromUrl(Astro.url);
           cards.push(`<article data-ext-card="${esc(ext.id)}" class="sf-ext-card ${ext.enabled ? "is-enabled" : "is-disabled"}">
           <div class="ext-heading">
             ${iconMarkup(ext, icon)}
-            <div>
+            <div class="min-w-0">
               <h3 class="text-base font-semibold">${esc(name)}</h3>
               <p class="ext-muted flex flex-wrap gap-x-3 text-sm">
                 <span class="${ext.enabled ? "text-[color:var(--ext-accent)]" : ""}">${ext.enabled ? "Enabled" : "Disabled"}</span>

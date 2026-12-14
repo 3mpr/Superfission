@@ -35,12 +35,12 @@ const layouts = [
       id="appearance-sections"
       aria-label="Appearance sections"
       tabindex="-1"
-      class="mb-6 flex scroll-mt-4 flex-wrap gap-1 border-b border-[var(--sf-border-subtle)] pb-3"
+      class="mb-4 flex scroll-mt-4 flex-wrap gap-1 border-b border-[var(--sf-border-subtle)] pb-2 md:mb-6 md:pb-3"
     >
       {sections.map(({ href, label, icon }) => (
         <a
           href={href}
-          class="inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-[var(--sf-accent-soft)] hover:text-navbar-text-color focus-visible:bg-[var(--sf-accent-soft)]"
+          class="inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-sm font-medium hover:bg-[var(--sf-accent-soft)] hover:text-navbar-text-color focus-visible:bg-[var(--sf-accent-soft)] md:gap-2 md:px-2"
         >
           <Icon name={icon} class="h-4 w-4 shrink-0 text-navbar-text-color" aria-hidden="true" />
           {label}
@@ -55,10 +55,10 @@ const layouts = [
             id={`layout-${id}`}
             data-tab-layout={id}
             aria-pressed={id === "horizontal" ? "true" : "false"}
-            class="group flex items-center gap-3 border p-4 text-left"
+            class="group flex items-center gap-2 border p-3 text-left sm:gap-3 sm:p-4"
           >
             <Icon name={icon} class="h-6 w-6 shrink-0 text-navbar-text-color" aria-hidden="true" />
-            <span class="flex-1">
+            <span class="min-w-0 flex-1">
               <strong class="block font-semibold">{label}</strong>
               <span class="text-[13px] text-[color:var(--sf-muted)]">{detail}</span>
             </span>
@@ -66,7 +66,10 @@ const layouts = [
           </button>
         ))}
       </div>
-      <p id="tab-layout-status" role="status" aria-live="polite" class="mt-2 text-[13px] text-[color:var(--sf-muted)]">
+      <p class="mt-2 text-[13px] text-[color:var(--sf-muted)] min-[641px]:hidden">
+        {lang === "jp" ? "小さい画面では下部のタブ数をタップして切り替えます。ここでの設定は広い画面で適用されます。" : "On small screens, tap the tab count at the bottom to switch tabs. This layout applies on wider screens."}
+      </p>
+      <p id="tab-layout-status" role="status" aria-live="polite" class="mt-2 text-[13px] text-[color:var(--sf-muted)] max-[640px]:sr-only">
         You can also right-click a tab to switch layouts.
       </p>
     </SettingsSection>
@@ -214,7 +217,7 @@ const layouts = [
           Styles
           <textarea id="sf-customcss" rows="6" spellcheck="false" placeholder="/* e.g. :root { --border-color: #334155; } */" class="sf-input font-mono text-sm font-normal"></textarea>
         </label>
-        <button type="button" id="sf-customcss-apply" class="sf-btn col-span-full justify-self-start">Apply custom CSS</button>
+        <button type="button" id="sf-customcss-apply" class="sf-btn col-span-full sm:justify-self-start">Apply custom CSS</button>
       </div>
     </SettingsSection>
     <div class="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sf-border-subtle)] pt-3">
@@ -246,10 +249,30 @@ const layouts = [
     font-weight: 600;
   }
 
+  .appearance-fields > label > :is(input, select) {
+    min-width: 0;
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+
   .appearance-fields input[type="checkbox"] {
     width: 1rem;
     height: 1rem;
     padding: 0;
+  }
+
+  @media (max-width: 767px), (pointer: coarse) {
+    #appearance-sections a,
+    a[href="#appearance-sections"],
+    .appearance-fields label {
+      min-height: 2.75rem;
+    }
+
+    .appearance-fields input[type="checkbox"] {
+      flex-shrink: 0;
+      width: 1.25rem;
+      height: 1.25rem;
+    }
   }
 
   #appearance-sections ~ :global(section h3:target) {

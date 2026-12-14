@@ -463,13 +463,30 @@ function buildScriptSection(scripts: ScriptEntry[]): string {
 					) +
 					';',
 				'    var remaining = mods.length;',
+				'    var pageReady = false;',
+				'    d.addEventListener("astro:page-load", function() { pageReady = true; }, { once: true });',
 				'    mods.forEach(function(m) {',
 				'      var s = d.createElementNS(ns, "script");',
 				'      s.setAttribute("type", "module");',
 				'      s.setAttribute("src", m.src);',
 				'      if (m.co) s.setAttribute("crossorigin", "");',
-				'      s.onload = s.onerror = function() { s.onload = s.onerror = null; if (--remaining === 0) d.dispatchEvent(new Event("DOMContentLoaded")); };',
+				'      s.onload = s.onerror = function() {',
+				'        s.onload = s.onerror = null;',
+				'        if (--remaining) return;',
+				'        d.dispatchEvent(new Event("DOMContentLoaded"));',
+				'        if (!pageReady && d.readyState === "complete") d.dispatchEvent(new Event("astro:page-load"));',
+				'      };',
 				'      b.appendChild(s);',
+				// WebKit leaves XHTML module scripts in SVG foreignObject inert.
+				// After load, import only unresolved entries via the same module map.
+				'      function resume() {',
+				'        if (!s.onload) return;',
+				'        import(s.src).then(function() { if (s.onload) s.onload(); }, function() {',
+				'          if (s.onerror) s.dispatchEvent(new Event("error"));',
+				'        });',
+				'      }',
+				'      if (d.readyState === "complete") resume();',
+				'      else window.addEventListener("load", resume, { once: true });',
 				'    });'
 			);
 		}

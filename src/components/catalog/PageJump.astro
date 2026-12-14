@@ -3,7 +3,7 @@ import { Icon } from "astro-icon/components";
 import { getLangFromUrl } from "../../i18n/utils";
 const label = getLangFromUrl(Astro.url) === "jp" ? "ページに移動" : "Go to page";
 ---
-<form id="catalog-page-form" class="flex items-center gap-2 text-sm">
+<form id="catalog-page-form" class="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-sm sm:flex sm:w-auto">
   <label for="catalog-page-input">{label}</label>
   <input
     id="catalog-page-input"
@@ -14,9 +14,9 @@ const label = getLangFromUrl(Astro.url) === "jp" ? "ページに移動" : "Go to
     max="1000000"
     step="1"
     required
-    class="sf-input h-11 !w-20 !p-2 text-center text-base tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+    class="sf-input h-11 min-w-0 !p-2 text-center text-base tabular-nums [appearance:textfield] sm:!w-20 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
   />
-  <button type="submit" aria-label={label} class="sf-btn w-11 !p-2">
+  <button type="submit" aria-label={label} class="sf-btn w-11 shrink-0 !p-2">
     <Icon name="ph:arrow-right" class="h-5 w-5" aria-hidden="true" />
   </button>
 </form>

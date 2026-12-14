@@ -44,7 +44,7 @@ const pageTitle = current?.title ?? title;
 ---
 
 <div
-  class="sf-settings fixed inset-x-0 bottom-0 top-16 overflow-y-auto overscroll-contain bg-primary text-text-color md:flex md:overflow-hidden"
+  class="sf-settings fixed inset-x-0 bottom-0 top-[var(--chrome-header-height)] overflow-y-auto overscroll-contain bg-primary text-text-color md:flex md:overflow-hidden"
   data-no-obfuscate
 >
   <a
@@ -66,7 +66,7 @@ const pageTitle = current?.title ?? title;
     </h1>
     <ul class="flex flex-wrap gap-1 md:flex-col md:flex-nowrap">
       {settingsLinks.map((link) => (
-        <li class="max-w-full grow basis-1/4 sm:basis-auto md:min-w-0 md:grow-0">
+        <li class="min-w-[25%] max-w-full grow min-[544px]:min-w-0 md:grow-0">
           <SidebarButton title={link.title} route={link.route} isCurrent={link.route === currentPath}>
             <Icon name={link.icon} class="h-5 w-5 shrink-0" aria-hidden="true" />
           </SidebarButton>
@@ -79,7 +79,7 @@ const pageTitle = current?.title ?? title;
     id="settings-content"
     aria-labelledby="settings-title settings-page-title"
     tabindex="-1"
-    class="min-w-0 flex-1 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] focus-visible:!-outline-offset-4 sm:p-6 md:overflow-y-auto lg:p-8"
+    class="min-w-0 flex-1 px-3 pb-6 pt-4 [overflow-wrap:anywhere] focus-visible:!-outline-offset-4 sm:p-6 md:overflow-y-auto lg:p-8"
   >
     <div class="sf-settings__content">
       <h2 id="settings-page-title" class="mb-4 text-2xl font-semibold tracking-tight md:mb-6 lg:text-[1.75rem]">
@@ -89,3 +89,31 @@ const pageTitle = current?.title ?? title;
     </div>
   </main>
 </div>
+
+<style>
+  @media (min-width: 480px) and (max-height: 480px) {
+    #settings-content {
+      padding-top: 0.75rem;
+      padding-inline: 1rem;
+    }
+
+    #settings-page-title {
+      margin-bottom: 0.5rem;
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
+  }
+
+  @media (min-width: 768px) and (max-height: 480px) {
+    [data-settings-navigation] {
+      width: 12rem;
+      padding: 0.5rem;
+    }
+
+    #settings-title {
+      margin-bottom: 0.25rem;
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+  }
+</style>

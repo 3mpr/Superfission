@@ -212,9 +212,26 @@ const { lang = "en_US" } = Astro.props;
         .conn-pills { grid-template-columns: repeat(3, 1fr); }
     }
     @container (max-width: 28rem) {
-        .conn-summary, .conn-pills { grid-template-columns: repeat(2, 1fr); }
-        .conn-summary div:first-child { grid-column: 1 / -1; margin-bottom: 16px; }
-        .conn-summary div:nth-child(2) { border: 0; }
-        .conn-actions { grid-template-columns: minmax(0, 1fr); }
+        .conn-content, .conn-card { gap: 12px; padding-inline: 12px; }
+        .conn-content, .conn-controls, .conn-field, .conn-actions { grid-template-columns: minmax(0, 1fr); }
+        .conn-summary {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+            row-gap: 12px;
+            padding-block: 12px;
+        }
+        .conn-summary div { padding-inline: 12px; }
+        .conn-summary div:first-child { grid-column: 1 / -1; }
+        .conn-summary div:first-child + div { border-inline-start: 0; }
+        .conn-pills { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); }
+    }
+    @container (max-width: 19rem) {
+        .conn-content { padding-inline: 8px; }
+        .conn-summary { grid-template-columns: minmax(0, 1fr); }
+        .conn-summary div + div { border-inline-start: 0; }
+        .sf-input, .sf-btn { padding-inline: 8px; }
+    }
+    @media (pointer: coarse) {
+        button { touch-action: manipulation; }
+        button:enabled:active { opacity: 0.8; }
     }
 </style>

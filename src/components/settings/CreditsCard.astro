@@ -15,15 +15,17 @@ interface Props {
 const { image, name, link, subtitle } = Astro.props;
 const hasIconSlot = Astro.slots.has("icon");
 ---
-<a class="sf-card group flex min-w-0 flex-col items-center p-5 transition duration-200 hover:-translate-y-0.5 hover:border-navbar-text-color focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-text-color" href={link} target="_blank" rel="noopener noreferrer">
+<a class="sf-card group flex min-w-0 items-center gap-3 p-3 transition duration-200 hover:-translate-y-0.5 hover:border-navbar-text-color focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-text-color sm:flex-col sm:gap-4 sm:p-5" href={link} target="_blank" rel="noopener noreferrer">
     {image ? (
-        <Image loading="lazy" decoding="async" class="h-20 w-20 rounded-2xl object-cover shadow-md" src={images[image]()} alt="" />
+        <Image loading="lazy" decoding="async" class="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-md sm:h-20 sm:w-20" src={images[image]()} alt="" />
     ) : hasIconSlot ? (
-        <div class="flex h-20 w-20 items-center justify-center rounded-2xl bg-primary p-4 text-navbar-text-color shadow-md">
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary p-2 text-navbar-text-color shadow-md sm:h-20 sm:w-20 sm:p-4">
             <slot name="icon" />
         </div>
     ) : null}
-    <p class="mt-4 w-full break-words text-center text-sm font-semibold leading-6 text-text-color">{name}<span class="ml-1 text-navbar-text-color" aria-hidden="true">↗</span></p>
-    {subtitle && <p class="mt-1 w-full break-words text-center text-xs leading-5 text-text-color/70">{subtitle}</p>}
+    <div class="min-w-0 break-words text-sm sm:w-full sm:text-center">
+        <p class="font-semibold leading-6 text-text-color">{name}<span class="ml-1 text-navbar-text-color" aria-hidden="true">↗</span></p>
+        {subtitle && <p class="leading-5 text-text-color/70 sm:mt-1 sm:text-xs sm:leading-5">{subtitle}</p>}
+    </div>
     <span class="sr-only">(opens in a new tab)</span>
 </a>

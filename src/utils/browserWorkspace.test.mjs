@@ -62,6 +62,11 @@ const settle = async () => { for (let index = 0; index < 30; index++) await Prom
 async function fixture(initial = null, options = {}) {
     const dom = new JSDOM(markup, { url: options.url ?? "https://nebula.example/en_US/browser/", runScripts: "outside-only" });
     const { window } = dom;
+    if (options.touch) {
+        window.innerWidth = 375;
+        window.matchMedia = (query) => ({ matches: query === "(pointer: coarse)" });
+        window.visualViewport = Object.assign(new window.EventTarget(), { height: 667, offsetTop: 0, scale: 1 });
+    }
     for (const [key, value] of Object.entries(options.localStorage ?? {})) {
         window.localStorage.setItem(key, value);
     }
@@ -228,7 +233,7 @@ test("the tab strip stays width-constrained and hides its scrollbar at narrow de
     assert.match(componentSource, /\[data-tabs\]\s*\{[^}]*min-width:\s*0[^}]*scrollbar-width:\s*none/s);
     assert.match(componentSource, /\.workspace-new-tab\s*\{[^}]*flex:\s*0\s+0\s+30px/s);
     assert.match(componentSource, /\.workspace-tab-spacer\s*\{\s*display:\s*none/s, "spacer must not steal half the tab strip width");
-    assert.match(componentSource, /@media\s*\(max-width:\s*640px\)[\s\S]*?\[data-tabs\]\s*\{[^}]*scroll-snap-type:\s*x\s+proximity/s);
+    assert.match(componentSource, /@media\s*\(max-width:\s*640px\)[\s\S]*?\.workspace-mobile-bar\s*\{[^}]*display:\s*flex/s, "the phone switcher must be visible when the tab strip is hidden");
     assert.match(componentSource, /is-vertical-tabs\s+\[data-tabs\]\s*\{[^}]*scrollbar-width:\s*thin/s);
     assert.doesNotMatch(componentSource, /@media\s*\(max-width:\s*640px\)[\s\S]*?\.workspace-status-row\s*\{\s*display:\s*none/, "status feedback stays visible on mobile");
     assert.doesNotMatch(componentSource, /\.workspace-site-icon\s*\{\s*display:\s*none/, "site-info trigger stays visible on mobile");
@@ -847,6 +852,14 @@ test("internal load validation rejects host error pages instead of showing a bla
         iframe.dispatchEvent(new app.window.Event("load"));
         await settle();
         assert.equal(app.query("[data-load-error]").hidden, true, "a real internal document loads cleanly");
+
+        // On static hosts, following a package link can replace the entire framed document.
+        doc.body.innerHTML = "<main>Package details</main>";
+        Object.defineProperty(iframe, "contentWindow", { configurable: true, value: fakeWindow("/en_US/catalog/package/index.html") });
+        iframe.dispatchEvent(new app.window.Event("load"));
+        await settle();
+        assert.equal(app.query("[data-load-error]").hidden, true);
+        assert.equal(app.query("[data-address]").value, "https://nebula.example/en_US/catalog/package/index.html");
 
         // Host error page at a mismatched path must fail visibly, not certify as success.
         doc.body.innerHTML = "Couldn't find the requested file /en_US/catalog/ in 3mpr/Superfission.";
@@ -2612,6 +2625,98 @@ test("mobile bottom navigation bar stays synchronized with desktop toolbar contr
         mobileNewTab.click();
         await settle();
         assert.equal(app.root.querySelectorAll('[role="tab"]').length, 2);
+    } finally { app.close(); }
+});
+
+test("the phone switcher manages tabs, including pinned and filtered closed tabs, without opening the keyboard", async () => {
+    const app = await fixture(null, { touch: true });
+    try {
+        const switcher = app.query('.workspace-mobile-bar [data-action="toggle-tab-search"]');
+        const add = app.query('.workspace-mobile-bar [data-action="new-tab"]');
+        const count = app.query('[data-tab-count]');
+        const search = app.query('[data-tab-search-input]');
+        assert.equal(count.textContent, "1");
+        await app.go("alpha.example");
+        add.click();
+        assert.notEqual(app.window.document.activeElement, app.query("[data-newtab-address]"));
+        await app.go("beta.example");
+        switcher.click();
+        assert.equal(app.window.document.activeElement, app.query("[data-tab-search]"));
+        assert.equal(switcher.getAttribute("aria-expanded"), "true");
+        await app.click("close-tab-search");
+        assert.equal(app.window.document.activeElement, switcher);
+        switcher.click();
+        assert.equal(count.textContent, "2");
+        assert.match(app.query('[data-tab-search-list] [aria-current="page"]').textContent, /beta\.example/);
+        await app.click("tab-search-actions");
+        assert.equal(switcher.getAttribute("aria-expanded"), "false");
+        assert.match(app.query("[data-tab-menu-title]").textContent, /alpha\.example/);
+        await app.click("tab-ctx-pin");
+        switcher.click();
+        assert.equal(app.query('.workspace-tab-search-row [data-action="tab-search-close"]').getAttribute("aria-label"), "Close beta.example");
+        await app.click("tab-search-select");
+        assert.equal(app.query("[data-address]").value, "https://alpha.example/");
+        switcher.click();
+        await app.click("tab-search-close");
+        assert.equal(count.textContent, "1");
+        add.click();
+        await app.go("gamma.example");
+        switcher.click();
+        await app.click("tab-search-close");
+        search.value = "beta";
+        search.dispatchEvent(new app.window.Event("input"));
+        await app.click("tab-search-reopen");
+        assert.equal(count.textContent, "2");
+        assert.equal(app.query("[data-address]").value, "https://beta.example/");
+    } finally { app.close(); }
+});
+
+test("mobile navigation dismisses the keyboard and overlay library, while background tabs keep it open", async () => {
+    const history = [{ title: "Saved", url: "https://saved.example/", visitedAt: 1 }];
+    const app = await fixture(JSON.stringify({ version: 1, saveVisits: true, history }), { touch: true });
+    try {
+        const address = app.query("[data-address]");
+        address.focus();
+        const press = new app.window.MouseEvent("mousedown", { cancelable: true, bubbles: true });
+        app.query(".workspace-go").dispatchEvent(press);
+        assert.equal(press.defaultPrevented, true, "Safari must not blur the field before the submit button click");
+        await app.go("sf://history");
+        assert.notEqual(app.window.document.activeElement, address);
+        assert.notEqual(app.window.document.activeElement, app.query("[data-filter]"));
+        const library = app.query("[data-library]");
+        const toggle = app.query('.workspace-mobile-bar [data-action="show-bookmarks"]');
+        await app.click("open-history-background");
+        assert.equal(library.hidden, false);
+        assert.equal(toggle.getAttribute("aria-expanded"), "true");
+        app.query('.workspace-mobile-bar [data-action="new-tab"]').click();
+        assert.equal(library.hidden, true);
+        assert.equal(toggle.getAttribute("aria-expanded"), "false");
+        toggle.click();
+        assert.equal(library.hidden, false);
+        toggle.click();
+        assert.equal(library.hidden, true);
+    } finally { app.close(); }
+});
+
+test("visual viewport follows a panned phone keyboard, ignoring pinch zoom", async () => {
+    const app = await fixture(null, { touch: true });
+    try {
+        const viewport = app.window.visualViewport;
+        const height = () => app.root.style.getPropertyValue("--workspace-height");
+        assert.equal(height(), "667px");
+        viewport.height = 248;
+        viewport.offsetTop = 32;
+        viewport.dispatchEvent(new app.window.Event("resize"));
+        assert.equal(height(), "248px");
+        assert.equal(app.root.style.getPropertyValue("--workspace-offset"), "32px");
+        viewport.scale = 2;
+        viewport.height = 124;
+        viewport.dispatchEvent(new app.window.Event("resize"));
+        assert.equal(height(), "248px");
+        Object.assign(viewport, { height: 667, offsetTop: 0, scale: 1 });
+        viewport.dispatchEvent(new app.window.Event("scroll"));
+        assert.equal(height(), "667px");
+        assert.equal(app.root.style.getPropertyValue("--workspace-offset"), "0px");
     } finally { app.close(); }
 });
 

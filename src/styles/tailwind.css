@@ -5,22 +5,20 @@
 @layer base {
   :root {
     background-color: var(--background-primary, #202124);
+    -webkit-text-size-adjust: 100%;
   }
 
   html {
-    min-width: 320px;
     min-height: 100%;
     background-color: var(--background-primary, #202124);
     color: var(--navbar-link-color, #e8eaed);
     text-rendering: optimizeLegibility;
-    -webkit-text-size-adjust: 100%;
     scrollbar-color: var(--navbar-text-color, #8ab4f8)
       var(--navbar-color, #202124);
     scrollbar-width: thin;
   }
 
   body {
-    min-width: 320px;
     min-height: 100%;
     margin: 0;
     overflow-x: hidden;
