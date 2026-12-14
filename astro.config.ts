@@ -11,6 +11,7 @@ import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { version } from './package.json';
 import { parsedDoc } from './server/config.js';
 import { svgWrapperPlugin, convertHtmlToSvg } from './build/svg';
+import { limitRewriterMemory } from './build/scramjetMemory';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fontObfuscationPlugin } from './build/font/index';
 import { nebulaScrub } from './build/scrub';
@@ -207,8 +208,14 @@ export default defineConfig({
 			viteStaticCopy({
 				targets: [
 					{
-						// Ship runtime files only, not declaration trees, source maps, or duplicate bundles.
-						src: `${scramjetPath}/{scramjet.js,scramjet.wasm}`.replace(/\\/g, '/'),
+						// Apply the same JS-only fix in dev, server and static builds.
+						src: `${scramjetPath}/scramjet.js`.replace(/\\/g, '/'),
+						dest: 'scram',
+						rename: { stripBase: true },
+						transform: limitRewriterMemory
+					},
+					{
+						src: `${scramjetPath}/scramjet.wasm`.replace(/\\/g, '/'),
 						dest: 'scram',
 						rename: { stripBase: true },
 						overwrite: false

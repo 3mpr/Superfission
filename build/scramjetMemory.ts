@@ -1,0 +1,52 @@
+import { createHash } from 'node:crypto';
+
+// Scramjet 2.1.0 (2b2adc6) ships only a bundled rewriter. Its internal calls
+// bypass the public API. Fail the build on changes to the private module layout.
+const BUNDLE_SHA256 = '5c4d7c2b2ac778ee3821623cec9a7909091fa537327c6f6fd12312524b3d38b7';
+
+export function limitRewriterMemory(source: string): string {
+	if (createHash('sha256').update(source).digest('hex') !== BUNDLE_SHA256) {
+		throw new Error('Unexpected scramjet.js: review the rewriter memory patch before upgrading');
+	}
+
+	// In the pool module (3430), `this` is the bundle's factory table and `r`
+	// is its require function. Run the wasm-bindgen factory (5469) uncached:
+	// each instance needs its own views, Rewriter class and finalizer registry.
+	// Otherwise an old wrapper's finalizer can free a pointer in the new heap.
+	const lifecycle = `
+		const createBindings = this[5469];
+		let compiled, runtime;
+		function instantiate() {
+			const bindings = {};
+			createBindings({}, bindings, r);
+			const { memory } = bindings.QR({ module: compiled });
+			return { memory, Rewriter: bindings.LW };
+		}
+		function releaseOnce(box, pool) {
+			return () => {
+				if (!box) return;
+				box.inUse = false;
+				box = null;
+				if (runtime.memory.buffer.byteLength <= 64 * 1024 * 1024 || pool.some(item => item.inUse)) return;
+				pool.length = 0;
+				runtime = null;
+				try {
+					runtime = instantiate();
+				} catch {
+					// Keep the completed rewrite and retry on the next checkout.
+				}
+			};
+		}
+	`;
+
+	// Both string and byte rewrites release their box in finally. Include flag
+	// resolution in that block so a throwing site rule can't strand a busy box.
+	const flags = 'for(let e of(0,o.BR)(r.config.flags))h[e]=(0,i.U5)(e,r,a.base);';
+	return source
+		.replace('var n=r(5469),o=r(4e3)', `${lifecycle}var o=r(4e3)`)
+		.replace('(0,n.QR)({module:new WebAssembly.Module(i)});',
+			'compiled ??= new WebAssembly.Module(i);runtime ??= instantiate();')
+		.replace('rewriter:new n.LW', 'rewriter:new runtime.Rewriter')
+		.replace('[r.rewriter,()=>r.inUse=!1]', '[r.rewriter,releaseOnce(r,c)]')
+		.replace(`${flags}try{`, `try{${flags}`);
+}
