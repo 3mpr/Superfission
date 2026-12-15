@@ -11,6 +11,13 @@ test("Duck.ai chat URLs omit outer controller metadata without losing form field
     assert.equal(decodeFrameLocation(location, "/frame/", decodeURIComponent), `${target}&q=hello+%2B%20world&flag&x=1&x=2#thread/2`);
 });
 
+test("a native GET replaces stale action fields in the displayed address", () => {
+    const action = `https://proxy.test/frame/${encodeURIComponent("https://forms.test/search?old=1")}`;
+    assert.equal(decodeFrameLocation(new URL(action + "?q=test&x=1&x=2"), "/frame/", decodeURIComponent), "https://forms.test/search?q=test&x=1&x=2");
+    assert.equal(decodeFrameLocation(new URL(action + "?"), "/frame/", decodeURIComponent), "https://forms.test/search");
+    assert.equal(decodeFrameLocation(new URL(action), "/frame/", decodeURIComponent), "https://forms.test/search?old=1");
+});
+
 test("clean share links preserve functional parameter bytes, duplicates and fragments", () => {
     assert.equal(cleanShareUrl("https://shop.example/item?id=42&UTM_medium=email&q=a%20b&id=23&%66bclid=abc&flag&ref=a+b#reviews?gclid=x"),
         "https://shop.example/item?id=42&q=a%20b&id=23&flag&ref=a+b#reviews?gclid=x");

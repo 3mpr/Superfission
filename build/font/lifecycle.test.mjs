@@ -246,6 +246,20 @@ test("font check cannot initialize without a loaded font face", async () => {
   assert.equal(environment.window.fontObfuscation.isInitialized(), false);
 });
 
+test("nested workspace routes fetch font mappings beside the runtime script", async () => {
+  const requested = [];
+  const environment = createRuntimeEnvironment({
+    baseURI: "https://example.test/pkg/en_US/browser/",
+    fetch: async (url) => { requested.push(url); return { ok: false }; },
+    fonts: { load: async () => [], check: () => false },
+  });
+  environment.document.currentScript = { src: "https://example.test/pkg/ob-fonts.js" };
+  executeRuntime(environment);
+  environment.document.currentScript = null;
+  await environment.document.dispatch("DOMContentLoaded");
+  assert.deepEqual(requested, ["https://example.test/pkg/roboto-obf-mappings.json"]);
+});
+
 test("font mappings load beside the standalone SVG package", async () => {
   const requested = [];
   const environment = createRuntimeEnvironment({

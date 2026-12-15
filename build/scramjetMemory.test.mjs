@@ -32,7 +32,7 @@ function loadRuntime() {
 	const self = {};
 	const state = { instances: 0, compilations: 0 };
 	script.runInNewContext({
-		self, URL, URLSearchParams, Headers, Response, TextEncoder, TextDecoder,
+		self, URL, URLSearchParams, Headers, Request, Response, ReadableStream, TextEncoder, TextDecoder,
 		performance, crypto, EventTarget, Event, atob, btoa, WebSocket: class {},
 		fetch: () => assert.fail('the rewriter must reuse the loaded Wasm'),
 		WebAssembly: {
@@ -80,6 +80,19 @@ test('DuckDuckGo GET forms keep chat fields, repeats and escaping through the ca
 	assert.equal(target, 'https://duckduckgo.com/?other=kept&ia=chat&duckai=1&home=1&prompt=1&q=hello+%2B+%E9%9B%AA&x=1&x=2');
 });
 
+test('native GET submissions replace the action query, including when all fields are empty', async () => {
+	const { api, context } = loadRuntime();
+	context.interface.codecDecode = decodeURIComponent;
+	const Handler = Object.values(api).find(value => value?.prototype?.handleFetch);
+	const handler = new Handler({ context, transport: null });
+	const action = context.prefix.href + encodeURIComponent('https://forms.test/find?old=1&q=before');
+	for (const [search, expected] of [['?x=1&x=2&q=a+%2B+%E9%9B%AA', '?x=1&x=2&q=a+%2B+%E9%9B%AA'], ['?', '']]) {
+		const response = await handler.handleFetch({ rawUrl: new URL(action + search), rawDestination: 'iframe', method: 'GET' });
+		assert.equal(response.status, 307);
+		assert.equal(api.unrewriteUrl(response.headers.get('location'), context), 'https://forms.test/find' + expected);
+	}
+});
+
 test('trailing scripts on DuckDuckGo do not push injected scripts ahead of the doctype', () => {
 	const { api, context } = loadRuntime();
 	const Handler = Object.values(api).find(value => value?.prototype?.handleFetch);
@@ -117,13 +130,14 @@ function growTo(memory, bytes) {
 
 // Install the distributed client's real DOM hooks in an isolated realm. JSDOM
 // doesn't select media resources, so simulate only the native currentSrc read.
-function loadPage(t, page) {
+function loadPage(t, page, beforeHook) {
 	const prefix = new URL('https://proxy.test/frame/');
 	const encode = url => encodeProxiedTargetUrl('', url);
 	const dom = new JSDOM('', { url: prefix.href + encode(page), runScripts: 'outside-only' });
 	const { window } = dom;
 	t.after(() => window.close());
 	const attr = window.Element.prototype.getAttribute;
+	const data = Object.getOwnPropertyDescriptor(window.CharacterData.prototype, 'data').get;
 	const nativeSrc = Object.getOwnPropertyDescriptor(window.HTMLMediaElement.prototype, 'src').get;
 	Object.defineProperty(window.HTMLMediaElement.prototype, 'currentSrc', {
 		configurable: true,
@@ -135,6 +149,7 @@ function loadPage(t, page) {
 		fetch: () => assert.fail('unexpected network request')
 	});
 	Object.assign(window.URL, { createObjectURL: () => 'blob:https://proxy.test/fixture', revokeObjectURL() {} });
+	beforeHook?.(window);
 	script.runInContext(dom.getInternalVMContext());
 	const api = Object.keys(window).filter(key => key.startsWith('$')).map(key => window[key]).find(v => v?.rewriteJsInner);
 	api.setWasm(wasm);
@@ -146,8 +161,178 @@ function loadPage(t, page) {
 	const Client = Object.values(api).find(v => v?.prototype?.hook && v.prototype.rewriteUrl);
 	const client = new Client(window, { context, transport: null });
 	client.hook();
-	return { dom, window, document: window.document, client, nativeAttr: (element, name) => attr.call(element, name) };
+	return { dom, window, document: window.document, client, nativeAttr: (element, name) => attr.call(element, name), nativeData: node => data.call(node) };
 }
+
+test('inline Svelte anchors survive rewriting and Unicode script text round-trips without HTML decoding', t => {
+	const { document } = loadPage(t, 'https://arena.test/');
+	const code = 'const anchor = "<!---->"; const arrow = "▼ &#x25bc; &amp; >";';
+	const host = document.createElement('div');
+	host.innerHTML = `<script>${code}</script>`;
+	const script = host.firstChild;
+	assert.equal(script.firstChild.data, code, 'the running script still contains the comment literal');
+	assert.equal(script.textContent, code);
+	assert.equal(host.innerHTML, `<script>${code}</script>`);
+	script.innerHTML = 'location.href; // 雪';
+	assert.equal(script.innerHTML, 'location.href; // 雪');
+	assert.notEqual(script.firstChild.data, script.innerHTML, 'executable script still passes through JS rewriting');
+	const json = JSON.stringify({ value: '<a href="/test">▼ &#x25bc; &amp; ></a>' });
+	script.type = 'application/json';
+	script.innerHTML = json;
+	assert.equal(script.textContent, json);
+	assert.equal(script.firstChild.data, json);
+	host.innerHTML = '<svg><text>&#x25bc; &amp; &gt;</text></svg>';
+	assert.equal(host.innerHTML, '<svg><text>▼ &amp; &gt;</text></svg>');
+	host.innerHTML = null;
+	assert.equal(host.childNodes.length, 0);
+	host.textContent = null;
+	assert.equal(host.textContent, '');
+});
+
+test('CSSOM insertRule resolves relative URLs against the linked stylesheet', t => {
+	// JSDOM shares the CSSStyleSheet prototype across windows. Capture the
+	// actual rule passed to a fresh native slot, not another window's hooks.
+	const { window, client } = loadPage(t, 'https://app.test/screen/', win => {
+		win.CSSStyleSheet = class { insertRule(rule) { this.rule = rule; } };
+	});
+	const sheet = new window.CSSStyleSheet();
+	sheet.href = client.rewriteUrl('https://cdn.test/css/app.css');
+	sheet.insertRule('.tile { background-image: url("./icon.png") }', 0);
+	const url = sheet.rule.match(/https?:[^"')]+/)[0];
+	assert.equal(decodeProxiedTargetUrl(url), 'https://cdn.test/css/icon.png');
+});
+
+test('Google Apps style text updates route a split sprite URL once without changing text readback', t => {
+	const { document, nativeData } = loadPage(t, 'https://ogs.google.com/widget/app');
+	const style = document.createElement('style');
+	const image = document.createTextNode('');
+	style.append(".icon {background: url('", image);
+	const sprite = 'https://ssl.gstatic.com/gb/images/sprites/icons.png';
+	image.data = sprite;
+	style.append("')}");
+	const actual = nativeData(image);
+	assert.equal(decodeProxiedTargetUrl(actual), sprite);
+	assert.equal(image.nextSibling.data, "')}");
+	assert.equal(image.data, sprite);
+	image.data = actual;
+	assert.equal(nativeData(image), actual);
+	const text = document.createTextNode('');
+	text.data = `url('${sprite}')`;
+	assert.equal(nativeData(text), `url('${sprite}')`);
+});
+
+test('DuckDuckGo-style results keep virtual top navigation in the current tab when window.name changes', t => {
+	const { window, document, nativeAttr } = loadPage(t, 'https://duckduckgo.com/?q=test');
+	const host = document.createElement('div');
+	host.innerHTML = '<a href="https://example.test/" target="_top" rel="noopener noreferrer">Result</a>';
+	window.name = 'search';
+	const link = host.firstChild;
+	assert.equal(nativeAttr(link, 'target'), '_self');
+	assert.equal(link.target, '_top');
+	link.target = '_PARENT';
+	assert.equal(nativeAttr(link, 'target'), '_self');
+	for (const target of ['_blank', 'named', '_self']) {
+		link.target = target;
+		assert.equal(nativeAttr(link, 'target'), target);
+	}
+});
+
+test('Firefox DOM formAction uses the submitter attribute and resolves against the destination', t => {
+	const { document, nativeAttr } = loadPage(t, 'https://form.test/app/');
+	for (const tag of ['button', 'input']) {
+		const control = document.createElement(tag);
+		control.formAction = 'echo?x=1';
+		assert.equal(control.getAttribute('formaction'), 'echo?x=1');
+		assert.equal(control.formAction, 'https://form.test/app/echo?x=1');
+		assert.equal(decodeProxiedTargetUrl(nativeAttr(control, 'formaction')), control.formAction);
+	}
+});
+
+test('bound timers keep native handler validation and forward arguments', t => {
+	// JSDOM does not implement browser timer Web IDL argument checks.
+	const { window } = loadPage(t, 'https://openrouter.ai/', win => {
+		win.setTimeout = win.setInterval = function (...args) {
+			if (!args.length || typeof args[0] === 'symbol') throw new TypeError('timer handler');
+			return args;
+		};
+	});
+	for (const timer of [window.setTimeout, window.setInterval.bind(window)]) {
+		assert.throws(() => timer(), /timer handler/);
+		assert.throws(() => timer(Symbol('invalid')), /timer handler/);
+		const fn = () => {};
+		assert.deepEqual(timer(fn, 2, 'argument'), [fn, 2, 'argument']);
+		assert.notEqual(timer('location.href', 0)[0], 'location.href');
+	}
+});
+
+test('frame string messages use a sender-realm transfer list and respect the addressed origin', t => {
+	const sender = loadPage(t, 'https://child.test/');
+	const receiver = loadPage(t, 'https://parent.test/');
+	const calls = [];
+	receiver.window.postMessage = (...args) => calls.push(args);
+	const wrap = sender.window[sender.client.context.config.globals.wrappostmessagefn];
+	const proxy = wrap(receiver.window);
+	proxy.postMessage('wrong', 'https://elsewhere.test');
+	proxy.postMessage('same origin only');
+	proxy.postMessage('ready', { targetOrigin: 'https://parent.test' });
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0][0], 'ready');
+	assert.ok(calls[0][2] instanceof sender.window.Array);
+});
+
+test('late script type and preload rel produce the same module key as setting them first', t => {
+	const { document, nativeAttr } = loadPage(t, 'https://app.test/');
+	for (const [tag, url, key, value] of [['script', 'src', 'type', 'module'], ['link', 'href', 'rel', 'modulepreload']]) {
+		const early = document.createElement(tag);
+		early[key] = value;
+		early[url] = '/index.js';
+		const expected = nativeAttr(early, url);
+		assert.equal(new URL(expected).searchParams.get('$module'), 'module');
+		for (const viaAttribute of [false, true]) {
+			const late = document.createElement(tag);
+			late[url] = '/index.js';
+			if (viaAttribute) late.setAttribute(key, value);
+			else late[key] = value;
+			assert.equal(nativeAttr(late, url), expected);
+		}
+	}
+});
+
+test('static CDN imports, dynamic imports and preloads share module keys including fragments', async () => {
+	const { api, context, meta } = loadRuntime();
+	context.interface.codecDecode = decodeURIComponent;
+	context.cookieJar = new api.CookieJar();
+	const moduleUrl = url => new URL(api.rewriteUrl(url, context, meta, { isModule: true }));
+	const base = new URL('https://cdn.test/v1/index.js');
+	const input = `import './shared.js'; export * from './entry.js?rev=a%2Fb#unit';`;
+	const Handler = Object.values(api).find(value => value?.prototype?.handleFetch);
+	const HeaderBag = Object.values(api).find(value => value?.fromRawHeaders && value.prototype.clone);
+	const handler = new Handler({ context, transport: { ready: true, async request() {
+		return { status: 200, statusText: 'OK', headers: [['content-type','text/javascript']], body: new TextEncoder().encode(input).buffer };
+	} } });
+	const rawClientUrl = new URL(api.rewriteUrl(meta.base.href, context, meta));
+	const response = await handler.handleFetch({ rawUrl: moduleUrl(base.href), rawClientUrl, rawReferrer: rawClientUrl.href,
+		initialHeaders: HeaderBag.fromRawHeaders([]), rawDestination: 'script', method: 'GET', mode: 'cors', clientId: 'page' });
+	const external = typeof response.body === 'string' ? response.body : new TextDecoder().decode(response.body);
+	const inline = api.rewriteJsInner(input, base.href, context, { ...meta, base }, true).js;
+	for (const js of [external, inline]) {
+		const actual = [...js.matchAll(/'([^']*\/frame\/[^']+)'/g)].map(m => new URL(m[1], context.prefix).href);
+		assert.deepEqual(actual, ['shared.js', 'entry.js?rev=a%2Fb#unit'].map(path => moduleUrl(new URL(path, base).href).href));
+	}
+});
+
+test('Blob worker routing carries the worker kind and module flag without leaking either into the worker URL', () => {
+	const { api, context, meta } = loadRuntime();
+	const blob = 'blob:https://example.test/fixture';
+	for (const destination of ['worker', 'sharedworker']) for (const isModule of [false, true]) {
+		const url = new URL(api.rewriteUrl(blob, context, meta, { destination, isModule }));
+		assert.ok(url.href.startsWith(context.prefix.href));
+		assert.equal(url.searchParams.get('$dest'), destination);
+		assert.equal(url.searchParams.get('$module'), isModule ? 'module' : null);
+		assert.equal(api.unrewriteUrl(url.href, context), blob);
+	}
+	assert.equal(api.rewriteUrl(blob, context, meta), context.prefix.href + blob);
+});
 
 test('about:srcdoc inherits the Duck.ai rewrite origin only within its own controller frame', t => {
 	const owner = loadPage(t, 'https://duck.ai/chat');

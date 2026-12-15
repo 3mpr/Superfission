@@ -143,7 +143,7 @@ interface BrowserTab {
     thumbnailUrl?: string;
     thumbnailKey?: string;
     loading?: boolean;
-    failed?: boolean;
+    failed?: false | "timeout" | "unavailable";
     pinned?: boolean;
     muted?: boolean;
     audible?: boolean;
@@ -4375,9 +4375,11 @@ export function defineBrowserWorkspace(): void {
             const message = panel.querySelector<HTMLElement>("[data-load-error-message]");
             const retry = panel.querySelector<HTMLButtonElement>('[data-action="retry-navigation"]');
             if (title) title.textContent = jp ? "ページを読み込めませんでした" : "Page didn’t load";
-            if (message) message.textContent = jp
-                ? "接続に時間がかかっているか、応答がありません。接続を確認して再試行してください。"
-                : "The page took too long to respond. Check your connection and retry.";
+            if (message) message.textContent = tab?.failed === "timeout"
+                ? (jp ? "接続に時間がかかっているか、応答がありません。接続を確認して再試行してください。"
+                    : "The page took too long to respond. Check your connection and retry.")
+                : (jp ? "このページを表示できませんでした。アドレスを確認して再試行してください。"
+                    : "This page could not be displayed. Check the address and try again.");
             if (retry) retry.textContent = jp ? "再試行" : "Retry";
         }
 
@@ -4391,7 +4393,7 @@ export function defineBrowserWorkspace(): void {
                 if (!this.current(signal) || !this.tabs.includes(tab) || tab.attempt !== attempt || !tab.loading) return;
                 // Keep watching a late Discord mount until success, retry or teardown.
                 tab.loading = false;
-                tab.failed = true;
+                tab.failed = "timeout";
                 this.renderTabs();
                 if (this.active() === tab) {
                     this.syncLoadError();
@@ -4563,7 +4565,7 @@ export function defineBrowserWorkspace(): void {
                 try { tab.iframe.contentWindow?.location.reload(); } catch {
                     this.clearProxyLoadTimeout(tab);
                     tab.loading = false;
-                    tab.failed = true;
+                    tab.failed = "unavailable";
                     this.renderTabs();
                     this.syncLoadError();
                     this.syncToolbarNav();
@@ -4584,7 +4586,7 @@ export function defineBrowserWorkspace(): void {
             } catch {
                 this.clearProxyLoadTimeout(tab);
                 tab.loading = false;
-                tab.failed = true;
+                tab.failed = "unavailable";
                 this.renderTabs();
                 this.syncLoadError();
                 this.status2("This page could not be reloaded. Try entering its address again.", "このページを再読み込みできませんでした。アドレスを再入力してください。");
@@ -4843,7 +4845,7 @@ export function defineBrowserWorkspace(): void {
                         url = blockedByExt.redirectUrl;
                     } else {
                         target.loading = false;
-                        target.failed = true;
+                        target.failed = "unavailable";
                         target.title = new URL(url).hostname;
                         this.renderTabs();
                         this.syncLoadError();
@@ -4879,7 +4881,7 @@ export function defineBrowserWorkspace(): void {
                         }
                         this.clearProxyLoadTimeout(target);
                         target.loading = false;
-                        target.failed = true;
+                        target.failed = "unavailable";
                         this.renderTabs();
                         this.syncLoadError();
                         if (this.active() === target) this.status(this.isJapanese()
@@ -4887,8 +4889,19 @@ export function defineBrowserWorkspace(): void {
                             : "The proxy worker did not recover. Check your connection and retry.");
                         return;
                     }
-                    // Creating an iframe produces an initial about:blank load.
-                    // Ignore it so it cannot cancel the real navigation timeout.
+                    // A browser error document (e.g. a refused navigation) fires
+                    // load with a WindowProxy but no readable document. Both the
+                    // initial about:blank and ordinary HTTP errors are readable.
+                    if (target.iframe?.contentWindow && target.iframe.contentDocument === null) {
+                        this.clearProxyLoadTimeout(target);
+                        target.loading = false;
+                        target.failed = "unavailable";
+                        this.renderTabs();
+                        this.syncLoadError();
+                        if (this.active() === target) this.status2("This page could not be displayed.", "このページを表示できませんでした。");
+                        return;
+                    }
+                    // Ignore the initial about:blank without cancelling the timeout.
                     if (!this.isProxyFrameDocument(target, controller)) return;
                     const mount = this.discordMount(target);
                     if (!mount || discordMountReady(mount)) return finishProxyLoad();
@@ -5013,7 +5026,7 @@ export function defineBrowserWorkspace(): void {
                 if (current()) {
                     this.clearProxyLoadTimeout(target);
                     target.loading = false;
-                    target.failed = true;
+                    target.failed = "unavailable";
                     this.renderTabs();
                     this.syncLoadError();
                     this.status(error instanceof Error ? error.message : "Could not open this page. Try again.");
@@ -5547,7 +5560,7 @@ export function defineBrowserWorkspace(): void {
                     if (!validPath || looksLikeHostError || !hasAppContent) {
                         this.clearProxyLoadTimeout(target);
                         target.loading = false;
-                        target.failed = true;
+                        target.failed = "unavailable";
                         this.renderTabs();
                         this.syncLoadError();
                         if (this.active() === target) this.status(this.isJapanese()
@@ -5651,7 +5664,8 @@ export function defineBrowserWorkspace(): void {
                 if (!url) return;
                 const title = tab.iframe.contentDocument?.title?.trim().slice(0, 200) || new URL(url).hostname;
                 if (url === tab.url && title === tab.title) return;
-                const changedUrl = url !== tab.url;
+                const previousUrl = tab.url;
+                const changedUrl = url !== previousUrl;
                 if (changedUrl) {
                     tab.sfRoute = undefined;
                     tab.agentRefs?.clear();
@@ -5671,8 +5685,11 @@ export function defineBrowserWorkspace(): void {
                     : undefined;
                 tab.title = title;
                 tab.iframe.title = `${title} — proxied web page`;
-                if (this.active() === tab && document.activeElement !== this.element("[data-address]")) {
-                    this.element<HTMLInputElement>("[data-address]").value = this.sfDisplay(tab) ?? url;
+                // Enter leaves the desktop omnibox focused. Follow redirects
+                // while it still shows the last URL, but never overwrite an edit.
+                const address = this.element<HTMLInputElement>("[data-address]");
+                if (this.active() === tab && (document.activeElement !== address || address.value === previousUrl)) {
+                    address.value = this.sfDisplay(tab) ?? url;
                 }
                 this.renderTabs();
                 if (this.active() === tab) this.updateSiteIcon(tab);

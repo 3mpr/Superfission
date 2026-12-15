@@ -88,12 +88,18 @@ export function webUrl(value: unknown): string | null {
 // The action and fragment are encoded separately. Native GET forms can
 // add outer fields alongside the controller's private navigation metadata.
 export function decodeFrameLocation(location: URL, prefix: string, decode: (value: string) => string): string {
-    const target = decode(location.pathname.slice(prefix.length));
+    let target = decode(location.pathname.slice(prefix.length));
+    let hasMetadata = false;
     const fields = location.search.slice(1).split("&").filter((field) => {
         if (!field) return false;
         const key = new URLSearchParams(field).keys().next().value;
-        return key !== undefined && !isScramjetQpParam(key);
+        if (key === undefined) return false;
+        if (!isScramjetQpParam(key)) return true;
+        hasMetadata = true;
+        return false;
     });
+    // Native GET forms replace the outer query (including controller metadata).
+    if (!hasMetadata && (fields.length || location.href.split("#")[0].endsWith("?"))) target = target.split("?")[0];
     const search = fields.length ? (target.includes("?") ? "&" : "?") + fields.join("&") : "";
     const hash = location.hash ? `#${decode(location.hash.slice(1))}` : "";
     return target + search + hash;

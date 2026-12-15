@@ -2,13 +2,24 @@ import { defaultStore } from "./storage";
 import { SettingsVals, WispServers, preferredWispServer } from "./values";
 import { Marketplace } from "./marketplace";
 import { SW } from "./serviceWorker";
-import { browserWorkspaceCloakUrl, escapeHtmlAttribute } from "./blankCloak";
+import { appIndexCloakUrl, escapeHtmlAttribute } from "./blankCloak";
+
+// Settings pages can run inside the workspace iframe (sf://tab). The cloak is
+// meant to leave the whole browser page on the redirect target, so navigate
+// the top-level document when it is same-origin and fall back otherwise.
+function redirectWholePage(target: string): void {
+    try {
+        (window.top ?? window).location.replace(target);
+    } catch {
+        window.location.replace(target);
+    }
+}
 
 const tab = {
     ab: (redirect: string) => {
         const win = window.open();
         if (!win) return;
-        const browserUrl = browserWorkspaceCloakUrl(window.location.href);
+        const browserUrl = appIndexCloakUrl(window.location.href);
         // The blank cloak window must never carry the app name.
         win.document.title = "";
         const iframe = win.document.createElement("iframe") as HTMLIFrameElement;
@@ -18,13 +29,13 @@ const tab = {
         iframe.setAttribute('style', 'border: none; width: 100%; height: 100%; margin: 0;');
         iframe.src = browserUrl;
         win.document.body.appendChild(iframe);
-        window.location.replace(redirect);
+        redirectWholePage(redirect);
     },
     blob: (redirect: string) => {
         const win = window.open();
         if (!win) return;
-        const browserUrl = escapeHtmlAttribute(browserWorkspaceCloakUrl(window.location.href));
-        window.location.replace(redirect);
+        const browserUrl = escapeHtmlAttribute(appIndexCloakUrl(window.location.href));
+        redirectWholePage(redirect);
         const content = `
         <!DOCTYPE html>
         <html>

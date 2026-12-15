@@ -9,23 +9,23 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const module = { exports: {} };
 new Function("module", "exports", compiled)(module, module.exports);
-const { browserWorkspaceCloakUrl, escapeHtmlAttribute } = module.exports;
+const { appIndexCloakUrl, escapeHtmlAttribute } = module.exports;
 
-test("about:blank cloak targets the localized Browser Workspace instead of the launch page", () => {
+test("about:blank cloak targets the app index instead of the launch page", () => {
 	assert.equal(
-		browserWorkspaceCloakUrl("https://nebula.example/en_US/settings/tab/?mode=cloak#tab"),
-		"https://nebula.example/en_US/browser/"
+		appIndexCloakUrl("https://nebula.example/en_US/settings/tab/?mode=cloak#tab"),
+		"https://nebula.example/en_US/"
 	);
 	assert.equal(
-		browserWorkspaceCloakUrl("https://nebula.example/jp/settings/tab/index.html"),
-		"https://nebula.example/jp/browser/"
+		appIndexCloakUrl("https://nebula.example/jp/settings/tab/index.html"),
+		"https://nebula.example/jp/"
 	);
 });
 
 test("about:blank cloak keeps a static package prefix", () => {
 	assert.equal(
-		browserWorkspaceCloakUrl("https://cdn.jsdelivr.net/gh/3mpr/Superfission@abc/dist/en_US/settings/tab/index.svg"),
-		"https://cdn.jsdelivr.net/gh/3mpr/Superfission@abc/dist/en_US/browser/"
+		appIndexCloakUrl("https://cdn.jsdelivr.net/gh/3mpr/Superfission@abc/dist/en_US/settings/tab/index.svg"),
+		"https://cdn.jsdelivr.net/gh/3mpr/Superfission@abc/dist/en_US/"
 	);
 });
 

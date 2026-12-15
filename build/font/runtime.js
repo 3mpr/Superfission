@@ -16,6 +16,9 @@ function fontObfuscationRuntime() {
   let treeProcessingScheduled = false;
   let globalObfuscationEnabled = true;
   let defaultFontType = "roboto";
+  // The script and mappings are siblings, even on nested workspace routes.
+  // currentScript is no longer set when the DOMContentLoaded handler runs.
+  const runtimeUrl = document.currentScript?.src || document.baseURI;
   if (typeof window !== "undefined" && window.FONT_OBFUSCATION_CONFIG) {
     const config = window.FONT_OBFUSCATION_CONFIG;
     globalObfuscationEnabled = config.enabled !== false;
@@ -56,7 +59,7 @@ function fontObfuscationRuntime() {
   async function initMappings() {
     if (mappingsLoaded) return true;
     try {
-      var _base = self.__ddxBase || new URL("./", document.baseURI).href;
+      var _base = self.__ddxBase || new URL("./", runtimeUrl).href;
       const robotoResponse = await fetch(_base + "roboto-obf-mappings.json");
       if (robotoResponse.ok === false) {
         return false;

@@ -12,6 +12,7 @@ import { version } from './package.json';
 import { parsedDoc } from './server/config.js';
 import { svgWrapperPlugin, convertHtmlToSvg } from './build/svg';
 import { limitRewriterMemory } from './build/scramjetMemory';
+import { patchControllerStreams } from './build/controllerStreams';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fontObfuscationPlugin } from './build/font/index';
 import { nebulaScrub } from './build/scrub';
@@ -224,7 +225,7 @@ export default defineConfig({
 						src: `node_modules/@mercuryworkshop/scramjet-controller/dist/{controller.api.js,controller.inject.js,controller.sw.js}`,
 						dest: 'scram-controller',
 						rename: { stripBase: true },
-						overwrite: false
+						transform: patchControllerStreams
 					}
 				]
 			}),

@@ -734,6 +734,55 @@ test("a stalled proxy navigation times out visibly and can be retried without re
     } finally { app.close(); }
 });
 
+test("a refused frame ends the spinner immediately, but a readable denial still renders on retry", async () => {
+    const app = await fixture();
+    try {
+        await app.go("https://portal.example/");
+        const iframe = app.query("iframe");
+        const doc = iframe.contentDocument;
+        Object.defineProperty(iframe, "contentDocument", { configurable: true, value: null });
+        Object.defineProperty(iframe, "contentWindow", { configurable: true, value: {
+            get location() { throw new app.window.DOMException("Blocked", "SecurityError"); },
+        } });
+        iframe.dispatchEvent(new app.window.Event("load"));
+        assert.equal(app.query(".workspace-tab-loading"), null);
+        assert.equal(app.query("[data-load-error]").hidden, false);
+        assert.match(app.query("[data-load-error-message]").textContent, /could not be displayed/i);
+        await app.expireProxyLoad();
+        assert.doesNotMatch(app.query("[data-status]").textContent, /timed out/);
+
+        await app.click("retry-navigation");
+        const location = new URL(app.state.frames[0].prefix + encodeURIComponent("https://portal.example/"), app.window.location.origin);
+        Object.defineProperty(iframe, "contentWindow", { configurable: true, value: { location } });
+        Object.defineProperty(iframe, "contentDocument", { configurable: true, value: doc });
+        doc.body.textContent = "403 Access denied";
+        iframe.dispatchEvent(new app.window.Event("load"));
+        assert.equal(app.query("[data-load-error]").hidden, true);
+        assert.equal(iframe.classList.contains("is-loading"), false);
+    } finally { app.close(); }
+});
+
+test("redirects update the submitted address while preserving any next edit", async () => {
+    const app = await fixture();
+    try {
+        const address = app.query("[data-address]");
+        address.focus();
+        await app.go("https://one.example/start");
+        const { prefix, element: iframe } = app.state.frames[0];
+        const redirect = url => {
+            const location = new URL(prefix + encodeURIComponent(url), app.window.location.origin);
+            Object.defineProperty(iframe, "contentWindow", { configurable: true, value: { location } });
+            iframe.dispatchEvent(new app.window.Event("load"));
+        };
+        redirect("https://two.example/welcome?x=1&x=2");
+        assert.equal(address.value, "https://two.example/welcome?x=1&x=2");
+        address.focus();
+        address.value = "my next query";
+        redirect("https://one.example/complete");
+        assert.equal(address.value, "my next query");
+    } finally { app.close(); }
+});
+
 test("a loaded proxied frame clears its tab spinner when URL and title are already synchronized", async () => {
     const app = await fixture();
     try {

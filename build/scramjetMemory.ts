@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { patchSiteCompatibility } from './scramjetCompat';
 
 // Scramjet 2.1.0 (2b2adc6) ships only a bundled rewriter. Its internal calls
 // bypass the public API. Fail the build on changes to the private module layout.
@@ -18,10 +19,12 @@ function patchMediaElements(source: string): string {
 	return source
 		.replace('function f(e,t){let r={nonce:', `function f(e,t){${readUrl}let r={nonce:`)
 		.replace('imagesrcset:[t.HTMLLinkElement]', 'srcset:[t.HTMLImageElement,t.HTMLSourceElement],imagesrcset:[t.HTMLLinkElement]')
+		.replace('formaction:[t.HTMLButtonElement,t.HTMLInputElement]', 'formAction:[t.HTMLButtonElement,t.HTMLInputElement]')
 		.replace('return["src","data","href","action","formaction"].includes(t)?(0,l.v2)(r.get.call(this),e.context):r.get.call(this)', `
 			if (t === "srcset") return this.getAttribute(t) ?? "";
+			if (t === "formAction" && !r?.get) return new URL(this.getAttribute("formaction") || e.url.href, e.meta.base).href;
 			const value = r.get.call(this);
-			return ["src","poster","data","href","action","formaction"].includes(t) ? readUrl(value) : value;
+			return ["src","poster","data","href","action","formAction"].includes(t) ? readUrl(value) : value;
 		`)
 		.replace('e.Trap("HTMLImageElement.prototype.currentSrc",',
 			'e.Trap("HTMLMediaElement.prototype.currentSrc",{get(ctx){return readUrl(ctx.get())}}),e.Trap("HTMLImageElement.prototype.currentSrc",')
@@ -82,8 +85,15 @@ function patchDocumentNavigation(source: string): string {
 				if (Object.hasOwn(A, key)) t[A[key]] = value;
 				else r.push([key, value]);
 			}`)
-		.replace('let h=(0,i.BR)(c).length>0;', 'let h=c.length>0;')
+		// A browser GET submission *replaces* the entire outer query,
+		// including $io. Preserve legacy merged URLs that still carry metadata.
+		.replace('let h=(0,i.BR)(c).length>0;', `
+			const formGet = e.method === 'GET' && !Object.keys(l).length &&
+				(e.rawDestination === 'iframe' || e.rawDestination === 'document') &&
+				(c.length > 0 || e.rawUrl.href.split('#')[0].endsWith('?'));
+			let h=c.length>0 || formGet;`)
 		.replace('for(let[e,t]of(0,i.nJ)(c))u.searchParams.set(e,t);', `
+			if (formGet) u.search = '';
 			for (const [key] of c) u.searchParams.delete(key);
 			for (const [key, value] of c) u.searchParams.append(key, value);`);
 }
@@ -169,7 +179,7 @@ export function limitRewriterMemory(source: string): string {
 	// parse that syntax while validating this browser bundle during static CI.
 	// Spell the CSS-token case match in standard ECMAScript regex syntax so the
 	// runtime and Node 22 agree on case-insensitive `url(...)` matching.
-	return patchDocumentNavigation(patchResourceSelectors(patchMediaElements(source)))
+	return patchSiteCompatibility(patchDocumentNavigation(patchResourceSelectors(patchMediaElements(source))))
 		.replaceAll('(?i:url)', '[uU][rR][lL]')
 		.replace('function x(e,t,r){return e.split(/ .*,/).map(e=>e.trim()).map(e=>{let[i,...n]=e.split(/\\s+/),o=(0,a.Oy)(i.trim(),t,r);return n.length>0?`${o} ${n.join(" ")}`:o}).join(", ")}', srcsetRewriter)
 		.replace('var n=r(5469),o=r(4e3)', `${lifecycle}var o=r(4e3)`)
