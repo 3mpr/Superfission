@@ -33,7 +33,7 @@ function loadRuntime() {
 	const state = { instances: 0, compilations: 0 };
 	script.runInNewContext({
 		self, URL, URLSearchParams, Headers, Response, TextEncoder, TextDecoder,
-		performance, crypto, EventTarget, Event, atob, WebSocket: class {},
+		performance, crypto, EventTarget, Event, atob, btoa, WebSocket: class {},
 		fetch: () => assert.fail('the rewriter must reuse the loaded Wasm'),
 		WebAssembly: {
 			Module: class extends WebAssembly.Module {
@@ -64,6 +64,51 @@ function loadRuntime() {
 		api.rewriteJsInner(input, base.href, context, { base, origin: base }, module);
 	return { state, context, rewrite, api, meta: { base, origin: base } };
 }
+
+test('DuckDuckGo GET forms keep chat fields, repeats and escaping through the canonical redirect', async () => {
+	const { api, context } = loadRuntime();
+	context.interface.codecEncode = value => encodeProxiedTargetUrl('', value);
+	context.interface.codecDecode = value => value && decodeProxiedTargetUrl(context.prefix.href + value);
+	const Handler = Object.values(api).find(value => value?.prototype?.handleFetch);
+	const handler = new Handler({ context, transport: null });
+	const action = 'https://duckduckgo.com/?ia=web&other=kept';
+	const rawUrl = new URL(encodeProxiedTargetUrl(context.prefix.href, action));
+	rawUrl.search = '?%24io=https%3A%2F%2Fduckduckgo.com&ia=chat&duckai=1&home=1&prompt=1&q=hello+%2B+%E9%9B%AA&x=1&x=2';
+	const response = await handler.handleFetch({ rawUrl, rawDestination: 'iframe', method: 'GET' });
+	assert.equal(response.status, 307);
+	const target = decodeProxiedTargetUrl(response.headers.get('location'));
+	assert.equal(target, 'https://duckduckgo.com/?other=kept&ia=chat&duckai=1&home=1&prompt=1&q=hello+%2B+%E9%9B%AA&x=1&x=2');
+});
+
+test('trailing scripts on DuckDuckGo do not push injected scripts ahead of the doctype', () => {
+	const { api, context } = loadRuntime();
+	const Handler = Object.values(api).find(value => value?.prototype?.handleFetch);
+	new Handler({ context, transport: null });
+	context.interface.getInjectScripts = (_meta, _handler, _html, script) => [script('/injected.js')];
+	const base = new URL('https://duckduckgo.com/?ia=chat');
+	const input = '<!doctype html><html><head><title>Duck</title></head><body></body></html><script src="/late.js"></script>';
+	const result = api.rewriteHtml(input, context, { base, origin: base }, { loadScripts: true, inline: false, source: base.href });
+	const dom = new JSDOM(result);
+	assert.equal(dom.window.document.compatMode, 'CSS1Compat');
+	assert.equal(dom.window.document.head.firstElementChild.getAttribute('src'), '/injected.js');
+	assert.equal(dom.window.document.scripts.length, 2);
+	dom.window.close();
+});
+
+test('Duck.ai srcdoc fragments keep their doctype and run the injected script first', () => {
+	const { api, context } = loadRuntime();
+	const Handler = Object.values(api).find(value => value?.prototype?.handleFetch);
+	new Handler({ context, transport: null });
+	context.interface.getInjectScripts = (_meta, _handler, _html, script) => [script('/injected.js')];
+	const base = new URL('https://duck.ai/');
+	const input = '<!doctype html><!-- frame --><script src="/app.js"></script>';
+	const result = api.rewriteHtml(input, context, { base, origin: base }, { loadScripts: true, inline: true, source: base.href });
+	const dom = new JSDOM(result);
+	assert.equal(dom.window.document.compatMode, 'CSS1Compat');
+	assert.equal(dom.window.document.scripts[0].getAttribute('src'), '/injected.js');
+	assert.equal(dom.window.document.scripts.length, 2);
+	dom.window.close();
+});
 
 // Grow real linear memory to exact page boundaries without a huge JS fixture.
 function growTo(memory, bytes) {
@@ -101,8 +146,20 @@ function loadPage(t, page) {
 	const Client = Object.values(api).find(v => v?.prototype?.hook && v.prototype.rewriteUrl);
 	const client = new Client(window, { context, transport: null });
 	client.hook();
-	return { window, document: window.document, nativeAttr: (element, name) => attr.call(element, name) };
+	return { dom, window, document: window.document, client, nativeAttr: (element, name) => attr.call(element, name) };
 }
+
+test('about:srcdoc inherits the Duck.ai rewrite origin only within its own controller frame', t => {
+	const owner = loadPage(t, 'https://duck.ai/chat');
+	const child = loadPage(t, 'https://duck.ai/');
+	// Start on HTTP so JSDOM provides storage before the DOM hooks run.
+	child.dom.reconfigure({ url: 'about:srcdoc' });
+	child.window.parent = owner.window;
+	assert.equal(child.client.url.href, 'about:srcdoc');
+	assert.equal(child.client.meta.origin.origin, 'https://duck.ai');
+	owner.client.context.prefix = new URL('https://proxy.test/other/');
+	assert.equal(child.client.meta.origin.origin, 'null');
+});
 
 test('Discord can find its own script and stylesheet by original URL through the Base32 codec', t => {
 	const { document, nativeAttr } = loadPage(t, 'https://discord.com/');

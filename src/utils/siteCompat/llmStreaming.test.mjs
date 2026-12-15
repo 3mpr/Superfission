@@ -65,10 +65,19 @@ test("EventSource GETs keep the base budget so reconnect still fires", () => {
     assert.equal(llmStreamingRouteTimeoutMs(req), DEFAULT_LLM_ROUTE_TIMEOUT_MS);
 });
 
+test("Duck chat POSTs expecting an SSE response are not reconnecting EventSource GETs", () => {
+    const url = "https://duck.ai/duckchat/v1/chat";
+    const headers = new Headers({ accept: "text/event-stream" });
+    assert.equal(llmStreamingRouteTimeoutMs({ url, headers, method: "POST" }), LLM_STREAMING_ROUTE_TIMEOUT_MS);
+    assert.equal(llmStreamingRouteTimeoutMs({ url, headers, method: "GET" }), DEFAULT_LLM_ROUTE_TIMEOUT_MS);
+});
+
 test("long-poll GETs extend only on known LLM hosts", () => {
     for (const url of [
         "https://chatgpt.com/backend-api/conversation",
         "https://claude.ai/api/event-stream",
+        "https://duck.ai/duckchat/v1/status",
+        "https://duckduckgo.com/duckchat/v1/status",
         "https://gemini.google.com/_/BardChatUi/data/batchexecute",
         "https://www.chatgpt.com/x"
     ]) {
@@ -77,6 +86,8 @@ test("long-poll GETs extend only on known LLM hosts", () => {
     }
     for (const url of [
         "https://example.com/stream",
+        "https://duckduckgo.com/ac/?q=wifi&type=list",
+        "https://duck.ai.example/duckchat/v1/status",
         "https://fakechatgpt.com/x",
         "https://chatgpt.com.evil.example/x"
     ]) {

@@ -165,6 +165,34 @@ test("concurrent cold-start requests share the primary transport initialization"
     assert.equal(transport.ready, true);
 });
 
+test("Duck suggestions and chat start on Epoxy and never replay a sent prompt", async () => {
+    const calls = [];
+    const curl = fakeTransport("libcurl", null, calls);
+    const epoxy = fakeTransport("epoxy", null, calls);
+    const transport = wrapTransportWithFallback(curl, () => epoxy, { primaryType: "libcurl" });
+    const suggestions = new URL("https://duckduckgo.com/ac/?q=wifi&type=list");
+    const chat = new URL("https://duck.ai/duckchat/v1/chat");
+    await transport.request(suggestions, "GET", undefined, []);
+    await transport.request(url("duckduckgo.com.example"), "GET", null, []);
+    epoxy.request = fakeTransport("epoxy", new Error("TLS connect error"), calls).request;
+    await assert.rejects(transport.request(chat, "POST", "test", []), /TLS connect error/);
+    assert.deepEqual(calls.map(c => c.transport), ["epoxy", "libcurl", "epoxy"]);
+    assert.equal(calls[0].url, suggestions.href);
+    assert.equal(calls[2].body, "test");
+    await transport.request(suggestions, "GET", null, []);
+    await transport.request(suggestions, "GET", null, []);
+    assert.deepEqual(calls.slice(3).map(c => c.transport), ["epoxy", "libcurl", "libcurl"]);
+});
+
+test("Duck chat can still send once when the optional transport cannot load", async () => {
+    const calls = [];
+    const transport = wrapTransportWithFallback(fakeTransport("libcurl", null, calls), () => {
+        throw new Error("module unavailable");
+    }, { primaryType: "libcurl" });
+    await transport.request(new URL("https://duck.ai/duckchat/v1/chat"), "POST", "test", []);
+    assert.deepEqual(calls.map(c => c.transport), ["libcurl"]);
+});
+
 test("does not retry non-retryable errors, mutations, requests with bodies, or aborts", async () => {
     const calls = [];
     const primary = fakeTransport("primary", new Error("HTTP 500 from origin"), calls);
@@ -243,4 +271,65 @@ test("websocket upgrade failure before open retries via an instantiated fallback
     });
     assert.equal(opened, true);
     assert.deepEqual(calls.map((c) => c.transport), ["primary", "fallback"]);
+});
+
+const server = new URL("wss://nycny-speedtest-ookla-01.st.charter.com:8080/ws?");
+const origin = [["Origin", "https://www.speedtest.net"]];
+
+test("only Speedtest measurement sockets prefer curl when Epoxy is selected", async () => {
+    const calls = [];
+    const transport = wrapTransportWithFallback(fakeTransport("epoxy", null, calls),
+        () => fakeTransport("libcurl", null, calls), { primaryType: "epoxy" });
+    const open = (url, headers) => new Promise((resolve, reject) => {
+        transport.connect(url, [], headers, resolve, () => {}, reject, reject);
+    });
+    await open(server, origin);
+    await open(new URL("wss://other.example:5060/ws?"), origin);
+    await open(server, [["Origin", "https://www.speedtest.net.example"]]);
+    await open(new URL("wss://other.example:8080/chat"), origin);
+    assert.deepEqual(calls.map(c => c.transport), ["libcurl", "libcurl", "epoxy", "epoxy"]);
+    assert.equal(calls[0].connect, server.href);
+});
+
+test("an empty curl error retries once before open, ignores stale events and closes a failed live stream", async () => {
+    const attempts = [];
+    const events = [];
+    const socket = () => ({
+        ...fakeTransport("socket"),
+        connect(url, protocols, headers, open, message, close, error) {
+            attempts.push({ open, message, close, error });
+            return [data => events.push(data), () => {}];
+        },
+    });
+    const transport = wrapTransportWithFallback(socket(), socket);
+    const [send] = transport.connect(server, [], origin, () => events.push("open"),
+        data => events.push(data), code => events.push(code), () => events.push("error"));
+    attempts[0].error("");
+    send("PING");
+    attempts[0].close(1006, "");
+    await new Promise(resolve => setImmediate(resolve));
+    attempts[1].open("", "");
+    attempts[0].open("", "");
+    attempts[0].message("stale");
+    attempts[1].message("PONG");
+    attempts[1].error("Websocket encountered error code 56: Failure when receiving data from the peer");
+    attempts[1].close(1006, "");
+    send("ignored");
+    assert.deepEqual(events, ["open", "PING", "PONG", "error", 1006]);
+    assert.equal(attempts.length, 2);
+});
+
+test("a silent Speedtest upgrade times out once without timing out the open measurement", async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const events = [];
+    const stalled = fakeTransport("curl");
+    stalled.connect = () => [() => {}, () => events.push("retired")];
+    const transport = wrapTransportWithFallback(stalled, () => fakeTransport("epoxy"));
+    const opened = new Promise((resolve, reject) => {
+        transport.connect(server, [], origin, resolve, () => {}, code => events.push(code), reject);
+    });
+    t.mock.timers.tick(10000);
+    await opened;
+    t.mock.timers.tick(60000);
+    assert.deepEqual(events, ["retired"]);
 });

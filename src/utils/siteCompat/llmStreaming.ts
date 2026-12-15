@@ -124,7 +124,7 @@ export function classifyLlmRouteRequest(req: LlmRouteRequestLike | null | undefi
     const isNavigation = destination === "document" || destination === "iframe";
 
     const accept = headerValue(req.headers, "accept").toLowerCase();
-    if (accept.includes("text/event-stream")) return { streaming: false, reason: "eventsource" };
+    if (method === "GET" && accept.includes("text/event-stream")) return { streaming: false, reason: "eventsource" };
 
     if (isNavigation) return { streaming: false, reason: "navigation" };
 
@@ -138,7 +138,8 @@ export function classifyLlmRouteRequest(req: LlmRouteRequestLike | null | undefi
     // an asset fetch, so it keeps the base headers budget.
     if (method === "GET" && destination === "") {
         const url = asUrl(req.url);
-        if (url && isLlmHost(url.hostname.toLowerCase()))
+        const duckChat = url && (url.hostname === "duck.ai" || url.hostname === "duckduckgo.com") && url.pathname.startsWith("/duckchat/");
+        if (url && (duckChat || isLlmHost(url.hostname.toLowerCase())))
             return { streaming: true, reason: "llm-host-fetch" };
     }
 

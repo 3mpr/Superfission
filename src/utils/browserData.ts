@@ -1,3 +1,5 @@
+import { isScramjetQpParam } from "./siteCompat/social";
+
 export interface SavedPage {
     url: string;
     title: string;
@@ -81,6 +83,20 @@ export function webUrl(value: unknown): string | null {
     } catch {
         return null;
     }
+}
+
+// The action and fragment are encoded separately. Native GET forms can
+// add outer fields alongside the controller's private navigation metadata.
+export function decodeFrameLocation(location: URL, prefix: string, decode: (value: string) => string): string {
+    const target = decode(location.pathname.slice(prefix.length));
+    const fields = location.search.slice(1).split("&").filter((field) => {
+        if (!field) return false;
+        const key = new URLSearchParams(field).keys().next().value;
+        return key !== undefined && !isScramjetQpParam(key);
+    });
+    const search = fields.length ? (target.includes("?") ? "&" : "?") + fields.join("&") : "";
+    const hash = location.hash ? `#${decode(location.hash.slice(1))}` : "";
+    return target + search + hash;
 }
 
 /** Return a shareable alternative only when a known tracking field can be removed. */

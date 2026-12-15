@@ -235,11 +235,11 @@ function createProxyWorker(route) {
 	vm.runInContext(workerSource, context);
 
 	const prefix = 'https://nebula.example/study/science/ctrl1/frame1/';
-	function fetchProxied(real, { destination, legacy, ...init } = {}) {
+	function fetchProxied(real, { destination, legacy, initiator, ...init } = {}) {
 		const url = legacy
 			? prefix + encodeURIComponent(real)
 			: context.SF_DNR.proxiedUrlFor(prefix, real);
-		const request = new Request(url, init);
+		const request = new Request(initiator ? `${url}?%24io=${encodeURIComponent(initiator)}` : url, init);
 		if (destination) Object.defineProperty(request, 'destination', { value: destination });
 		let result;
 		handlers.fetch({
@@ -336,6 +336,42 @@ test('static worker evaluates synced DNR rules and bridged webRequest decisions 
 		bridged.some(m => m.type === 'superfission:webrequest-query' && m.event === 'onBeforeRequest'),
 		'worker bridged an onBeforeRequest query to the client'
 	);
+});
+
+test('only Speedtest’s denied OneTrust region lookup takes the XHR network error path', async () => {
+	const region = 'https://geolocation.onetrust.com/cookieconsentpub/v1/geo/location';
+	const initiator = 'https://www.speedtest.net';
+	let cancelled = false;
+	const { fetchProxied } = createProxyWorker(() => new Response(new ReadableStream({
+		cancel() { cancelled = true; }
+	}), { status: 403, headers: { 'content-type': 'text/html; charset=utf-8' } }));
+	assert.equal((await fetchProxied(region, { initiator })).type, 'error');
+	assert.ok(cancelled);
+	for (const [url, init] of [
+		[region, { initiator: 'https://speedtest.net.example' }],
+		[region, { initiator, destination: 'iframe' }],
+		[region, { initiator, method: 'POST' }],
+		['https://www.speedtest.net/api/js/servers', { initiator }],
+		[`${region}/other`, { initiator }]
+	]) assert.equal((await fetchProxied(url, init)).status, 403);
+	const json = createProxyWorker(() => Response.json({ country: 'DE' }));
+	assert.deepEqual(await (await json.fetchProxied(region, { initiator })).json(), { country: 'DE' });
+});
+
+test('Duck chat streams have time to start; suggestions and EventSource keep their normal timeout', async () => {
+	const { fetchProxied, timers } = createProxyWorker(() => new Response('ok'));
+	const chat = 'https://duck.ai/duckchat/v1/chat';
+	const headers = { accept: 'text/event-stream' };
+	for (const [url, init, budget] of [
+		[chat, { method: 'POST', headers }, 300000],
+		[chat, { headers }, 25000],
+		['https://duckduckgo.com/duckchat/v1/status', {}, 300000],
+		['https://duckduckgo.com/ac/?q=wifi&type=list', {}, 25000],
+		['https://duck.ai.example/duckchat/v1/status', {}, 25000]
+	]) {
+		await fetchProxied(url, init);
+		assert.equal(timers.pop()?.ms, budget, url);
+	}
 });
 
 test('proxied Discord HTML drops only integrity-bound style preloads, keeping the response stream', async () => {

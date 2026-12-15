@@ -4,7 +4,7 @@ import { SearchEngines, SettingsVals } from "./values";
 import { ensureControllerWorkerRouteReady, waitForProxyController } from "./proxyContext-ready";
 import {
     BOOKMARKS_BAR_FOLDER, MAX_BOOKMARKS, MAX_HISTORY, MAX_READING_LIST, MAX_TABS, OTHER_BOOKMARKS_FOLDER,
-    bookmarkFolder, bookmarkFolderNames, cleanShareUrl, readBrowserData, readingPages, resolveAddress, sanitizeBookmarkFolder,
+    bookmarkFolder, bookmarkFolderNames, cleanShareUrl, decodeFrameLocation, readBrowserData, readingPages, resolveAddress, sanitizeBookmarkFolder,
     savedPages, webUrl,
     type BrowserData, type ReadingPage, type SavedPage,
 } from "./browserData";
@@ -5647,7 +5647,7 @@ export function defineBrowserWorkspace(): void {
             try {
                 const location = new URL(tab.iframe.contentWindow!.location.href);
                 if (location.origin !== window.location.origin || !location.pathname.startsWith(tab.frame.prefix)) return;
-                const url = webUrl(tab.frame.controller.config.codec.decode(location.pathname.slice(tab.frame.prefix.length)) + location.search + location.hash);
+                const url = webUrl(decodeFrameLocation(location, tab.frame.prefix, tab.frame.controller.config.codec.decode));
                 if (!url) return;
                 const title = tab.iframe.contentDocument?.title?.trim().slice(0, 200) || new URL(url).hostname;
                 if (url === tab.url && title === tab.title) return;
@@ -6586,7 +6586,7 @@ export function defineBrowserWorkspace(): void {
                 const prefix = tab.frame?.prefix;
                 if (prefix && location.origin === window.location.origin && location.pathname.startsWith(prefix)) {
                     try {
-                        const decoded = tab.frame!.controller.config.codec.decode(location.pathname.slice(prefix.length)) + location.search + location.hash;
+                        const decoded = decodeFrameLocation(location, prefix, tab.frame!.controller.config.codec.decode);
                         return webUrl(decoded) ?? decoded;
                     } catch {}
                 }
@@ -6597,7 +6597,7 @@ export function defineBrowserWorkspace(): void {
                 if (prefix && src.includes(prefix)) {
                     try {
                         const resolved = new URL(src, window.location.href);
-                        const decoded = tab.frame!.controller.config.codec.decode(resolved.pathname.slice(prefix.length)) + resolved.search + resolved.hash;
+                        const decoded = decodeFrameLocation(resolved, prefix, tab.frame!.controller.config.codec.decode);
                         return webUrl(decoded) ?? decoded;
                     } catch {}
                 }
@@ -6613,7 +6613,7 @@ export function defineBrowserWorkspace(): void {
                 const prefix = tab.frame?.prefix;
                 if (prefix && resolved.origin === window.location.origin && resolved.pathname.startsWith(prefix)) {
                     try {
-                        const decoded = tab.frame!.controller.config.codec.decode(resolved.pathname.slice(prefix.length)) + resolved.search + resolved.hash;
+                        const decoded = decodeFrameLocation(resolved, prefix, tab.frame!.controller.config.codec.decode);
                         return webUrl(decoded);
                     } catch { return null; }
                 }
@@ -10377,14 +10377,14 @@ export function defineBrowserWorkspace(): void {
                     }
                 }
                 if (bestFrame) {
-                    return webUrl(bestFrame.controller.config.codec.decode(parsed.pathname.slice(bestPrefix.length)) + parsed.search + parsed.hash);
+                    return webUrl(decodeFrameLocation(parsed, bestPrefix, bestFrame.controller.config.codec.decode));
                 }
                 const ctrl = (window as unknown as { controller?: { prefix?: string; config?: { codec?: { decode?: (value: string) => string } } } }).controller;
                 if (ctrl?.prefix && typeof ctrl.config?.codec?.decode === "function" && parsed.pathname.startsWith(ctrl.prefix)) {
                     const rest = parsed.pathname.slice(ctrl.prefix.length);
                     const slash = rest.indexOf("/");
                     if (slash > 0) {
-                        return webUrl(ctrl.config.codec.decode(rest.slice(slash + 1)) + parsed.search + parsed.hash);
+                        return webUrl(decodeFrameLocation(parsed, ctrl.prefix + rest.slice(0, slash + 1), ctrl.config.codec.decode));
                     }
                 }
                 return null;

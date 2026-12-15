@@ -43,6 +43,51 @@ function patchResourceSelectors(source: string): string {
 		() => `${selector}e.args[0]=selector.replace(/((?:^|`);
 }
 
+function patchDocumentNavigation(source: string): string {
+	// A nested srcdoc (used by Duck.ai) has location.origin === "null".
+	// Inherit the embedding document's metadata, without changing location
+	// itself or looking outside this proxied frame tree.
+	const inheritedOrigin = `get origin() {
+		const url = r.url;
+		if (url.href === "about:srcdoc" || url.href === "about:blank") {
+			try {
+				const parent = r.global.parent;
+				const owner = parent !== r.global && parent[n.p];
+				if (owner && owner.context.prefix.href === r.context.prefix.href) return owner.meta.origin;
+			} catch {}
+		}
+		return url;
+	}`;
+	return source
+		.replace('get origin(){return r.url},get base()', `${inheritedOrigin},get base()`)
+		// DuckDuckGo can put scripts after </html>. Only nodes BEFORE the
+		// document element can run before head. Prepending scripts before the
+		// doctype instead puts an otherwise standards-mode page in quirks mode.
+		.replace('if(e.type!==i.vw||"html"!==e.name)return!0;else b=e;',
+			'if(e.type!==i.vw||"html"!==e.name)return!0;else{b=e;break}')
+		// A srcdoc fragment need not have an explicit html or head. Inject
+		// before its first element without moving a leading doctype behind JS.
+		.replace('E?(m.warn(`detected quirky document structure parsing @ ${r.origin.href}!`),x.root.children.unshift(...e))', `E?(()=>{
+			const nodes = x.root.children;
+			let index = 0;
+			while (index < nodes.length && (nodes[index].type === i.WL || nodes[index].type === i.Mw ||
+				(nodes[index].type === i.EY && !nodes[index].data.trim()))) index++;
+			nodes.splice(index, 0, ...e);
+		})()`)
+		// GET form fields are outside the encoded action. Keep ordered pairs
+		// (including repeats) for the canonical redirect, and don't log prompts.
+		.replace('let t={},r={};for(let[i,n]of[...e.entries()]){let e=A[i];e?t[e]=n:(s.warn(`extraneous query parameter ${i}=${n}. Assuming <form> element`),r[i]=n)}', `
+			const t = {}, r = [];
+			for (const [key, value] of e.entries()) {
+				if (Object.hasOwn(A, key)) t[A[key]] = value;
+				else r.push([key, value]);
+			}`)
+		.replace('let h=(0,i.BR)(c).length>0;', 'let h=c.length>0;')
+		.replace('for(let[e,t]of(0,i.nJ)(c))u.searchParams.set(e,t);', `
+			for (const [key] of c) u.searchParams.delete(key);
+			for (const [key, value] of c) u.searchParams.append(key, value);`);
+}
+
 // The upstream split treats commas in Cloudflare image URLs as candidate separators.
 const srcsetRewriter = String.raw`function x(e,t,r) {
 	const entries = [];
@@ -124,7 +169,7 @@ export function limitRewriterMemory(source: string): string {
 	// parse that syntax while validating this browser bundle during static CI.
 	// Spell the CSS-token case match in standard ECMAScript regex syntax so the
 	// runtime and Node 22 agree on case-insensitive `url(...)` matching.
-	return patchResourceSelectors(patchMediaElements(source))
+	return patchDocumentNavigation(patchResourceSelectors(patchMediaElements(source)))
 		.replaceAll('(?i:url)', '[uU][rR][lL]')
 		.replace('function x(e,t,r){return e.split(/ .*,/).map(e=>e.trim()).map(e=>{let[i,...n]=e.split(/\\s+/),o=(0,a.Oy)(i.trim(),t,r);return n.length>0?`${o} ${n.join(" ")}`:o}).join(", ")}', srcsetRewriter)
 		.replace('var n=r(5469),o=r(4e3)', `${lifecycle}var o=r(4e3)`)

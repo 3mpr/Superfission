@@ -985,8 +985,8 @@ function routeTimeoutMsFor(event) {
 		if (!req) return ROUTE_TIMEOUT_MS;
 		const method = String(req.method || 'GET').toUpperCase();
 		const accept = req.headers?.get?.('accept') || '';
-		if (accept.includes('text/event-stream')) return ROUTE_TIMEOUT_MS;
 		if (method !== 'GET' && method !== 'HEAD') return 300000;
+		if (accept.includes('text/event-stream')) return ROUTE_TIMEOUT_MS;
 		const destination = String(req.destination || '').toLowerCase();
 		if (destination === 'video' || destination === 'audio') return null;
 		if (req.headers?.has?.('range')) return null;
@@ -1016,6 +1016,7 @@ function routeTimeoutMsFor(event) {
 				host.endsWith('.chatgpt.com') ||
 				host === 'claude.ai' ||
 				host.endsWith('.claude.ai') ||
+				((host === 'duck.ai' || host === 'duckduckgo.com') && pathname.startsWith('/duckchat/')) ||
 				host === 'gemini.google.com')
 		) {
 			return 300000;
@@ -1039,6 +1040,26 @@ function sfDiscordStylePreload(hint) {
 
 function sfProxiedResponseHeaders(response, event) {
 	try {
+		// Speedtest's OneTrust region lookup parses every XHR load as JSON,
+		// even a 403 HTML page. Its network-error handler already handles an
+		// unavailable region. Never supply a guessed region or consent value.
+		const req = event.request;
+		if (
+			response?.status === 403 && req.method === 'GET' && !req.destination &&
+			/^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type')) &&
+			typeof SF_DNR !== 'undefined'
+		) {
+			const target = new URL(SF_DNR.decodeProxiedUrl(req.url));
+			const initiator = new URL(req.url).searchParams.get('$io') || SF_DNR.decodeProxiedUrl(req.referrer);
+			if (
+				target.origin === 'https://geolocation.onetrust.com' &&
+				target.pathname === '/cookieconsentpub/v1/geo/location' &&
+				initiator && /^https:\/\/(?:www\.)?speedtest\.net$/.test(new URL(initiator).origin)
+			) {
+				response.body?.cancel().catch(() => {});
+				return Response.error();
+			}
+		}
 		if (!response || response.status !== 200 || response.type === 'opaque' || response.redirected) {
 			return response;
 		}

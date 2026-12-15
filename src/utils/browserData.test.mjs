@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bookmarkFolder, cleanShareUrl, readBrowserData, readingPages, resolveAddress, sanitizeBookmarkFolder, savedPages, webUrl } from "./browserData.ts";
+import { bookmarkFolder, cleanShareUrl, decodeFrameLocation, readBrowserData, readingPages, resolveAddress, sanitizeBookmarkFolder, savedPages, webUrl } from "./browserData.ts";
+
+test("Duck.ai chat URLs omit outer controller metadata without losing form fields or fragments", () => {
+    const target = "https://duck.ai/chat?ia=chat&duckai=1&%24io=site";
+    const location = new URL(`https://proxy.example/frame/${encodeURIComponent(target)}?%24rfp=origin&%24io=https%3A%2F%2Fduck.ai`);
+    assert.equal(decodeFrameLocation(location, "/frame/", decodeURIComponent), target);
+    location.search += "&q=hello+%2B%20world&flag&x=1&x=2&$tf=tab";
+    location.hash = encodeURIComponent("thread/2");
+    assert.equal(decodeFrameLocation(location, "/frame/", decodeURIComponent), `${target}&q=hello+%2B%20world&flag&x=1&x=2#thread/2`);
+});
 
 test("clean share links preserve functional parameter bytes, duplicates and fragments", () => {
     assert.equal(cleanShareUrl("https://shop.example/item?id=42&UTM_medium=email&q=a%20b&id=23&%66bclid=abc&flag&ref=a+b#reviews?gclid=x"),

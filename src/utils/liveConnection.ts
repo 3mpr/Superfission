@@ -143,7 +143,7 @@ export async function applyLiveProxyConnection(win: Window = window): Promise<Li
 				? await import('@mercuryworkshop/libcurl-transport')
 				: await import('@mercuryworkshop/epoxy-transport');
 		return new Other({ wisp: wispUrl }) as ProxyTransport;
-	});
+	}, { primaryType: transportType });
 
 	let applied = false;
 	const hostWin = win as unknown as {
