@@ -799,6 +799,38 @@ function sfHeaderListSetOps(existingPairs, desiredList) {
 	return ops;
 }
 
+const sfTikTokDomains = ['tiktok.com', 'tiktokcdn.com', 'tiktokcdn-us.com', 'tiktokcdn-eu.com'];
+const sfInstagramDomains = ['instagram.com', 'cdninstagram.com', 'fbcdn.net'];
+
+function sfWithinDomains(host, domains) {
+	return domains.some(domain => sfWithinHost(host, domain));
+}
+
+// MSE fetches have no destination, and the first GET may precede any Range
+// requests. Keep DNR classification and the route budget in sync.
+function sfIsMediaFetch(req, { hostname: host, pathname }) {
+	if (sfWithinHost(host, 'googlevideo.com') || sfWithinHost(host, 'video.twimg.com'))
+		return true;
+	if (req.method !== 'GET' || req.destination || req.mode === 'navigate') return false;
+	if (
+		/^v\d/.test(host) &&
+		// The For You CDN prepends two hex segments to the usual /video/tos/ path.
+		/^\/(?:[a-f\d]{32}\/[a-f\d]{8}\/)?video\/tos\/.+/i.test(pathname) &&
+		sfWithinDomains(host, sfTikTokDomains)
+	) {
+		// TikTok's /video/tos/ objects typically have no file extension.
+		return !/\.\w+\/?$/.test(pathname) || /\.mp4\/?$/i.test(pathname);
+	}
+	// Match the MP4 path even when byte ranges are in bytestart/byteend.
+	if (/\.mp4$/i.test(pathname) && sfWithinDomains(host, sfInstagramDomains)) {
+		return !host.startsWith('api.') && !/^\/(?:api|graphql)\//.test(pathname);
+	}
+	return (
+		(host === 'cdn.discordapp.com' || host === 'media.discordapp.net') &&
+		/^\/(?:ephemeral-)?attachments\/.+\.(?:mp4|webm|mov|mp3|m4a|ogg|opus|wav)$/i.test(pathname)
+	);
+}
+
 async function sfInterceptedRoute(event) {
 	const plain = () => routePlain(event);
 	try {
@@ -816,18 +848,8 @@ async function sfInterceptedRoute(event) {
 			req.mode
 		);
 		if (resourceType === 'xmlhttprequest') {
-			// MSE segment fetches arrive with an empty destination;
-			// media hosts should classify as media for DNR rules.
 			try {
-				const mediaHost = new URL(decoded).hostname.toLowerCase();
-				if (
-					mediaHost === 'googlevideo.com' ||
-					mediaHost.endsWith('.googlevideo.com') ||
-					mediaHost === 'video.twimg.com' ||
-					mediaHost.endsWith('.video.twimg.com')
-				) {
-					resourceType = 'media';
-				}
+				if (sfIsMediaFetch(req, new URL(decoded))) resourceType = 'media';
 			} catch {}
 		}
 		const baseDetails = {
@@ -955,12 +977,8 @@ function routeWithTimeout(event) {
 	return sfInterceptedRoute(event);
 }
 
-// Per-request route budget (time to response headers via the controller
-// RPC, NOT total body time — the timer clears once headers land and the
-// body then streams). The flat 25s race breaks slow-first-byte traffic:
-// media segments, LLM first-token waits, uploads, and Cloudflare
-// challenge-platform fetches. Body-carrying methods and known streaming
-// hosts get a long budget; media/range requests get none.
+// The budget covers the controller RPC, including full-body script rewrites.
+// Once the controller returns a Response, streaming isn't timed.
 function routeTimeoutMsFor(event) {
 	try {
 		const req = event?.request;
@@ -972,33 +990,25 @@ function routeTimeoutMsFor(event) {
 		const destination = String(req.destination || '').toLowerCase();
 		if (destination === 'video' || destination === 'audio') return null;
 		if (req.headers?.has?.('range')) return null;
-		let target = '';
-		try {
-			target =
-				(typeof SF_DNR !== 'undefined'
-					? SF_DNR.decodeProxiedUrl(req.url)
-					: null) || '';
-		} catch {}
-		let host = '';
-		let pathname = '';
-		try {
-			const parsed = new URL(target || req.url);
-			host = parsed.hostname.toLowerCase();
-			pathname = parsed.pathname || '';
-		} catch {}
+		const target = typeof SF_DNR !== 'undefined' && SF_DNR.decodeProxiedUrl(req.url);
+		const parsed = new URL(target || req.url);
+		const { hostname: host, pathname } = parsed;
 		if (
 			host === 'challenges.cloudflare.com' ||
 			pathname.startsWith('/cdn-cgi/challenge-platform')
 		) {
 			return 60000;
 		}
+		if (sfIsMediaFetch(req, parsed)) return null;
 		if (
-			host === 'googlevideo.com' ||
-			host.endsWith('.googlevideo.com') ||
-			host === 'video.twimg.com' ||
-			host.endsWith('.video.twimg.com')
+			method === 'GET' &&
+			(destination === 'script' || (!destination && /\.m?js$/i.test(pathname))) &&
+			((sfWithinHost(host, 'discord.com') && pathname.startsWith('/assets/')) ||
+				sfWithinDomains(host, sfTikTokDomains) ||
+				sfWithinHost(host, 'ttwstatic.com') ||
+				sfWithinDomains(host, sfInstagramDomains))
 		) {
-			return null;
+			return 60000;
 		}
 		if (
 			destination === '' &&
@@ -1016,38 +1026,51 @@ function routeTimeoutMsFor(event) {
 	}
 }
 
-// Proxied-path WASM MIME correction: CDNs sometimes serve .wasm as
-// octet-stream/text/plain, which breaks WebAssembly.instantiateStreaming.
-// Only generic/missing types are rescued.
-function sfProxiedWasmMime(response, event) {
+// Discord's speculative style preload hashes the original CSS. Chrome reuses
+// its failed integrity check for the rewritten stylesheet. Drop only the hint.
+function sfDiscordStylePreload(hint) {
+	const params = hint.slice(hint.indexOf('>') + 1);
+	return (
+		/;\s*rel\s*=\s*["']?preload["']?\s*(?:;|$)/i.test(params) &&
+		/;\s*as\s*=\s*["']?style["']?\s*(?:;|$)/i.test(params) &&
+		/;\s*integrity\s*=\s*["']?sha(?:256|384|512)-/i.test(params)
+	);
+}
+
+function sfProxiedResponseHeaders(response, event) {
 	try {
 		if (!response || response.status !== 200 || response.type === 'opaque' || response.redirected) {
 			return response;
 		}
-		let pathname = '';
-		try {
-			const decoded =
-				typeof SF_DNR !== 'undefined' && event?.request
-					? SF_DNR.decodeProxiedUrl(event.request.url)
-					: null;
-			pathname = decoded
-				? new URL(decoded).pathname
-				: new URL(event.request.url).pathname;
-		} catch {
-			return response;
-		}
-		if (!pathname.toLowerCase().endsWith('.wasm')) return response;
-		const current = (response.headers.get('content-type') || '').toLowerCase();
-		if (current.includes('application/wasm')) return response;
+		const decoded = typeof SF_DNR !== 'undefined' && SF_DNR.decodeProxiedUrl(event.request.url);
+		const url = new URL(decoded || event.request.url);
+		let headers;
 		if (
-			current &&
-			!current.startsWith('text/plain') &&
-			!current.startsWith('application/octet-stream')
+			decoded && sfWithinHost(url.hostname, 'discord.com') &&
+			/^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type'))
 		) {
-			return response;
+			const link = response.headers.get('link');
+			if (!link) return response;
+			// Split before the next <URL> so ordinary commas in URLs/titles survive.
+			const hints = link.split(/,\s*(?=<)/);
+			const kept = hints.filter(hint => !sfDiscordStylePreload(hint));
+			if (kept.length === hints.length) return response;
+			headers = new Headers(response.headers);
+			if (kept.length) headers.set('link', kept.join(', '));
+			else headers.delete('link');
+		} else {
+			// Rescue only generic WASM types for WebAssembly.instantiateStreaming.
+			if (!url.pathname.toLowerCase().endsWith('.wasm')) return response;
+			const current = (response.headers.get('content-type') || '').toLowerCase();
+			if (current.includes('application/wasm')) return response;
+			if (
+				current &&
+				!current.startsWith('text/plain') &&
+				!current.startsWith('application/octet-stream')
+			) return response;
+			headers = new Headers(response.headers);
+			headers.set('content-type', 'application/wasm');
 		}
-		const headers = new Headers(response.headers);
-		headers.set('content-type', 'application/wasm');
 		return new Response(response.body, {
 			status: response.status,
 			statusText: response.statusText,
@@ -1098,7 +1121,7 @@ function routePlain(event) {
 	return Promise.race([routed, timeout])
 		.finally(() => clearTimeout(timer))
 		.then(response => {
-			response = sfProxiedWasmMime(response, event);
+			response = sfProxiedResponseHeaders(response, event);
 			tapProxiedDownload(event, response);
 			return response;
 		})

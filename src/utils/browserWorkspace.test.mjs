@@ -78,8 +78,8 @@ async function fixture(initial = null, options = {}) {
     const nativeSetTimeout = window.setTimeout.bind(window);
     window.setTimeout = (callback, delay, ...args) => {
         const id = nativeSetTimeout(callback, delay, ...args);
-        if (delay === 30_000 && typeof callback === "function") {
-            state.proxyLoadTimers.push({ id, callback, args });
+        if (delay >= 30_000 && typeof callback === "function") {
+            state.proxyLoadTimers.push({ id, callback, args, delay });
         }
         return id;
     };
@@ -766,6 +766,107 @@ test("a loaded proxied frame clears its tab spinner when URL and title are alrea
         assert.equal(app.query("[data-empty]").hidden, true, "the artwork yields to the loaded page");
         assert.equal(iframe.classList.contains("is-loading"), false, "the loaded frame no longer uses the transparent background");
         assert.match(app.query("[data-status]").textContent, /Page loaded/);
+    } finally { app.close(); }
+});
+
+function loadAppShell(app, url = app.state.navigations.at(-1)) {
+    const { element: iframe, prefix } = app.state.frames.at(-1);
+    const location = new URL(prefix + encodeURIComponent(url), app.window.location.origin);
+    Object.defineProperty(iframe, "contentWindow", { configurable: true, value: { location } });
+    const doc = iframe.contentDocument;
+    doc.title = "Discord";
+    doc.body.innerHTML = '<div id="app-mount"></div><script>window.GLOBAL_ENV = {};</script>';
+    iframe.dispatchEvent(new app.window.Event("load"));
+    return doc.getElementById("app-mount");
+}
+
+test("a Discord invite waits through the redirected shell and empty React wrappers for rendered content", async () => {
+    const app = await fixture();
+    try {
+        await app.go("https://discord.gg/abc");
+        const invite = "https://discord.com/invite/abc";
+        const mount = loadAppShell(app, invite);
+        assert.equal(app.query("[data-status]").textContent, "Starting Discord…");
+        assert.ok(app.query(".workspace-tab-loading"));
+        assert.equal(app.query("[data-load-error]").hidden, true);
+        assert.equal(app.query("iframe").hidden, false);
+        assert.equal(app.query("[data-empty]").inert, true);
+
+        mount.innerHTML = '<div><div></div><input type="hidden"><span hidden>Placeholder</span><button style="display:none"></button></div>';
+        await settle();
+        assert.ok(app.query(".workspace-tab-loading"));
+        assert.equal(app.state.proxyLoadTimers.length, 1, "rendering shares the original iframe deadline");
+        mount.querySelector("div div").textContent = "You've been invited to join";
+        await settle();
+        assert.equal(app.query(".workspace-tab-loading"), null);
+        assert.match(app.query("[data-status]").textContent, /Page loaded/);
+        assert.equal(app.query("[data-address]").value, invite);
+        await app.expireProxyLoad();
+        assert.equal(app.query("[data-load-error]").hidden, true);
+    } finally { app.close(); }
+});
+
+test("a blank Discord app shows Retry at the deadline and recovers if the login control arrives late", async () => {
+    const app = await fixture(null, { url: "https://nebula.example/jp/browser/" });
+    try {
+        await app.go("https://ptb.discord.com/app");
+        const mount = loadAppShell(app);
+        assert.match(app.query("[data-status]").textContent, /Discord.*起動中/);
+        await app.expireProxyLoad();
+        assert.equal(app.query("[data-load-error]").hidden, false);
+        assert.equal(app.query('[data-action="retry-navigation"]').textContent, "再試行");
+        assert.equal(app.query(".workspace-tab-loading"), null);
+        mount.innerHTML = '<form><input type="email"></form>';
+        await settle();
+        assert.equal(app.query("[data-load-error]").hidden, true);
+        assert.match(app.query("[data-status]").textContent, /ページを読み込みました/);
+    } finally { app.close(); }
+});
+
+test("a stale Discord mount cannot complete a replacement navigation or undo Stop", async () => {
+    const app = await fixture();
+    try {
+        await app.go("https://discord.com/app");
+        const old = loadAppShell(app);
+        await app.go("https://discord.com/login");
+        old.textContent = "Welcome back!";
+        await app.expireProxyLoad(0);
+        assert.ok(app.query(".workspace-tab-loading"));
+        assert.equal(app.query("[data-load-error]").hidden, true);
+        const next = loadAppShell(app);
+        await app.click("reload");
+        next.textContent = "Log in";
+        await app.expireProxyLoad();
+        assert.match(app.query("[data-status]").textContent, /Loading stopped/);
+        assert.equal(app.query("[data-load-error]").hidden, true);
+
+        await app.click("reload");
+        const closed = loadAppShell(app);
+        await app.click("close-tab");
+        closed.textContent = "Log in";
+        await app.expireProxyLoad();
+        assert.equal(app.query("iframe"), null);
+        assert.doesNotMatch(app.query("[data-status]").textContent, /Discord|Page loaded|timed out/);
+    } finally { app.close(); }
+});
+
+test("only Discord, Instagram and TikTok hosts get the longer initial iframe budget", async () => {
+    const app = await fixture();
+    try {
+        for (const host of ["discord.com", "discord.gg", "canary.discord.com", "www.instagram.com", "m.tiktok.com"]) {
+            await app.go(`https://${host}/`);
+            const { delay } = app.state.proxyLoadTimers.at(-1);
+            assert.ok(delay >= 60_000 && delay <= 75_000, host);
+        }
+        for (const host of ["notdiscord.com", "discord.gg.example", "instagram.com.example", "nottiktok.com"]) {
+            await app.go(`https://${host}/`);
+            assert.equal(app.state.proxyLoadTimers.at(-1).delay, 30_000, host);
+            loadAppShell(app);
+            assert.equal(app.query(".workspace-tab-loading"), null, host);
+        }
+        await app.go("https://discord.gg/abc");
+        loadAppShell(app, "https://discord.com.example/invite/abc");
+        assert.equal(app.query(".workspace-tab-loading"), null, "a redirect away from Discord loads normally");
     } finally { app.close(); }
 });
 

@@ -1,13 +1,9 @@
 import type { ProxyTransport } from "@mercuryworkshop/proxy-transports";
 
 /**
- * Resilient transport wrapper: when the selected transport (Libcurl or
- * Epoxy) fails a request with a TLS/connect-class error — curl code 35
- * "SSL connect error" is the common one against Google hosts — the same
- * request is retried once through the *other* transport (created lazily
- * over the same Wisp endpoint), and the winning transport is remembered
- * per host for the rest of the session. Non-retryable errors and
- * non-replayable bodies propagate immediately.
+ * Retry bodyless GET/HEAD requests once on transient transport failures.
+ * The other transport is created lazily over the same Wisp endpoint, and
+ * the winning transport is remembered per host for the rest of the session.
  */
 
 export type TransportFactory = () => Promise<ProxyTransport> | ProxyTransport;
@@ -24,29 +20,23 @@ export interface TransportFallbackOptions {
     onFallback?: (info: TransportFallbackInfo) => void;
 }
 
-const RETRYABLE_CODES = new Set([7, 35, 52, 56]);
+const RETRYABLE_CODES = new Set([7, 16, 35, 52, 55, 56, 92]);
 const RETRYABLE_TEXT =
     /code 35\b|ssl|tls|handshake|certificate|x509|econnreset|connection reset|econnrefused|connect error|failed to connect|connection closed|websocket.*(fail|error)|send failure|recv failure/i;
 
-/** TLS/connect-class failures worth retrying on the other transport. */
+/** Connection, TLS, and transfer failures worth retrying on the other transport. */
 export function isRetryableTransportError(error: unknown): boolean {
     if (error && typeof error === "object") {
         const record = error as Record<string, unknown>;
+        if (record.name === "AbortError") return false;
         const code = record.code ?? record.errno ?? record.curlCode;
         if (typeof code === "number" && RETRYABLE_CODES.has(code)) return true;
         if (typeof code === "string" && /^\d+$/.test(code) && RETRYABLE_CODES.has(Number(code))) return true;
     }
     const text = error instanceof Error ? error.message : String(error ?? "");
-    return RETRYABLE_TEXT.test(text);
-}
-
-function isReplayableBody(body: unknown): boolean {
-    if (body === null || body === undefined) return true;
-    if (typeof body === "string") return true;
-    if (body instanceof ArrayBuffer) return true;
-    if (ArrayBuffer.isView(body)) return true;
-    if (typeof Blob !== "undefined" && body instanceof Blob) return true;
-    return false;
+    // libcurl-js embeds the curl code in a TypeError rather than setting .code.
+    const match = /\berror code (\d+)\b/i.exec(text);
+    return (match !== null && RETRYABLE_CODES.has(Number(match[1]))) || RETRYABLE_TEXT.test(text);
 }
 
 type TransportRole = "primary" | "fallback";
@@ -66,12 +56,8 @@ export function wrapTransportWithFallback(
         if (!fallbackPromise) {
             fallbackPromise = (async () => {
                 const instance = await fallbackFactory();
+                await instance.init?.();
                 fallbackInstance = instance;
-                try {
-                    await instance.init?.();
-                } catch {
-                    // init is best-effort; request() will surface real errors.
-                }
                 return instance;
             })();
             fallbackPromise.catch(() => {
@@ -114,24 +100,26 @@ export function wrapTransportWithFallback(
                 host = "";
             }
             const order = attemptOrder(host);
-            const replayable = isReplayableBody(body);
+            const replayable = body == null && /^(GET|HEAD)$/i.test(method);
             let lastError: unknown;
             for (let index = 0; index < order.length; index += 1) {
                 const role = order[index];
-                if (signal?.aborted) {
-                    throw (lastError ?? new Error("Request aborted"));
-                }
+                signal?.throwIfAborted();
                 try {
                     const candidate = await transportFor(role);
+                    signal?.throwIfAborted();
                     const response = await candidate.request(remote, method, body, headers, signal);
-                    if (role !== order[0] && host) hostPreference.set(host, role);
+                    if (role !== order[0] && host && response.status >= 200 && response.status < 400) {
+                        hostPreference.set(host, role);
+                    }
                     return response;
                 } catch (error) {
                     lastError = error;
                     const isLast = index === order.length - 1;
-                    if (isLast || signal?.aborted || !replayable || !isRetryable(error)) {
+                    if (isLast || !replayable || signal?.aborted || (error as Error)?.name === "AbortError") {
                         throw error;
                     }
+                    if (!isRetryable(error)) throw error;
                     try {
                         options?.onFallback?.({ url, host, error, from: role });
                     } catch {

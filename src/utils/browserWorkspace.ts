@@ -159,6 +159,7 @@ interface BrowserTab {
     groupName?: string;
     muteObserver?: MutationObserver;
     loadTimeout?: number;
+    discordMountObserver?: MutationObserver;
     discarded?: boolean;
     lastActivatedAt?: number;
     blobUrl?: string;
@@ -192,6 +193,9 @@ const KEYMAP_OVERRIDES_KEY = "superfission-keymap-overrides";
 const TAB_GROUPS_COLLAPSED_KEY = "superfission-collapsed-tab-groups";
 const MAX_CLOSED_TABS = 15;
 const PROXY_FRAME_LOAD_TIMEOUT_MS = 30_000;
+// Leave room for rendering after the worker's 60s script deadline.
+const HEAVY_FRAME_LOAD_TIMEOUT_MS = 75_000;
+const DISCORD_HOST = /(?:^|\.)discord\.(?:com|gg)\.?$/i;
 const TAB_LONG_PRESS_MS = 450;
 const TAB_LONG_PRESS_TOLERANCE_PX = 10;
 const ZOOM_LEVELS = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const;
@@ -488,6 +492,23 @@ function isPrivateAgentHost(hostname: string): boolean {
         return v6 === "::1" || v6 === "::" || v6.startsWith("fe80:") || v6.startsWith("fc") || v6.startsWith("fd");
     }
     return false;
+}
+
+function discordMountReady(mount: HTMLElement): boolean {
+    const visible = (el: Element) => {
+        if (el.closest('script,style,noscript,svg,[hidden],[aria-hidden="true"]')) return false;
+        if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
+        for (let node: Element | null = el; node; node = node.parentElement) {
+            const style = node.ownerDocument.defaultView?.getComputedStyle(node);
+            if (style?.display === "none" || style?.visibility === "hidden") return false;
+        }
+        return true;
+    };
+    const text = mount.ownerDocument.createTreeWalker(mount, NodeFilter.SHOW_TEXT);
+    while (text.nextNode()) {
+        if (text.currentNode.nodeValue?.trim() && visible(text.currentNode.parentElement!)) return true;
+    }
+    return Array.from(mount.querySelectorAll('input:not([type="hidden"]),button,textarea,select,[role="button"]')).some(visible);
 }
 
 export function defineBrowserWorkspace(): void {
@@ -1752,6 +1773,7 @@ export function defineBrowserWorkspace(): void {
             }
             this.syncExtensionSidePanelVisibility(active);
             this.syncLoadingBackdrop();
+            if (previousId !== id) this.syncDiscordStatus(active);
             this.element<HTMLInputElement>("[data-address]").value = active ? (this.sfDisplay(active) ?? active.url) : "";
             this.syncLoadError();
             this.syncToolbarNav();
@@ -4329,6 +4351,8 @@ export function defineBrowserWorkspace(): void {
         }
 
         private clearProxyLoadTimeout(tab: BrowserTab): void {
+            tab.discordMountObserver?.disconnect();
+            tab.discordMountObserver = undefined;
             if (tab.loadTimeout === undefined) return;
             window.clearTimeout(tab.loadTimeout);
             tab.loadTimeout = undefined;
@@ -4359,9 +4383,13 @@ export function defineBrowserWorkspace(): void {
 
         private armProxyLoadTimeout(tab: BrowserTab, attempt: number, signal: AbortSignal): void {
             this.clearProxyLoadTimeout(tab);
-            tab.loadTimeout = window.setTimeout(() => {
+            const host = this.hostOf(tab.url);
+            const heavy = tab.frame && (DISCORD_HOST.test(host) || /(?:^|\.)(?:instagram|tiktok)\.com\.?$/i.test(host));
+            const timer = window.setTimeout(() => {
+                if (tab.loadTimeout !== timer) return;
                 tab.loadTimeout = undefined;
                 if (!this.current(signal) || !this.tabs.includes(tab) || tab.attempt !== attempt || !tab.loading) return;
+                // Keep watching a late Discord mount until success, retry or teardown.
                 tab.loading = false;
                 tab.failed = true;
                 this.renderTabs();
@@ -4379,7 +4407,8 @@ export function defineBrowserWorkspace(): void {
                         tab: this.extensionTabInfo(tab, this.tabs.indexOf(tab)),
                     });
                 }
-            }, PROXY_FRAME_LOAD_TIMEOUT_MS);
+            }, heavy ? HEAVY_FRAME_LOAD_TIMEOUT_MS : PROXY_FRAME_LOAD_TIMEOUT_MS);
+            tab.loadTimeout = timer;
         }
 
         private navKey(url: string): string {
@@ -4628,6 +4657,21 @@ export function defineBrowserWorkspace(): void {
             }
         }
 
+        private discordMount(tab: BrowserTab): HTMLElement | null {
+            const mount = tab.iframe?.contentDocument?.getElementById?.("app-mount");
+            if (!mount) return null;
+            // Check the final destination: discord.gg invites redirect before load.
+            const win = tab.iframe?.contentWindow ?? null;
+            const destination = this.unproxyFrameUrl(tab, win?.location.href, win) ?? tab.url;
+            return DISCORD_HOST.test(this.hostOf(destination)) ? mount : null;
+        }
+
+        private syncDiscordStatus(tab: BrowserTab | undefined): void {
+            const starting = this.isJapanese() ? "Discordを起動中…" : "Starting Discord…";
+            if (tab?.loading && tab.discordMountObserver) this.status(starting);
+            else if (this.querySelector(".workspace-status-row [data-status]")?.textContent === starting) this.status2("Ready", "準備完了");
+        }
+
         private async retryMissedProxyFrame(
             tab: BrowserTab,
             controller: Controller,
@@ -4846,6 +4890,31 @@ export function defineBrowserWorkspace(): void {
                     // Creating an iframe produces an initial about:blank load.
                     // Ignore it so it cannot cancel the real navigation timeout.
                     if (!this.isProxyFrameDocument(target, controller)) return;
+                    const mount = this.discordMount(target);
+                    if (!mount || discordMountReady(mount)) return finishProxyLoad();
+
+                    // Discord loads an empty shell before React renders. Share the
+                    // original timeout; only in-frame navigations need a new one.
+                    if (!target.loading && !target.failed) {
+                        target.loading = true;
+                        this.armProxyLoadTimeout(target, attempt, signal);
+                        this.renderTabs();
+                    }
+                    const doc = mount.ownerDocument;
+                    target.discordMountObserver?.disconnect();
+                    const observer = new MutationObserver(() => {
+                        if (!current() || target.iframe?.contentDocument !== doc) return observer.disconnect();
+                        const root = doc.getElementById("app-mount");
+                        if (root && discordMountReady(root)) finishProxyLoad();
+                    });
+                    target.discordMountObserver = observer;
+                    observer.observe(doc.body, {
+                        childList: true, subtree: true, characterData: true,
+                        attributeFilter: ["hidden", "aria-hidden", "class", "style"],
+                    });
+                    if (this.active() === target) this.syncDiscordStatus(target);
+                };
+                const finishProxyLoad = () => {
                     this.clearProxyLoadTimeout(target);
                     target.agentRefs?.clear();
                     this.agentDescribes.clear();

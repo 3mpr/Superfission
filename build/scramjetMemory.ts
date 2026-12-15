@@ -4,6 +4,45 @@ import { createHash } from 'node:crypto';
 // bypass the public API. Fail the build on changes to the private module layout.
 const BUNDLE_SHA256 = '5c4d7c2b2ac778ee3821623cec9a7909091fa537327c6f6fd12312524b3d38b7';
 
+// The element hooks (1733) and HTML rules (1496) share the src setter. Keep
+// MediaSource blobs native for playback but expose the URL returned by the
+// frame's URL.createObjectURL. Otherwise TikTok can treat its own player as
+// detached, and reusing currentSrc or poster proxies an HTTP URL twice.
+function patchMediaElements(source: string): string {
+	const readUrl = `function readUrl(value) {
+		if (value.startsWith("blob:" + e.context.prefix.origin + "/")) {
+			return (0,l.IP)(value, e.context, e.meta);
+		}
+		return (0,l.v2)(value, e.context);
+	}`;
+	return source
+		.replace('function f(e,t){let r={nonce:', `function f(e,t){${readUrl}let r={nonce:`)
+		.replace('imagesrcset:[t.HTMLLinkElement]', 'srcset:[t.HTMLImageElement,t.HTMLSourceElement],imagesrcset:[t.HTMLLinkElement]')
+		.replace('return["src","data","href","action","formaction"].includes(t)?(0,l.v2)(r.get.call(this),e.context):r.get.call(this)', `
+			if (t === "srcset") return this.getAttribute(t) ?? "";
+			const value = r.get.call(this);
+			return ["src","poster","data","href","action","formaction"].includes(t) ? readUrl(value) : value;
+		`)
+		.replace('e.Trap("HTMLImageElement.prototype.currentSrc",',
+			'e.Trap("HTMLMediaElement.prototype.currentSrc",{get(ctx){return readUrl(ctx.get())}}),e.Trap("HTMLImageElement.prototype.currentSrc",')
+		// A feed clears src when recycling an element. Resolving the empty
+		// candidate against the base would fetch the page itself as a video.
+		.replace('fn:(e,t,r)=>e.startsWith("blob:")?', 'fn:(e,t,r)=>e===""?"":String(e).startsWith("blob:")?');
+}
+
+// Discord's startup scripts look themselves up by URL substring. The native
+// selector sees a Base32 URL, not the original src saved by the HTML rewriter.
+// Keep the native match as well for elements without a saved attribute.
+function patchResourceSelectors(source: string): string {
+	const selector = String.raw`const selector = (0,n.Qf)(e.args[0]);
+		if (/^(?:script\[src|link\[href)[*^$]?=(?:"[^"\\]*"|'[^'\\]*')\]$/i.test(selector)) {
+			e.args[0] = selector + "," + selector.replace("[", "[scramjet-attr-");
+			return;
+		}`;
+	return source.replace('e.args[0]=(0,n.Qf)(e.args[0]).replace(/((?:^|',
+		() => `${selector}e.args[0]=selector.replace(/((?:^|`);
+}
+
 // The upstream split treats commas in Cloudflare image URLs as candidate separators.
 const srcsetRewriter = String.raw`function x(e,t,r) {
 	const entries = [];
@@ -61,9 +100,10 @@ export function limitRewriterMemory(source: string): string {
 			return { memory, Rewriter: bindings.LW };
 		}
 		function releaseOnce(box, pool) {
-			return () => {
+			return (failed = false) => {
 				if (!box) return;
 				box.inUse = false;
+				if (failed) pool.splice(pool.indexOf(box), 1);
 				box = null;
 				if (runtime.memory.buffer.byteLength <= 64 * 1024 * 1024 || pool.some(item => item.inUse)) return;
 				pool.length = 0;
@@ -84,12 +124,16 @@ export function limitRewriterMemory(source: string): string {
 	// parse that syntax while validating this browser bundle during static CI.
 	// Spell the CSS-token case match in standard ECMAScript regex syntax so the
 	// runtime and Node 22 agree on case-insensitive `url(...)` matching.
-	return source.replaceAll('(?i:url)', '[uU][rR][lL]')
+	return patchResourceSelectors(patchMediaElements(source))
+		.replaceAll('(?i:url)', '[uU][rR][lL]')
 		.replace('function x(e,t,r){return e.split(/ .*,/).map(e=>e.trim()).map(e=>{let[i,...n]=e.split(/\\s+/),o=(0,a.Oy)(i.trim(),t,r);return n.length>0?`${o} ${n.join(" ")}`:o}).join(", ")}', srcsetRewriter)
 		.replace('var n=r(5469),o=r(4e3)', `${lifecycle}var o=r(4e3)`)
 		.replace('(0,n.QR)({module:new WebAssembly.Module(i)});',
 			'compiled ??= new WebAssembly.Module(i);runtime ??= instantiate();')
 		.replace('rewriter:new n.LW', 'rewriter:new runtime.Rewriter')
 		.replace('[r.rewriter,()=>r.inUse=!1]', '[r.rewriter,releaseOnce(r,c)]')
-		.replace(`${flags}try{`, `try{${flags}`);
+		.replace(`${flags}try{`, `try{${flags}`)
+		// A failed module URL leaves the Wasm box in "Already rewriting"
+		// state. Retire only that box, or every subsequent chunk fails open.
+		.replace('finally{c()}', 'catch(error){c(true);throw error}finally{c()}');
 }

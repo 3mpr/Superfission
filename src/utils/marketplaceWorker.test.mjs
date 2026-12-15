@@ -7,6 +7,10 @@ const workerSource = await readFile(
 	new URL('../../public/sw.js', import.meta.url),
 	'utf8'
 );
+const dnrSource = await readFile(
+	new URL('../../public/dnr-sw.js', import.meta.url),
+	'utf8'
+);
 
 test('static worker imports its bundled scripts relative to the package directory', () => {
 	assert.deepEqual(createWorker().imports, [
@@ -178,13 +182,10 @@ test('package HTML is rehosted with HTML MIME without intercepting proxy or rang
 	assert.equal(fetched.length, 1);
 });
 
-test('static worker evaluates synced DNR rules and bridged webRequest decisions for proxied subresources', async () => {
-	const dnrSource = await readFile(
-		new URL('../../public/dnr-sw.js', import.meta.url),
-		'utf8'
-	);
+function createProxyWorker(route) {
 	const handlers = {};
 	const bridged = [];
+	const timers = [];
 	const client = {
 		postMessage(message, ports) {
 			bridged.push(message);
@@ -210,22 +211,20 @@ test('static worker evaluates synced DNR rules and bridged webRequest decisions 
 	};
 	const context = {
 		self,
-		$scramjetController: {
-			shouldRoute: () => true,
-			route: async () =>
-				new Response('proxied-body', {
-					status: 200,
-					headers: { 'x-a': '1', 'content-type': 'text/plain' }
-				})
-		},
+		$scramjetController: { shouldRoute: () => true, route },
 		Headers,
 		MessageChannel,
 		Request,
 		Response,
 		URL,
-		console,
-		setTimeout,
-		clearTimeout
+		setTimeout(callback, ms) {
+			const timer = { callback, ms };
+			timers.push(timer);
+			return timer;
+		},
+		clearTimeout(timer) {
+			if (timer) timer.cleared = true;
+		}
 	};
 	context.importScripts = (...scripts) => {
 		for (const script of scripts) {
@@ -235,12 +234,16 @@ test('static worker evaluates synced DNR rules and bridged webRequest decisions 
 	vm.createContext(context);
 	vm.runInContext(workerSource, context);
 
-	const proxied = real =>
-		`https://nebula.example/study/science/ctrl1/frame1/${encodeURIComponent(real)}`;
-	async function fetchProxied(real) {
+	const prefix = 'https://nebula.example/study/science/ctrl1/frame1/';
+	function fetchProxied(real, { destination, legacy, ...init } = {}) {
+		const url = legacy
+			? prefix + encodeURIComponent(real)
+			: context.SF_DNR.proxiedUrlFor(prefix, real);
+		const request = new Request(url, init);
+		if (destination) Object.defineProperty(request, 'destination', { value: destination });
 		let result;
 		handlers.fetch({
-			request: new Request(proxied(real)),
+			request,
 			clientId: 'tab1',
 			respondWith(promise) {
 				result = Promise.resolve(promise);
@@ -249,6 +252,13 @@ test('static worker evaluates synced DNR rules and bridged webRequest decisions 
 		});
 		return result;
 	}
+	return { handlers, bridged, timers, fetchProxied };
+}
+
+test('static worker evaluates synced DNR rules and bridged webRequest decisions for proxied subresources', async () => {
+	const { handlers, bridged, fetchProxied } = createProxyWorker(() =>
+		new Response('proxied-body', { headers: { 'x-a': '1', 'content-type': 'text/plain' } })
+	);
 
 	// No rules synced yet: requests pass through to the proxy route.
 	assert.equal((await fetchProxied('https://ads.example/banner.js')).status, 200);
@@ -287,7 +297,7 @@ test('static worker evaluates synced DNR rules and bridged webRequest decisions 
 		}
 	});
 
-	const blocked = await fetchProxied('https://ads.example/banner.js');
+	const blocked = await fetchProxied('https://ads.example/banner.js', { legacy: true });
 	assert.equal(blocked.status, 403, 'DNR block rule applies in the worker');
 
 	// Production URLs use Nebula's Base32 codec (Loader.astro), not
@@ -326,6 +336,133 @@ test('static worker evaluates synced DNR rules and bridged webRequest decisions 
 		bridged.some(m => m.type === 'superfission:webrequest-query' && m.event === 'onBeforeRequest'),
 		'worker bridged an onBeforeRequest query to the client'
 	);
+});
+
+test('proxied Discord HTML drops only integrity-bound style preloads, keeping the response stream', async () => {
+	const style = `</assets/main.css>; rel=preload; as=style; integrity='sha384-original'`;
+	const keep = [
+		'<https://example.org/a,b>; rel=preconnect; title="one, two"',
+		'</assets/app.js>; rel=preload; as=script; integrity="sha384-script"',
+		'</theme.css>; rel=preload; as=style',
+		'</other.css>; rel=stylesheet; as=style; integrity="sha384-other"'
+	];
+	const body = '<link rel="stylesheet" href="/assets/main.css" integrity="sha384-actual">';
+	const page = (link, type = 'text/html; charset=utf-8') => new Response(body, {
+		headers: { link, 'content-type': type, 'content-security-policy': "default-src 'self'" }
+	});
+	let upstream = page([keep[0], style, ...keep.slice(1)].join(', '));
+	const { handlers, fetchProxied } = createProxyWorker(() => upstream);
+	handlers.message({ data: { type: 'superfission:shields-sync', enabled: false } });
+	const result = await fetchProxied('https://discord.com/', { destination: 'document' });
+	assert.equal(result.headers.get('link'), keep.join(', '));
+	assert.equal(result.headers.get('content-security-policy'), "default-src 'self'");
+	assert.equal(result.body, upstream.body);
+	assert.equal(await result.text(), body);
+
+	upstream = page('</main.css>; integrity="sha384-hash"; AS="style"; rel="preload"');
+	assert.equal(await fetchProxied('https://discord.com.example/'), upstream);
+	assert.equal((await fetchProxied('https://discord.com/')).headers.has('link'), false);
+	upstream = page(style, 'text/css');
+	assert.equal(await fetchProxied('https://discord.com/assets/main.css'), upstream);
+});
+
+test('destinationless media GETs match DNR media rules and stream without a route timer', async () => {
+	const { handlers, fetchProxied, timers } = createProxyWorker(({ request }) => {
+		const partial = request.headers.get('range') === 'bytes=2-3';
+		const headers = new Headers({ 'content-type': 'video/mp4' });
+		if (partial) headers.set('content-range', 'bytes 2-3/4');
+		return new Response(partial ? 'cd' : 'abcd', { status: partial ? 206 : 200, headers });
+	});
+	const rule = {
+		id: 1,
+		condition: { resourceTypes: ['media'] },
+		action: {
+			type: 'modifyHeaders',
+			responseHeaders: [{ header: 'x-media', operation: 'set', value: 'yes' }]
+		}
+	};
+	handlers.message({
+		data: {
+			type: 'superfission:dnr-sync',
+			snapshot: { version: 1, rules: [{ extId: 'media', kind: 'dynamic', rule }] }
+		}
+	});
+	const video = 'https://v16-webapp-prime.us.tiktok.com/video/tos/useast5/clip/?a=1988';
+	const feedCdn = 'https://v16m-webapp.tiktokcdn-us.com/0123456789abcdef0123456789abcdef/65aabcde';
+	for (const url of [
+		video,
+		`${feedCdn}/video/tos/useast5/clip/`,
+		'https://scontent.cdninstagram.com/o1/v/t2/clip.mp4?bytestart=0&byteend=4095',
+		'https://video.xx.fbcdn.net/v/t42/movie.mp4',
+		'https://cdn.discordapp.com/attachments/1/2/clip.webm?ex=123',
+		'https://media.discordapp.net/attachments/1/2/clip.mp4',
+		'https://rr1.googlevideo.com/videoplayback',
+		'https://video.twimg.com/segment.ts'
+	]) {
+		const res = await fetchProxied(url);
+		assert.equal(res.status, 200, url);
+		assert.equal(res.headers.get('x-media'), 'yes', url);
+		assert.equal(timers.length, 0, url);
+	}
+	const range = { headers: { range: 'bytes=2-3' } };
+	const partial = await fetchProxied(video, range);
+	assert.equal(partial.status, 206);
+	assert.equal(partial.headers.get('x-media'), 'yes');
+	assert.equal(partial.headers.get('content-range'), 'bytes 2-3/4');
+	assert.equal(partial.headers.get('content-type'), 'video/mp4');
+	assert.equal(await partial.text(), 'cd');
+	const file = await fetchProxied('https://example.org/data.bin', range);
+	assert.equal(file.status, 206);
+	assert.equal(file.headers.has('x-media'), false);
+	assert.equal(timers.length, 0);
+
+	for (const [url, init, budget = 25000] of [
+		['https://www.tiktok.com/api/feed/?type=video'],
+		['https://v16.tiktok.com.example/video/tos/clip/'],
+		['https://v16-webapp-prime.us.tiktok.com/video/tos/thumbnail.jpg'],
+		[`${feedCdn}/video/tos/useast5/thumbnail.webp`],
+		['https://v16m-webapp.tiktokcdn-us.com/api/video/tos/clip/'],
+		['https://www.instagram.com/api/v1/clips/?bytestart=0&byteend=1'],
+		['https://www.instagram.com/api/v1/clip.mp4'],
+		['https://scontent.cdninstagram.com/photo.jpg?bytestart=1&byteend=2'],
+		['https://notfbcdn.net/v/clip.mp4'],
+		['https://cdn.discordapp.com/attachments/1/2/photo.png'],
+		['https://cdn.discordapp.com/attachments/1/2/script.js'],
+		['https://static.cdninstagram.com/rsrc.php/app.js', { destination: 'script' }, 60000],
+		[video, { destination: 'image' }],
+		[video, { method: 'HEAD' }],
+		[video, { method: 'POST' }, 300000]
+	]) {
+		const res = await fetchProxied(url, init);
+		assert.equal(res.headers.has('x-media'), false, url);
+		assert.equal(timers.pop()?.ms, budget, url);
+	}
+});
+
+test('heavy social scripts get a bounded 60s through the controller rewrite', async () => {
+	const discord = 'https://discord.com/assets/app.abcd.js?build=2';
+	const { fetchProxied, timers } = createProxyWorker(() => new Response('rewritten'));
+	for (const [url, destination, budget] of [
+		[discord, 'script', 60000],
+		[discord, '', 60000],
+		['https://lf16-tiktok-web.ttwstatic.com/obj/tiktok-web/app.js', 'script', 60000],
+		['https://static.cdninstagram.com/rsrc.php/v4/app.js', 'script', 60000],
+		['https://static.xx.fbcdn.net/rsrc.php/v4/app.js', '', 60000],
+		['https://discord.com/assets/index.css', 'style', 25000],
+		['https://discord.com/api/test.js', 'script', 25000],
+		['https://discord.com.example/assets/app.js', 'script', 25000]
+	]) {
+		const response = await fetchProxied(url, { destination });
+		assert.equal(await response.text(), 'rewritten');
+		const timer = timers.pop();
+		assert.equal(timer.ms, budget, url);
+		assert.ok(timer.cleared, url);
+	}
+	const slow = createProxyWorker(() => new Promise(() => {}));
+	const pending = slow.fetchProxied(discord, { destination: 'script' });
+	assert.equal(slow.timers[0].ms, 60000);
+	slow.timers[0].callback();
+	assert.equal((await pending).status, 504);
 });
 
 test('Scramjet controller keeps its encoded navigation prefix beneath the package root', async () => {

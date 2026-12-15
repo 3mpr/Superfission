@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { scramjetPath } from '@mercuryworkshop/scramjet/path';
+import { JSDOM } from 'jsdom';
+import { decodeProxiedTargetUrl, encodeProxiedTargetUrl } from '../src/utils/siteCompat/social.ts';
 import { limitRewriterMemory } from './scramjetMemory.ts';
 
 // Exercise the copy transform locally, or the actual (possibly renamed and
@@ -67,6 +69,102 @@ function loadRuntime() {
 function growTo(memory, bytes) {
 	memory.grow((bytes - memory.buffer.byteLength) / 65536);
 }
+
+// Install the distributed client's real DOM hooks in an isolated realm. JSDOM
+// doesn't select media resources, so simulate only the native currentSrc read.
+function loadPage(t, page) {
+	const prefix = new URL('https://proxy.test/frame/');
+	const encode = url => encodeProxiedTargetUrl('', url);
+	const dom = new JSDOM('', { url: prefix.href + encode(page), runScripts: 'outside-only' });
+	const { window } = dom;
+	t.after(() => window.close());
+	const attr = window.Element.prototype.getAttribute;
+	const nativeSrc = Object.getOwnPropertyDescriptor(window.HTMLMediaElement.prototype, 'src').get;
+	Object.defineProperty(window.HTMLMediaElement.prototype, 'currentSrc', {
+		configurable: true,
+		get() { return nativeSrc.call(this) || attr.call(this.firstElementChild ?? this, 'src') || ''; }
+	});
+	Object.assign(window, {
+		Request, Response, Headers, TextEncoder, TextDecoder, ReadableStream,
+		MessagePort: class {}, BroadcastChannel: class {}, MathMLElement: class {},
+		fetch: () => assert.fail('unexpected network request')
+	});
+	Object.assign(window.URL, { createObjectURL: () => 'blob:https://proxy.test/fixture', revokeObjectURL() {} });
+	script.runInContext(dom.getInternalVMContext());
+	const api = Object.keys(window).filter(key => key.startsWith('$')).map(key => window[key]).find(v => v?.rewriteJsInner);
+	api.setWasm(wasm);
+	const context = {
+		prefix, config: api.defaultConfig, cookieJar: new api.CookieJar(),
+		interface: { codecEncode: encode, codecDecode: value => value && decodeProxiedTargetUrl(prefix.href + value) }
+	};
+	// Static builds rename the client export along with the runtime file.
+	const Client = Object.values(api).find(v => v?.prototype?.hook && v.prototype.rewriteUrl);
+	const client = new Client(window, { context, transport: null });
+	client.hook();
+	return { window, document: window.document, nativeAttr: (element, name) => attr.call(element, name) };
+}
+
+test('Discord can find its own script and stylesheet by original URL through the Base32 codec', t => {
+	const { document, nativeAttr } = loadPage(t, 'https://discord.com/');
+	const script = document.createElement('script');
+	script.src = '/assets/oneTrust/otSDKStub.js';
+	const link = document.createElement('link');
+	link.href = 'https://cdn.example.test/shared.css';
+	document.head.append(script, link);
+	assert.ok(!nativeAttr(script, 'src').includes('otSDKStub.js'));
+	assert.equal(document.querySelector("script[src*='otSDKStub.js']"), script);
+	assert.equal(document.querySelectorAll('link[href="https://cdn.example.test/shared.css"]').item(0), link);
+	assert.equal(document.querySelector('script[src*="other.js"]'), null);
+});
+
+test('TikTok can reuse selected and blob-backed media sources without double proxying', t => {
+	const { window, document, nativeAttr } = loadPage(t, 'https://www.tiktok.com/explore');
+	const video = document.createElement('video');
+	const source = document.createElement('source');
+	const cdn = 'https://v16-webapp-prime.us.tiktok.com/video/tos/clip/?a=%2B&a=2';
+	assert.equal(video.currentSrc, '');
+	source.src = cdn;
+	video.append(source);
+	assert.equal(video.currentSrc, cdn);
+	video.src = video.currentSrc;
+	assert.equal(decodeProxiedTargetUrl(nativeAttr(video, 'src')), cdn);
+	video.src = '';
+	assert.equal(nativeAttr(video, 'src'), '', 'recycling a player must not fetch the feed as video');
+	const objectUrl = window.URL.createObjectURL(new window.Blob());
+	video.src = source.src = objectUrl;
+	assert.equal(objectUrl, 'blob:https://www.tiktok.com/fixture');
+	assert.equal(nativeAttr(video, 'src'), 'blob:https://proxy.test/fixture');
+	assert.equal(video.src, objectUrl);
+	assert.equal(video.currentSrc, objectUrl);
+	assert.equal(source.src, objectUrl);
+});
+
+test('Instagram poster and responsive image properties retain original URLs on readback', t => {
+	const { document, nativeAttr } = loadPage(t, 'https://www.instagram.com/reels/');
+	const video = document.createElement('video');
+	video.poster = '/cover.jpg?x=a%2Fb';
+	assert.equal(video.poster, 'https://www.instagram.com/cover.jpg?x=a%2Fb');
+	const candidates = `${video.poster} 320w, https://scontent.cdninstagram.com/p.jpg?q=1,2 640w`;
+	for (const tag of ['img', 'source']) {
+		const element = document.createElement(tag);
+		element.srcset = candidates;
+		assert.equal(element.srcset, candidates);
+		const actual = nativeAttr(element, 'srcset').split(', ').map(part => decodeProxiedTargetUrl(part.split(' ')[0]));
+		assert.deepEqual(actual, [video.poster, 'https://scontent.cdninstagram.com/p.jpg?q=1,2']);
+		element.removeAttribute('srcset');
+		assert.equal(element.srcset, '');
+	}
+});
+
+test('a failed worker import does not leave the next application chunk unrewritten', () => {
+	const { api, context, rewrite } = loadRuntime();
+	const base = new URL('blob:https://discord.com/fixture');
+	const invalid = 'import "./relative.js";';
+	for (const input of [invalid, new TextEncoder().encode(invalid)]) {
+		assert.throws(() => api.rewriteJsInner(input, base.href, context, { base, origin: base }, true), /Invalid URL/i);
+		assert.equal(rewrite('location.href;').js, `${context.config.globals.wrapfn}(location).href;`);
+	}
+});
 
 test('rewritten CSS matcher parses on Node 22 and still matches case-insensitive URL functions', () => {
 	const { api, context, meta } = loadRuntime();
