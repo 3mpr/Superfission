@@ -1,0 +1,66 @@
+name: Deploy static build to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy static site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+
+    steps:
+      - name: Check Cloudflare credentials
+        id: credentials
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::Skipping Cloudflare Pages deploy; set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.'
+          fi
+
+      - name: Checkout
+        if: steps.credentials.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        if: steps.credentials.outputs.enabled == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - name: Set up Node.js
+        if: steps.credentials.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.credentials.outputs.enabled == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # Seeds config.toml from config.example.toml when absent, clears the
+      # checked-in dist, and builds every static format plus functions/_routes.
+      - name: Build static site
+        if: steps.credentials.outputs.enabled == 'true'
+        run: pnpm build:cloudflare
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.credentials.outputs.enabled == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ env.CLOUDFLARE_PAGES_PROJECT || 'superfission' }} --branch=main

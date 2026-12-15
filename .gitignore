@@ -27,6 +27,9 @@ pnpm-debug.log*
 .env
 .env.production
 
+# Cloudflare Wrangler local state
+.wrangler/
+
 # macOS-specific files
 .DS_Store
 

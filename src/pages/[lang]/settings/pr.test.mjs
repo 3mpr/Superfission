@@ -49,7 +49,7 @@ class Element {
 	}
 }
 
-function browser({ savedChoice = 'default', savedUrl = 'wss://saved.example/wisp/', failWriteFor, constructorFails = false } = {}) {
+function browser({ savedChoice = 'default', savedUrl = 'wss://saved.example/wisp/', failWriteFor, constructorFails = false, defaultCandidates = ['wss://wisp.freewisp.org/'] } = {}) {
 	const values = new Map([['wispServer', savedChoice], ['customWispUrl', savedUrl]]);
 	const writes = [];
 	const toasts = [];
@@ -97,6 +97,7 @@ function browser({ savedChoice = 'default', savedUrl = 'wss://saved.example/wisp
 		Settings: { proxy: { wisp: choice => store.setVal('wispServer', choice) } },
 		SettingsVals: { proxy: { wispServer: 'wispServer' } },
 		WispServers: { default: 'wss://wisp.freewisp.org/' },
+		defaultWispCandidates: () => defaultCandidates,
 		genWispServer: () => `wss://generated-${++generated}.example/wisp/`,
 		preferredWispServer: saved => saved || 'default',
 		toast: name => toasts.push(name),
@@ -272,6 +273,22 @@ test('default connectivity test reports handshake latency and cleans up without 
 	assert.equal(h.elements.probe.getAttribute('aria-busy'), null);
 	assert.deepEqual(h.writes, []);
 	assert.deepEqual(h.toasts, []);
+});
+
+test('default connectivity test probes the built-in relay before the public fallback', async () => {
+	const h = browser({ defaultCandidates: ['wss://built.example/wisp/', 'wss://wisp.freewisp.org/'] });
+	await h.init();
+	const testing = h.elements.probe.dispatch('click');
+	assert.equal(h.sockets[0].url, 'wss://built.example/wisp/');
+	await h.sockets[0].dispatch('error');
+	await flush();
+	assert.equal(h.sockets.length, 2);
+	assert.equal(h.sockets[1].url, 'wss://wisp.freewisp.org/');
+	await h.sockets[1].dispatch('open');
+	await testing;
+	assert.equal(h.elements.feedback.dataset.state, 'success');
+	assert.equal(h.timers.size, 0);
+	assert.deepEqual(h.writes, []);
 });
 
 test('custom tests use the unsaved input rather than overwriting the saved URL', async () => {

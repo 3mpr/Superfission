@@ -193,7 +193,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
   import { EventHandler } from "@utils/events";
   import { Elements, toast } from "@utils/index";
   import { defaultStore } from "@utils/storage";
-  import { genWispServer, preferredWispServer, SettingsVals, WispServers } from "@utils/values";
+  import { defaultWispCandidates, genWispServer, preferredWispServer, SettingsVals } from "@utils/values";
   import { Settings } from "@utils/settings";
 
   const parseCustomWispUrl = (value: string): string => {
@@ -407,13 +407,18 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
                   return;
               }
 
-              // Generated endpoints use the same generator and retry limit as the proxy,
-              // but this probe never resolves a fallback or changes saved settings.
-              const attempts = choice === "generated" ? 5 : 1;
-              for (let attempt = 1; attempt <= attempts; attempt++) {
-                  const url = choice === "generated" ? genWispServer() : customUrl ?? WispServers.default;
+              // Generated endpoints use the same generator and retry limit as the proxy.
+              // The default selection probes the built-in relay before its public fallback,
+              // and this probe never saves settings.
+              const candidates = choice === "generated"
+                  ? Array.from({ length: 5 }, () => genWispServer())
+                  : choice === "custom"
+                      ? [customUrl as string]
+                      : defaultWispCandidates();
+              for (let index = 0; index < candidates.length; index++) {
+                  const url = candidates[index];
                   setFeedback(choice === "generated"
-                      ? `Testing generated Wisp server (${attempt} of ${attempts})…`
+                      ? `Testing generated Wisp server (${index + 1} of ${candidates.length})…`
                       : "Connecting to the selected Wisp server…");
                   try {
                       const latency = await measureWispConnection(url, controller.signal);
@@ -422,7 +427,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
                       return;
                   } catch (error) {
                       if (controller.signal.aborted) return;
-                      if (attempt === attempts) throw error;
+                      if (index === candidates.length - 1) throw error;
                   }
               }
           } catch (error) {

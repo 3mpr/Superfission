@@ -1,5 +1,11 @@
 import { defaultStore } from "./storage"
-import { chooseWispServer, resolveDefaultWisp } from "./wispDefault";
+import {
+    DEFAULT_REMOTE_WISP,
+    chooseWispServer,
+    defaultWispCandidates,
+    resolveWispCandidates,
+    sameOriginWispUrl
+} from "./wispDefault";
 
 type cloaks = "default" | "google" | "wikipedia" | "canvas" | "classroom" | "powerschool";
 
@@ -11,7 +17,7 @@ const SearchEngines: Record<string, string> = {
 }
 
 const WispServers: Record<string, string> = {
-    "default": "wss://wisp.freewisp.org/"
+    "default": defaultWispCandidates(DEFAULT_REMOTE_WISP)[0] ?? DEFAULT_REMOTE_WISP
 }
 
 async function getCustomWispUrl(): Promise<string | null> {
@@ -75,7 +81,7 @@ async function resolveWispServer(key: string | null | undefined): Promise<string
     const selected = chooseWispServer(key);
     if (selected === "generated") return resolveGeneratedWisp();
     if (selected === "default") {
-        return resolveDefaultWisp(WispServers.default, wsPing, resolveGeneratedWisp,
+        return resolveWispCandidates(defaultWispCandidates(), wsPing, resolveGeneratedWisp,
             (choice) => defaultStore.setVal(SettingsVals.proxy.wispServer, choice));
     }
     const value = selected === "custom" ? await getCustomWispUrl() : WispServers[selected];
@@ -164,4 +170,4 @@ const SettingsVals: SettingsVals = {
     }
 }
 
-export { SearchEngines, WispServers, SettingsVals, genWispServer, resolveGeneratedWisp, resolveWispServer, preferredWispServer, getCustomWispUrl, type cloaks }
+export { SearchEngines, WispServers, SettingsVals, genWispServer, resolveGeneratedWisp, resolveWispServer, preferredWispServer, getCustomWispUrl, sameOriginWispUrl, defaultWispCandidates, type cloaks }

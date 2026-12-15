@@ -1,7 +1,7 @@
 import type { ProxyTransport } from '@mercuryworkshop/proxy-transports';
 import { wrapTransportWithFallback } from './transportFallback';
 import { defaultStore } from './storage';
-import { SettingsVals, genWispServer, preferredWispServer, resolveWispServer, WispServers } from './values';
+import { SettingsVals, defaultWispCandidates, genWispServer, preferredWispServer, resolveWispServer } from './values';
 
 export type WispChoice = 'default' | 'generated' | 'custom';
 export type TransportChoice = 'libcurl' | 'epoxy';
@@ -86,19 +86,29 @@ export async function testWispSelection(
 	signal: AbortSignal,
 	onProgress?: (message: string) => void,
 ): Promise<{ latencyMs: number; url: string }> {
-	const attempts = choice === 'generated' ? 5 : 1;
-	for (let attempt = 1; attempt <= attempts; attempt++) {
-		const url = choice === 'generated' ? genWispServer() : customUrl ?? WispServers.default;
-		onProgress?.(
-			choice === 'generated'
-				? `Testing generated Wisp server (${attempt} of ${attempts})…`
-				: 'Connecting to the selected Wisp server…',
-		);
+	if (choice === 'generated') {
+		const attempts = 5;
+		for (let attempt = 1; attempt <= attempts; attempt++) {
+			const url = genWispServer();
+			onProgress?.(`Testing generated Wisp server (${attempt} of ${attempts})…`);
+			try {
+				const latencyMs = await measureWispHandshake(url, signal);
+				return { latencyMs, url };
+			} catch (error) {
+				if (signal.aborted || attempt === attempts) throw error;
+			}
+		}
+	}
+	const candidates =
+		choice === 'custom' && customUrl ? [customUrl] : defaultWispCandidates();
+	for (let index = 0; index < candidates.length; index++) {
+		const url = candidates[index];
+		onProgress?.('Connecting to the selected Wisp server…');
 		try {
 			const latencyMs = await measureWispHandshake(url, signal);
 			return { latencyMs, url };
 		} catch (error) {
-			if (signal.aborted || attempt === attempts) throw error;
+			if (signal.aborted || index === candidates.length - 1) throw error;
 		}
 	}
 	throw new Error('Could not reach a Wisp server.');
