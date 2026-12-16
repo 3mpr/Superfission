@@ -215,7 +215,7 @@ document.addEventListener("astro:page-load",()=>{const e=document.querySelector(
   var b = d.querySelector("body");
 
   function loadModules() {
-    var mods = [{"src":"../../_astro/Loader.astro_astro_type_script_index_0_lang.Bnspdynh.js","co":false},{"src":"../../_astro/ClientRouter.astro_astro_type_script_index_0_lang.DI6gs2vU.js","co":false},{"src":"../../_astro/Layout.astro_astro_type_script_index_0_lang.DFAHj17c.js","co":false},{"src":"../../_astro/AIChat.astro_astro_type_script_index_0_lang.DOr9p4NM.js","co":false},{"src":"../../_astro/MobileNavigation.astro_astro_type_script_index_0_lang.ANnBFVYn.js","co":false},{"src":"../../_astro/AdBlockNotice.astro_astro_type_script_index_0_lang.D2ET9hfk.js","co":false}];
+    var mods = [{"src":"../../_astro/Loader.astro_astro_type_script_index_0_lang.DnpO9v1s.js","co":false},{"src":"../../_astro/ClientRouter.astro_astro_type_script_index_0_lang.DI6gs2vU.js","co":false},{"src":"../../_astro/Layout.astro_astro_type_script_index_0_lang.DFAHj17c.js","co":false},{"src":"../../_astro/AIChat.astro_astro_type_script_index_0_lang.DOr9p4NM.js","co":false},{"src":"../../_astro/MobileNavigation.astro_astro_type_script_index_0_lang.ANnBFVYn.js","co":false},{"src":"../../_astro/AdBlockNotice.astro_astro_type_script_index_0_lang.D2ET9hfk.js","co":false}];
     var remaining = mods.length;
     var pageReady = false;
     d.addEventListener("astro:page-load", function() { pageReady = true; }, { once: true });

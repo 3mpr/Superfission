@@ -211,7 +211,7 @@ var t="html-guard-attribute",e=["sf-ad-unit","[data-aads-slot]","[data-ad-slot]"
   var b = d.querySelector("body");
 
   function loadModules() {
-    var mods = [{"src":"../../_astro/Loader.astro_astro_type_script_index_0_lang.Bnspdynh.js","co":false},{"src":"../../_astro/ClientRouter.astro_astro_type_script_index_0_lang.DI6gs2vU.js","co":false},{"src":"../../_astro/Layout.astro_astro_type_script_index_0_lang.DFAHj17c.js","co":false},{"src":"../../_astro/PageJump.astro_astro_type_script_index_0_lang.D5iC1Opy.js","co":false},{"src":"../../_astro/MobileNavigation.astro_astro_type_script_index_0_lang.ANnBFVYn.js","co":false},{"src":"../../_astro/AdBlockNotice.astro_astro_type_script_index_0_lang.D2ET9hfk.js","co":false},{"src":"../../_astro/index.astro_astro_type_script_index_0_lang.BSwqyPbX.js","co":false}];
+    var mods = [{"src":"../../_astro/Loader.astro_astro_type_script_index_0_lang.DnpO9v1s.js","co":false},{"src":"../../_astro/ClientRouter.astro_astro_type_script_index_0_lang.DI6gs2vU.js","co":false},{"src":"../../_astro/Layout.astro_astro_type_script_index_0_lang.DFAHj17c.js","co":false},{"src":"../../_astro/PageJump.astro_astro_type_script_index_0_lang.D5iC1Opy.js","co":false},{"src":"../../_astro/MobileNavigation.astro_astro_type_script_index_0_lang.ANnBFVYn.js","co":false},{"src":"../../_astro/AdBlockNotice.astro_astro_type_script_index_0_lang.D2ET9hfk.js","co":false},{"src":"../../_astro/index.astro_astro_type_script_index_0_lang.CNlh0Wby.js","co":false}];
     var remaining = mods.length;
     var pageReady = false;
     d.addEventListener("astro:page-load", function() { pageReady = true; }, { once: true });
