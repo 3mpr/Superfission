@@ -288,6 +288,10 @@ const tips = locale === "jp"
             <span>{tips.customize}</span>
           </button>
         </div>
+        <div class="workspace-newtab-ads" aria-label="Advertisements" data-no-obfuscate>
+          <div class="workspace-newtab-ad" data-ad-slot="left"></div>
+          <div class="workspace-newtab-ad" data-ad-slot="right"></div>
+        </div>
         <div class="workspace-newtab-content">
           <h1 class="workspace-wordmark"><span class="workspace-logo" aria-hidden="true"><Logo /></span>Superfission</h1>
           <form data-newtab-form class="workspace-newtab-search" role="search" aria-label={tips.newTab}>
@@ -403,7 +407,6 @@ const tips = locale === "jp"
         </div>
       </div>
     </div>
-    <aside class="workspace-ad-rail" aria-label="Advertisement" data-no-obfuscate></aside>
     <aside id="workspace-library" data-library aria-label="Saved pages" hidden>
       <div class="workspace-library-heading">
         <h2 data-library-title>Bookmarks</h2>
@@ -746,36 +749,43 @@ const tips = locale === "jp"
   import { defineBrowserWorkspace } from "@utils/browserWorkspace";
   defineBrowserWorkspace();
 
-  // The A-ADS unit lives beside the proxy workspace, never inside a proxied
-  // tab. Keep it in a closed shadow root so the ad iframe is isolated from the
-  // app's own frame management, selectors, and styles.
+  // A-ADS units sit above the new-tab content, one on each side. They live only
+  // on the new-tab screen (never in a proxied tab) and stay in closed shadow
+  // roots so ad frames are isolated from the app's frame management and styles.
   const AD_UNIT_HTML = `
     <!-- BEGIN AADS AD UNIT 2465870 -->
     <div id="frame" style="width: 100%;margin: auto;position: relative; z-index: 99998;">
       <iframe data-aa='2465870' src='//acceptable.a-ads.com/2465870/?size=Adaptive'
         title="Advertisement"
-        style='border:0; padding:0; width:70%; height:auto; overflow:hidden;display: block;margin: auto'></iframe>
+        style='border:0; padding:0; width:100%; height:160px; overflow:hidden;display: block;margin: auto'></iframe>
     </div>
     <!-- END AADS AD UNIT 2465870 -->
   `;
 
-  const mountAdRail = () => {
-    const rail = document.querySelector<HTMLElement>("nebula-browser .workspace-ad-rail");
-    if (!rail || rail.dataset.adMounted === "true") return;
-    rail.dataset.adMounted = "true";
-    const root = rail.attachShadow({ mode: "closed" });
-    root.innerHTML = `
-      <style>
-        :host { display: flex; align-items: flex-start; justify-content: center; width: 100%; }
-        #frame { width: 100%; }
-        iframe { display: block; min-width: 0; min-height: 150px; margin: auto; }
-      </style>
-      ${AD_UNIT_HTML}
-    `;
+  const mountNewTabAds = () => {
+    const slots = document.querySelectorAll<HTMLElement>(
+      "nebula-browser .workspace-newtab-ad",
+    );
+    for (const slot of Array.from(slots)) {
+      if (slot.dataset.adMounted === "true") continue;
+      slot.dataset.adMounted = "true";
+      const root = slot.attachShadow({ mode: "closed" });
+      root.innerHTML = `
+        <style>
+          #frame { width: 100%; min-height: 160px; }
+          iframe { display: block; min-width: 0; width: 100%; height: 160px; margin: auto; }
+          @media (max-height: 690px) {
+            #frame { min-height: 130px; }
+            iframe { height: 130px; min-height: 130px; }
+          }
+        </style>
+        ${AD_UNIT_HTML}
+      `;
+    }
   };
 
-  mountAdRail();
-  document.addEventListener("astro:page-load", mountAdRail);
+  mountNewTabAds();
+  document.addEventListener("astro:page-load", mountNewTabAds);
 </script>
 
 <style is:global>
@@ -1338,38 +1348,6 @@ const tips = locale === "jp"
   nebula-browser .workspace-restore [data-action="restore"] { padding: 6px 16px; border: 1px solid var(--workspace-border); border-radius: 20px; color: var(--workspace-accent); }
 
   nebula-browser .workspace-content { display: flex; position: relative; flex: 1; min-height: 0; container: pages / inline-size; }
-  nebula-browser .workspace-ad-rail {
-    display: none;
-    position: relative;
-    z-index: 0;
-    isolation: isolate;
-    flex: 0 0 240px;
-    width: 240px;
-    max-width: 240px;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 12px 8px;
-    overflow: hidden auto;
-    border-left: 1px solid var(--workspace-border);
-    background: var(--workspace-toolbar);
-  }
-  nebula-browser .workspace-ad-rail > div { width: 100%; }
-  /* The workspace-wide iframe rule targets proxied page frames. The ad rail
-     is part of the proxy UI and must stay out of those frames. */
-  nebula-browser .workspace-ad-rail iframe {
-    position: static;
-    inset: auto;
-    width: 70%;
-    height: auto;
-    min-height: 150px;
-    max-width: 100%;
-    margin: auto;
-    border: 0;
-    background: transparent;
-  }
-  @media (min-width: 1200px) {
-    nebula-browser .workspace-ad-rail { display: flex; }
-  }
   nebula-browser .workspace-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--workspace-surface); }
   nebula-browser .workspace-stage.is-split { display: flex; flex-direction: row; align-items: stretch; }
   nebula-browser .workspace-stage.is-split > iframe { position: relative; inset: auto; flex: 0 0 auto; height: 100%; min-width: 0; }
@@ -1399,7 +1377,7 @@ const tips = locale === "jp"
     container: newtab / size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(16px, 3fr) auto minmax(32px, 7fr) auto;
+    grid-template-rows: auto 160px auto minmax(32px, 7fr) auto;
     justify-items: center;
     width: 100%;
     height: 100%;
@@ -1441,6 +1419,30 @@ const tips = locale === "jp"
     grid-row: 3; width: min(calc(100% - 32px), 700px);
     display: grid; justify-items: center; gap: clamp(18px, 3.5dvh, 32px);
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* The two ads form a row above the new-tab content, one on each side. */
+  nebula-browser .workspace-newtab-ads {
+    grid-row: 2;
+    align-self: start;
+    z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: clamp(16px, 4cqw, 64px);
+    width: 100%;
+    padding-inline: clamp(12px, 3cqw, 48px);
+    pointer-events: none;
+  }
+  nebula-browser .workspace-newtab-ad {
+    width: min(320px, 34%);
+    min-width: 0;
+    pointer-events: auto;
+  }
+  @container newtab (max-width: 560px) {
+    nebula-browser .workspace-newtab-ads { display: none; }
+  }
+  @container newtab (max-height: 380px) {
+    nebula-browser .workspace-newtab-ads { display: none; }
   }
   nebula-browser .workspace-wordmark {
     display: flex; align-items: center; gap: .12em; margin: 0;
@@ -1719,7 +1721,7 @@ const tips = locale === "jp"
     nebula-browser .workspace-lens-submit { height: 40px; padding: 0 16px; font-size: 13px; }
     nebula-browser .workspace-lens-chip { min-height: 36px; padding: 6px 12px; font-size: 12px; }
     nebula-browser .workspace-newtab-content { gap: 20px; }
-    nebula-browser .workspace-empty { grid-template-rows: auto minmax(20px, 2fr) auto minmax(32px, 5fr) auto; }
+    nebula-browser .workspace-empty { grid-template-rows: auto 160px auto minmax(32px, 5fr) auto; }
     nebula-browser [data-address-form]:has(:is([data-address], .workspace-go):focus) :is(.workspace-bookmark, .workspace-reader-btn) { display: none; }
     nebula-browser .workspace-toolbar:has(:is([data-address], .workspace-go):focus) > :is(.workspace-ext-actions, .workspace-media-btn, [data-action="reload"]) { display: none; }
     nebula-browser .workspace-restore { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
@@ -1807,7 +1809,8 @@ const tips = locale === "jp"
   }
 
   @media (max-height: 690px) {
-    nebula-browser .workspace-empty { grid-template-rows: auto minmax(8px, 1fr) auto minmax(16px, 4fr) auto; }
+    nebula-browser .workspace-empty { grid-template-rows: auto 130px auto minmax(16px, 4fr) auto; }
+    nebula-browser .workspace-newtab-ad { width: min(260px, 34%); }
     nebula-browser .workspace-newtab-content { gap: 12px; }
     nebula-browser .workspace-wordmark { font-size: clamp(28px, 8cqw, 40px); }
     nebula-browser .workspace-newtab-header { padding-top: 12px; }
@@ -1823,7 +1826,8 @@ const tips = locale === "jp"
     nebula-browser .workspace-apps button { padding: 4px 0; }
   }
   @media (max-height: 550px) {
-    nebula-browser .workspace-empty { grid-template-rows: auto 8px auto minmax(8px, 1fr) auto; }
+    nebula-browser .workspace-empty { grid-template-rows: auto 0px auto minmax(8px, 1fr) auto; }
+    nebula-browser .workspace-newtab-ads { display: none; }
     nebula-browser .workspace-wordmark { display: none; }
     nebula-browser .workspace-orbit { opacity: .5; }
   }

@@ -239,14 +239,17 @@ test("the tab strip stays width-constrained and hides its scrollbar at narrow de
     assert.doesNotMatch(componentSource, /\.workspace-site-icon\s*\{\s*display:\s*none/, "site-info trigger stays visible on mobile");
 });
 
-test("the A-ADS unit lives in the workspace side rail and never in a proxied tab", () => {
-    assert.match(componentSource, /class="workspace-ad-rail"/);
+test("the two A-ADS units sit above the new tab and never in a proxied tab", () => {
+    assert.match(componentSource, /class="workspace-newtab-ads"/);
+    assert.equal(componentSource.match(/data-ad-slot="(?:left|right)"/g)?.length, 2);
     assert.match(componentSource, /data-aa='2465870'/);
     assert.match(componentSource, /acceptable\.a-ads\.com\/2465870/);
     assert.match(componentSource, /attachShadow\(\{ mode: "closed" \}\)/);
     const markupOnly = componentSource.split("<script>")[0];
     assert.doesNotMatch(markupOnly, /acceptable\.a-ads\.com|data-aa=/, "the ad is not part of the proxied stage markup");
-    assert.match(componentSource, /\.workspace-ad-rail iframe\s*\{[^}]*position:\s*static/s);
+    assert.match(componentSource, /\.workspace-newtab-ads\s*\{[^}]*grid-row:\s*2/s);
+    assert.match(componentSource, /iframe\s*\{[^}]*height:\s*160px/s);
+    assert.doesNotMatch(componentSource, /workspace-ad-rail/, "no persistent side rail ad");
 });
 
 test("workspace starts without contacting or saving any destination", async () => {
