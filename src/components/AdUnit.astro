@@ -1,0 +1,18 @@
+---
+// A-ADS unit for the proxy UI. It is a plain iframe in the page, not hidden
+// inside a shadow root or template, so ad verification crawlers that check
+// the configured URL can find the unit in the document. Only the proxy chrome
+// (new tab, library, settings) renders it - proxied tabs never do.
+---
+
+<sf-ad-unit aria-label="Advertisement" data-no-obfuscate>
+  <!-- BEGIN AADS AD UNIT 2465870 -->
+  <div class="sf-ad-frame" style="width: 100%; margin: auto; position: relative; z-index: 99998;">
+    <iframe
+      data-aa="2465870"
+      src="//acceptable.a-ads.com/2465870/?size=Adaptive"
+      title="Advertisement"
+      style="border:0; padding:0; width:100%; height:var(--sf-ad-height, 160px); overflow:hidden; display:block; margin:auto; position:static; inset:auto; background:transparent;"></iframe>
+  </div>
+  <!-- END AADS AD UNIT 2465870 -->
+</sf-ad-unit>

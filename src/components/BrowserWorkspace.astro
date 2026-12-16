@@ -6,6 +6,7 @@ import Logo from "./Logo.astro";
 import ShortcutIcons from "./ShortcutIcons.astro";
 import AIChat from "./AIChat.astro";
 import ConnectionSettings from "./ConnectionSettings.astro";
+import AdUnit from "./AdUnit.astro";
 interface Props { lang?: string }
 const { lang = "en_US" } = Astro.props;
 const locale = lang === "jp" ? "jp" : "en_US";
@@ -289,8 +290,8 @@ const tips = locale === "jp"
           </button>
         </div>
         <div class="workspace-newtab-ads" aria-label="Advertisements" data-no-obfuscate>
-          <div class="workspace-newtab-ad" data-ad-slot="left" data-aads-slot></div>
-          <div class="workspace-newtab-ad" data-ad-slot="right" data-aads-slot></div>
+          <div class="workspace-newtab-ad" data-ad-slot="left"><AdUnit /></div>
+          <div class="workspace-newtab-ad" data-ad-slot="right"><AdUnit /></div>
         </div>
         <div class="workspace-newtab-content">
           <h1 class="workspace-wordmark"><span class="workspace-logo" aria-hidden="true"><Logo /></span>Superfission</h1>
@@ -320,6 +321,7 @@ const tips = locale === "jp"
             : <button type="button" data-action="show-downloads"><Icon name="ph:download-simple" aria-hidden="true" /><span data-i18n="downloads">Downloads</span></button>}
           <button type="button" data-action="open-app" data-sf="connection" title={tips.connection}><Icon name="ph:wifi-high" aria-hidden="true" /><span>{tips.connectionLabel}</span></button>
         </nav>
+        <div class="workspace-newtab-ad-banner"><AdUnit /></div>
       </section>
       <dialog class="workspace-shortcut-dialog" aria-labelledby="shortcut-dialog-title" data-no-obfuscate>
         <form data-shortcut-form class="workspace-shortcut-form">
@@ -462,7 +464,7 @@ const tips = locale === "jp"
           <button type="button" data-action="clear-history-range"><span data-history-range-delete-label>Delete matching history</span></button>
         </div>
       </details>
-      <div class="workspace-library-ad" aria-label="Advertisement" data-no-obfuscate data-aads-slot></div>
+      <div class="workspace-library-ad" aria-label="Advertisement" data-no-obfuscate><AdUnit /></div>
     </aside>
   </div>
 
@@ -748,14 +750,7 @@ const tips = locale === "jp"
 
 <script>
   import { defineBrowserWorkspace } from "@utils/browserWorkspace";
-  import { mountAadsSlots } from "@utils/adUnits";
   defineBrowserWorkspace();
-
-  // A-ADS units live in the proxy UI (new tab and library panel), never in a
-  // proxied tab; mountAadsSlots isolates each one in a closed shadow root.
-  const mountAds = () => mountAadsSlots();
-  mountAds();
-  document.addEventListener("astro:page-load", mountAds);
 </script>
 
 <style is:global>
@@ -1415,6 +1410,19 @@ const tips = locale === "jp"
     flex: 0 0 auto;
     padding-top: 12px;
     border-top: 1px solid var(--workspace-border);
+  }
+  /* The generic workspace iframe rule styles proxied page frames. Ad frames
+     are proxy chrome and keep their own static layout. */
+  nebula-browser sf-ad-unit { display: block; width: 100%; }
+  nebula-browser sf-ad-unit iframe { position: static; inset: auto; width: 100%; height: 160px; background: transparent; }
+  /* Always-visible unit in the new-tab column: ad verification bots check the
+     configured page even at small viewports, where the flanking units hide. */
+  nebula-browser .workspace-newtab-ad-banner {
+    grid-row: 2;
+    align-self: center;
+    justify-self: center;
+    width: min(728px, calc(100% - 32px));
+    --sf-ad-height: 90px;
   }
   @container newtab (max-width: 1080px) {
     nebula-browser .workspace-newtab-ads { display: none; }

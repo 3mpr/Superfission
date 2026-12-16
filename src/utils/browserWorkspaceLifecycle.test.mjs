@@ -51,7 +51,11 @@ import * as streamingMedia from "./siteCompat/streamingMedia.ts";
 
 const source = await readFile(new URL("./browserWorkspace.ts", import.meta.url), "utf8");
 const component = await readFile(new URL("../components/BrowserWorkspace.astro", import.meta.url), "utf8");
-const markup = component.slice(component.indexOf("<nebula-browser>") + "<nebula-browser>".length, component.indexOf("</nebula-browser>"));
+// Ad units are plain iframes in the real page; lifecycle tests exercise the
+// workspace without them (they would otherwise count as proxied frames).
+const markup = component
+    .slice(component.indexOf("<nebula-browser>") + "<nebula-browser>".length, component.indexOf("</nebula-browser>"))
+    .replace(/<sf-ad-unit\b[\s\S]*?<\/sf-ad-unit>/g, "");
 const compiled = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;

@@ -1,5 +1,6 @@
 ---
 import { Icon } from "astro-icon/components";
+import AdUnit from "@components/AdUnit.astro";
 import SidebarButton from "@components/SidebarButton.astro";
 import { getLangFromUrl, useTranslations } from "../i18n/utils";
 
@@ -87,21 +88,15 @@ const pageTitle = current?.title ?? title;
       </h2>
       <slot />
       <div class="settings-ad" aria-label="Advertisement" data-no-obfuscate>
-        <div data-aads-slot></div>
+        <AdUnit />
       </div>
     </div>
   </main>
 </div>
 
-<script>
-  import { mountAadsSlots } from "@utils/adUnits";
-  // Settings pages host their own ad unit; proxied tabs never do.
-  const mountAds = () => mountAadsSlots();
-  mountAds();
-  document.addEventListener("astro:page-load", mountAds);
-</script>
-
 <style>
+  sf-ad-unit { display: block; width: 100%; }
+  sf-ad-unit iframe { display: block; width: 100%; height: 160px; border: 0; margin: auto; }
   .settings-ad {
     max-width: 728px;
     margin-top: 28px;

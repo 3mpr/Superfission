@@ -53,8 +53,12 @@ import * as streamingMedia from "./siteCompat/streamingMedia.ts";
 
 const source = await readFile(new URL("./browserWorkspace.ts", import.meta.url), "utf8");
 const componentSource = await readFile(new URL("../components/BrowserWorkspace.astro", import.meta.url), "utf8");
-const adUnitsSource = await readFile(new URL("./adUnits.ts", import.meta.url), "utf8");
-const markup = componentSource.split("<script>")[0];
+const adUnitSource = await readFile(new URL("../components/AdUnit.astro", import.meta.url), "utf8");
+const settingsLayoutSource = await readFile(new URL("../layouts/SettingsLayout.astro", import.meta.url), "utf8");
+// Ad units are plain iframes in the real page; behavior tests exercise the
+// workspace without them (they would otherwise count as proxied frames).
+const stripAdUnits = (html) => html.replace(/<sf-ad-unit\b[\s\S]*?<\/sf-ad-unit>/g, "");
+const markup = stripAdUnits(componentSource.split("<script>")[0]);
 const compiled = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText;
@@ -240,24 +244,36 @@ test("the tab strip stays width-constrained and hides its scrollbar at narrow de
     assert.doesNotMatch(componentSource, /\.workspace-site-icon\s*\{\s*display:\s*none/, "site-info trigger stays visible on mobile");
 });
 
-test("the two A-ADS units sit above the new tab and never in a proxied tab", () => {
+test("A-ADS units render in the proxy UI as plain iframes, never in a proxied tab", () => {
     assert.match(componentSource, /class="workspace-newtab-ads"/);
     assert.equal(componentSource.match(/data-ad-slot="(?:left|right)"/g)?.length, 2);
-    assert.match(adUnitsSource, /data-aa='2465870'/);
-    assert.match(adUnitsSource, /acceptable\.a-ads\.com\/2465870/);
-    assert.match(adUnitsSource, /attachShadow\(\{ mode: 'closed' \}\)/);
-    const markupOnly = componentSource.split("<script>")[0];
-    assert.doesNotMatch(markupOnly, /acceptable\.a-ads\.com|data-aa=/, "the ad is not part of the proxied stage markup");
+    // Verification crawlers cannot see closed shadow roots or <template>
+    // content, so the unit must be a real iframe in the document.
+    assert.match(adUnitSource, /data-aa="2465870"/);
+    assert.match(adUnitSource, /acceptable\.a-ads\.com\/2465870/);
+    assert.match(adUnitSource, /<iframe/);
+    assert.doesNotMatch(adUnitSource, /attachShadow|<template/);
     assert.match(componentSource, /\.workspace-newtab-ads\s*\{[^}]*position:\s*absolute[^}]*top:\s*50%/s);
     assert.match(componentSource, /\.workspace-newtab-ads\s*\{[^}]*transform:\s*translateY\(-50%\)/s);
     assert.match(componentSource, /@container newtab \(max-width: 1080px\)/);
     assert.doesNotMatch(componentSource, /workspace-ad-rail/, "no persistent side rail ad");
 });
 
-test("the library panel carries its own ad slot in the proxy UI", () => {
-    assert.match(componentSource, /class="workspace-library-ad"[^>]*data-aads-slot/);
+test("an always-visible ad banner stays on the new tab at every viewport", () => {
+    assert.match(componentSource, /class="workspace-newtab-ad-banner"><AdUnit \/>/);
+    assert.match(componentSource, /\.workspace-newtab-ad-banner\s*\{[^}]*grid-row:\s*2/s);
+    assert.match(componentSource, /\.workspace-newtab-ad-banner\s*\{[^}]*--sf-ad-height:\s*90px/s);
+    // Only the flanking row is hidden by the narrow new-tab container query.
+    const narrow = componentSource.slice(componentSource.indexOf("@container newtab (max-width: 1080px)"));
+    assert.match(narrow.slice(0, 200), /\.workspace-newtab-ads\s*\{\s*display:\s*none/);
+    assert.doesNotMatch(narrow.slice(0, 200), /workspace-newtab-ad-banner/);
+});
+
+test("the library and settings pages carry their own ad units in the proxy UI", () => {
+    assert.match(componentSource, /class="workspace-library-ad"[^>]*><AdUnit \/>/);
     assert.match(componentSource, /\.workspace-library-ad\s*\{[^}]*border-top:\s*1px solid var\(--workspace-border\)/s);
-    assert.match(adUnitsSource, /querySelectorAll<HTMLElement>\('\[data-aads-slot\]'\)/);
+    assert.match(settingsLayoutSource, /import AdUnit from "@components\/AdUnit\.astro"/);
+    assert.match(settingsLayoutSource, /class="settings-ad"[^>]*>[\s\S]*?<AdUnit \/>/);
 });
 
 test("workspace starts without contacting or saving any destination", async () => {
