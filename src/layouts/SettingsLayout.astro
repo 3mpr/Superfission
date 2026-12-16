@@ -86,11 +86,29 @@ const pageTitle = current?.title ?? title;
         {pageTitle}
       </h2>
       <slot />
+      <div class="settings-ad" aria-label="Advertisement" data-no-obfuscate>
+        <div data-aads-slot></div>
+      </div>
     </div>
   </main>
 </div>
 
+<script>
+  import { mountAadsSlots } from "@utils/adUnits";
+  // Settings pages host their own ad unit; proxied tabs never do.
+  const mountAds = () => mountAadsSlots();
+  mountAds();
+  document.addEventListener("astro:page-load", mountAds);
+</script>
+
 <style>
+  .settings-ad {
+    max-width: 728px;
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--sf-border-subtle);
+  }
+
   @media (min-width: 480px) and (max-height: 480px) {
     #settings-content {
       padding-top: 0.75rem;

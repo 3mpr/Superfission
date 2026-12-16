@@ -53,6 +53,7 @@ import * as streamingMedia from "./siteCompat/streamingMedia.ts";
 
 const source = await readFile(new URL("./browserWorkspace.ts", import.meta.url), "utf8");
 const componentSource = await readFile(new URL("../components/BrowserWorkspace.astro", import.meta.url), "utf8");
+const adUnitsSource = await readFile(new URL("./adUnits.ts", import.meta.url), "utf8");
 const markup = componentSource.split("<script>")[0];
 const compiled = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -242,15 +243,21 @@ test("the tab strip stays width-constrained and hides its scrollbar at narrow de
 test("the two A-ADS units sit above the new tab and never in a proxied tab", () => {
     assert.match(componentSource, /class="workspace-newtab-ads"/);
     assert.equal(componentSource.match(/data-ad-slot="(?:left|right)"/g)?.length, 2);
-    assert.match(componentSource, /data-aa='2465870'/);
-    assert.match(componentSource, /acceptable\.a-ads\.com\/2465870/);
-    assert.match(componentSource, /attachShadow\(\{ mode: "closed" \}\)/);
+    assert.match(adUnitsSource, /data-aa='2465870'/);
+    assert.match(adUnitsSource, /acceptable\.a-ads\.com\/2465870/);
+    assert.match(adUnitsSource, /attachShadow\(\{ mode: 'closed' \}\)/);
     const markupOnly = componentSource.split("<script>")[0];
     assert.doesNotMatch(markupOnly, /acceptable\.a-ads\.com|data-aa=/, "the ad is not part of the proxied stage markup");
     assert.match(componentSource, /\.workspace-newtab-ads\s*\{[^}]*position:\s*absolute[^}]*top:\s*50%/s);
     assert.match(componentSource, /\.workspace-newtab-ads\s*\{[^}]*transform:\s*translateY\(-50%\)/s);
     assert.match(componentSource, /@container newtab \(max-width: 1080px\)/);
     assert.doesNotMatch(componentSource, /workspace-ad-rail/, "no persistent side rail ad");
+});
+
+test("the library panel carries its own ad slot in the proxy UI", () => {
+    assert.match(componentSource, /class="workspace-library-ad"[^>]*data-aads-slot/);
+    assert.match(componentSource, /\.workspace-library-ad\s*\{[^}]*border-top:\s*1px solid var\(--workspace-border\)/s);
+    assert.match(adUnitsSource, /querySelectorAll<HTMLElement>\('\[data-aads-slot\]'\)/);
 });
 
 test("workspace starts without contacting or saving any destination", async () => {

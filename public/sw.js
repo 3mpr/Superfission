@@ -274,10 +274,31 @@ function isPackageEntryDocument(request, url = new URL(request.url)) {
 	);
 }
 
+// Navigation requests use redirect mode "manual": the browser rejects a
+// fetched Response that followed a redirect ("a redirected response was used
+// for a request whose redirect mode is not 'follow'"). Hosts normalize
+// documents (for example Pages redirecting ".../index.html" to its
+// directory), so present the followed response as a plain one. The document
+// keeps the URL that was requested.
+function plainDocumentResponse(response) {
+	if (!response || !response.redirected) return response;
+	try {
+		return new Response(response.body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers: response.headers
+		});
+	} catch {
+		return response;
+	}
+}
+
 async function packageHtmlResponse(request) {
 	// Entry documents must revalidate: at mutable revisions a cached entry
 	// document outlives the hashed assets it references by days.
-	const response = await fetch(request.url, { cache: 'no-cache' });
+	const response = plainDocumentResponse(
+		await fetch(request.url, { cache: 'no-cache' })
+	);
 	if (
 		response.status !== 200 ||
 		response.type === 'opaque' ||
@@ -1337,5 +1358,7 @@ self.addEventListener('fetch', function (event) {
 	if (isPackageHtml(event.request, url))
 		event.respondWith(packageHtmlResponse(event.request));
 	else if (isPackageEntryDocument(event.request, url))
-		event.respondWith(fetch(url.href, { cache: 'no-cache' }));
+		event.respondWith(
+			fetch(url.href, { cache: 'no-cache' }).then(plainDocumentResponse)
+		);
 });

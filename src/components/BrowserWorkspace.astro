@@ -289,8 +289,8 @@ const tips = locale === "jp"
           </button>
         </div>
         <div class="workspace-newtab-ads" aria-label="Advertisements" data-no-obfuscate>
-          <div class="workspace-newtab-ad" data-ad-slot="left"></div>
-          <div class="workspace-newtab-ad" data-ad-slot="right"></div>
+          <div class="workspace-newtab-ad" data-ad-slot="left" data-aads-slot></div>
+          <div class="workspace-newtab-ad" data-ad-slot="right" data-aads-slot></div>
         </div>
         <div class="workspace-newtab-content">
           <h1 class="workspace-wordmark"><span class="workspace-logo" aria-hidden="true"><Logo /></span>Superfission</h1>
@@ -462,6 +462,7 @@ const tips = locale === "jp"
           <button type="button" data-action="clear-history-range"><span data-history-range-delete-label>Delete matching history</span></button>
         </div>
       </details>
+      <div class="workspace-library-ad" aria-label="Advertisement" data-no-obfuscate data-aads-slot></div>
     </aside>
   </div>
 
@@ -747,45 +748,14 @@ const tips = locale === "jp"
 
 <script>
   import { defineBrowserWorkspace } from "@utils/browserWorkspace";
+  import { mountAadsSlots } from "@utils/adUnits";
   defineBrowserWorkspace();
 
-  // A-ADS units sit above the new-tab content, one on each side. They live only
-  // on the new-tab screen (never in a proxied tab) and stay in closed shadow
-  // roots so ad frames are isolated from the app's frame management and styles.
-  const AD_UNIT_HTML = `
-    <!-- BEGIN AADS AD UNIT 2465870 -->
-    <div id="frame" style="width: 100%;margin: auto;position: relative; z-index: 99998;">
-      <iframe data-aa='2465870' src='//acceptable.a-ads.com/2465870/?size=Adaptive'
-        title="Advertisement"
-        style='border:0; padding:0; width:100%; height:160px; overflow:hidden;display: block;margin: auto'></iframe>
-    </div>
-    <!-- END AADS AD UNIT 2465870 -->
-  `;
-
-  const mountNewTabAds = () => {
-    const slots = document.querySelectorAll<HTMLElement>(
-      "nebula-browser .workspace-newtab-ad",
-    );
-    for (const slot of Array.from(slots)) {
-      if (slot.dataset.adMounted === "true") continue;
-      slot.dataset.adMounted = "true";
-      const root = slot.attachShadow({ mode: "closed" });
-      root.innerHTML = `
-        <style>
-          #frame { width: 100%; min-height: 160px; }
-          iframe { display: block; min-width: 0; width: 100%; height: 160px; margin: auto; }
-          @media (max-height: 690px) {
-            #frame { min-height: 130px; }
-            iframe { height: 130px; min-height: 130px; }
-          }
-        </style>
-        ${AD_UNIT_HTML}
-      `;
-    }
-  };
-
-  mountNewTabAds();
-  document.addEventListener("astro:page-load", mountNewTabAds);
+  // A-ADS units live in the proxy UI (new tab and library panel), never in a
+  // proxied tab; mountAadsSlots isolates each one in a closed shadow root.
+  const mountAds = () => mountAadsSlots();
+  mountAds();
+  document.addEventListener("astro:page-load", mountAds);
 </script>
 
 <style is:global>
@@ -1440,6 +1410,11 @@ const tips = locale === "jp"
     width: min(300px, calc((100% - min(700px, 100% - 32px)) / 2 - 48px));
     min-width: 0;
     pointer-events: auto;
+  }
+  nebula-browser .workspace-library-ad {
+    flex: 0 0 auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--workspace-border);
   }
   @container newtab (max-width: 1080px) {
     nebula-browser .workspace-newtab-ads { display: none; }

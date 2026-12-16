@@ -196,6 +196,28 @@ test('package entry documents are revalidated passthroughs', async () => {
 	assert.equal(worker.fetched.length, 1);
 });
 
+test('redirected package documents are re-served as plain responses for navigation requests', async () => {
+	// Navigation requests have redirect mode "manual": answering them with a
+	// redirected Response is a network error. Hosts normalize index.html to
+	// its directory, so the followed response must be unwrapped.
+	const worker = createWorker({
+		network: () => {
+			const response = new Response('<html>app</html>', {
+				headers: { 'content-type': 'text/html; charset=utf-8' }
+			});
+			Object.defineProperty(response, 'redirected', { value: true });
+			return response;
+		}
+	});
+	for (const path of ['index.xml', 'en_US/settings/appearance/index.html', 'jp/index.xhtml']) {
+		const response = await worker.load(path);
+		assert.equal(response.redirected, false, `${path} must not answer a navigation with a redirected response`);
+		assert.equal(response.status, 200);
+		assert.equal(await response.text(), '<html>app</html>');
+	}
+	assert.equal(worker.fetched.length, 3);
+});
+
 test('mutable, queried, cross-origin and out-of-scope assets are untouched', async () => {
 	const worker = createWorker({ scope: packageRoot });
 	for (const path of [
