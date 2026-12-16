@@ -1,8 +1,9 @@
-// Soft anti-adblock support: detect when ad frames are collapsed or hidden by
-// a blocker and show a dismissible notice. Content is never gated - the app
-// stays fully usable - but visitors learn why ads are missing.
-
-const DISMISS_KEY = 'superfission:adblock-notice-dismissed';
+// Anti-adblock gate: when a blocker is detected the proxy UI asks the visitor
+// to disable it before continuing, because ads fund the site. Detection looks
+// at real ad frames (a cosmetic filter collapses them to no box) plus a
+// classic bait element. The gate re-checks periodically and disappears as
+// soon as ads can load, and it never runs inside embedded sub-frames where the
+// top-level document already owns the gate.
 
 /** True when a visible ad frame has been collapsed to no box at all. */
 export function adFrameCollapsed(frame: HTMLIFrameElement): boolean {
@@ -50,48 +51,48 @@ export function adBlockDetected(root: ParentNode = document): boolean {
 }
 
 /**
- * Wires the `[data-adblock-notice]` markup: re-checks after ad frames load,
- * shows the notice when ads are blocked, and remembers a dismissal for the
- * session. Returns a cleanup function.
+ * Wires the `[data-adblock-notice]` gate element: shows it while a blocker is
+ * detected and hides it once ads load again. Returns a cleanup function.
  */
 export function installAntiAdblock(): () => void {
 	if (typeof window === 'undefined' || typeof document === 'undefined') return () => {};
+	// Embedded settings frames share the top document's gate.
+	if (window.top !== window) return () => {};
 	const notice = document.querySelector<HTMLElement>('[data-adblock-notice]');
 	if (!notice) return () => {};
-	let dismissed = false;
-	try {
-		dismissed = sessionStorage.getItem(DISMISS_KEY) === '1';
-	} catch {
-		// Storage may be unavailable; the notice still works for this page.
-	}
-	const setShown = (shown: boolean) => {
-		notice.hidden = !shown;
-	};
-	if (dismissed) {
-		setShown(false);
-		return () => {};
-	}
-	notice.querySelector('[data-adblock-dismiss]')?.addEventListener('click', () => {
-		dismissed = true;
-		setShown(false);
-		try {
-			sessionStorage.setItem(DISMISS_KEY, '1');
-		} catch {}
-	});
-	const timers: number[] = [];
+	const status = notice.querySelector<HTMLElement>('[data-adblock-status]');
+	const retry = notice.querySelector<HTMLButtonElement>('[data-adblock-retry]');
+	let shown = false;
+	let disposed = false;
 	const check = () => {
-		if (dismissed) return;
-		setShown(adBlockDetected());
+		if (disposed) return;
+		const blocked = adBlockDetected();
+		notice.hidden = !blocked;
+		shown = blocked;
+		if (!blocked && status) status.textContent = '';
 	};
-	for (const delay of [1500, 4000, 8000]) timers.push(window.setTimeout(check, delay));
-	const onLoad = () => timers.push(window.setTimeout(check, 600));
-	for (const frame of Array.from(document.querySelectorAll<HTMLIFrameElement>('sf-ad-unit iframe'))) {
-		frame.addEventListener('load', onLoad);
-	}
+	const retryHandler = () => {
+		if (status) status.textContent = 'Checking again…';
+		window.setTimeout(() => {
+			check();
+			if (shown && status) {
+				status.textContent =
+					'Still detecting an ad blocker. Disable it (or allow this site) and try again.';
+			}
+		}, 400);
+	};
+	retry?.addEventListener('click', retryHandler);
+	const timers = [1500, 4000, 8000].map(delay => window.setTimeout(check, delay));
+	// While the gate is up, keep checking so turning the blocker off clears it.
+	const interval = window.setInterval(check, 2500);
+	const onLoad = () => window.setTimeout(check, 600);
+	const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>('sf-ad-unit iframe'));
+	for (const frame of frames) frame.addEventListener('load', onLoad);
 	return () => {
+		disposed = true;
 		for (const timer of timers) window.clearTimeout(timer);
-		for (const frame of Array.from(document.querySelectorAll<HTMLIFrameElement>('sf-ad-unit iframe'))) {
-			frame.removeEventListener('load', onLoad);
-		}
+		window.clearInterval(interval);
+		retry?.removeEventListener('click', retryHandler);
+		for (const frame of frames) frame.removeEventListener('load', onLoad);
 	};
 }

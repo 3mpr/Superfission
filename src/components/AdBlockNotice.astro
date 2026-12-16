@@ -1,9 +1,22 @@
-<div class="sf-adblock-notice" data-adblock-notice role="status" hidden data-no-obfuscate>
-  <p>
-    Ads keep Superfission free. It looks like an ad blocker is hiding them -
-    please consider allowing this site.
-  </p>
-  <button type="button" data-adblock-dismiss>Dismiss</button>
+<div
+  class="sf-adblock-gate"
+  data-adblock-notice
+  role="alertdialog"
+  aria-modal="true"
+  aria-labelledby="sf-adblock-title"
+  aria-describedby="sf-adblock-body"
+  hidden
+  data-no-obfuscate
+>
+  <div class="sf-adblock-card">
+    <h2 id="sf-adblock-title">Please disable your ad blocker</h2>
+    <p id="sf-adblock-body">
+      Ads are how Superfission stays online. Disable your ad blocker (or allow
+      this site), then try again.
+    </p>
+    <button type="button" data-adblock-retry>I disabled it - try again</button>
+    <p class="sf-adblock-status" data-adblock-status role="status" aria-live="polite"></p>
+  </div>
 </div>
 
 <script>
@@ -14,33 +27,57 @@
 </script>
 
 <style>
-  .sf-adblock-notice {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 8px 16px;
-    border-top: 1px solid var(--sf-border-subtle, rgb(255 255 255 / 12%));
+  .sf-adblock-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: color-mix(in srgb, #05070d 82%, transparent);
+    backdrop-filter: blur(6px);
+  }
+  .sf-adblock-gate[hidden] {
+    display: none;
+  }
+  .sf-adblock-card {
+    width: min(440px, 100%);
+    padding: 28px;
+    border: 1px solid var(--sf-border-subtle, rgb(255 255 255 / 16%));
+    border-radius: 18px;
     background: var(--sf-surface-raised, #1d222e);
-    color: var(--sf-text-muted, #c3cad8);
-    font-size: 12px;
-    line-height: 1.5;
+    color: var(--sf-text, #edf2ff);
+    text-align: center;
+    box-shadow: 0 18px 54px rgb(0 0 0 / 45%);
   }
-  .sf-adblock-notice p {
+  .sf-adblock-card h2 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    font-weight: 650;
+  }
+  .sf-adblock-card p {
     margin: 0;
-    min-width: 0;
+    color: var(--sf-text-muted, #c3cad8);
+    font-size: 13px;
+    line-height: 1.6;
   }
-  .sf-adblock-notice button {
-    flex: 0 0 auto;
-    min-height: 28px;
-    padding: 2px 12px;
-    border: 1px solid var(--sf-border-subtle, rgb(255 255 255 / 18%));
+  .sf-adblock-card button {
+    min-height: 40px;
+    margin-top: 18px;
+    padding: 8px 20px;
+    border: 0;
     border-radius: 999px;
-    font-weight: 600;
-    color: inherit;
+    background: var(--sf-accent, #7cc4ff);
+    color: #10151c;
+    font-weight: 650;
+    cursor: pointer;
   }
-  .sf-adblock-notice button:hover {
-    border-color: var(--sf-accent, #7cc4ff);
-    color: var(--sf-accent, #7cc4ff);
+  .sf-adblock-card button:hover {
+    filter: brightness(1.08);
+  }
+  .sf-adblock-status {
+    min-height: 1.5em;
+    margin-top: 12px !important;
+    font-size: 12px !important;
   }
 </style>

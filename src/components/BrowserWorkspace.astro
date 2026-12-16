@@ -322,7 +322,6 @@ const tips = locale === "jp"
             : <button type="button" data-action="show-downloads"><Icon name="ph:download-simple" aria-hidden="true" /><span data-i18n="downloads">Downloads</span></button>}
           <button type="button" data-action="open-app" data-sf="connection" title={tips.connection}><Icon name="ph:wifi-high" aria-hidden="true" /><span>{tips.connectionLabel}</span></button>
         </nav>
-        <div class="workspace-newtab-ad-banner"><AdUnit /></div>
         <div class="workspace-newtab-ad-footer"><AdUnit /></div>
       </section>
       <dialog class="workspace-shortcut-dialog" aria-labelledby="shortcut-dialog-title" data-no-obfuscate>
@@ -1418,15 +1417,9 @@ const tips = locale === "jp"
      are proxy chrome and keep their own static layout. */
   nebula-browser sf-ad-unit { display: block; width: 100%; }
   nebula-browser sf-ad-unit iframe { position: static; inset: auto; width: 100%; height: 160px; background: transparent; }
-  /* Always-visible unit in the new-tab column: ad verification bots check the
-     configured page even at small viewports, where the flanking units hide. */
-  nebula-browser .workspace-newtab-ad-banner {
-    grid-row: 2;
-    align-self: center;
-    justify-self: center;
-    width: min(728px, calc(100% - 32px));
-    --sf-ad-height: 90px;
-  }
+  /* Always-visible unit in the new-tab flow: ad verification bots check the
+     configured page even at small viewports, where the flanking units hide.
+     It sits after the apps nav so it can never cover the clock or search. */
   nebula-browser .workspace-newtab-ad-footer {
     grid-row: 6;
     justify-self: center;

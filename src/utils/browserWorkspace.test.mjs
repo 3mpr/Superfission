@@ -259,16 +259,18 @@ test("A-ADS units render in the proxy UI as plain iframes, never in a proxied ta
     assert.doesNotMatch(componentSource, /workspace-ad-rail/, "no persistent side rail ad");
 });
 
-test("always-visible ad banners stay on the new tab at every viewport", () => {
-    assert.match(componentSource, /class="workspace-newtab-ad-banner"><AdUnit \/>/);
+test("the always-visible ad banner sits in flow at the bottom of the new tab", () => {
     assert.match(componentSource, /class="workspace-newtab-ad-footer"><AdUnit \/>/);
-    assert.match(componentSource, /\.workspace-newtab-ad-banner\s*\{[^}]*grid-row:\s*2/s);
-    assert.match(componentSource, /\.workspace-newtab-ad-banner\s*\{[^}]*--sf-ad-height:\s*90px/s);
     assert.match(componentSource, /\.workspace-newtab-ad-footer\s*\{[^}]*grid-row:\s*6/s);
+    assert.match(componentSource, /\.workspace-newtab-ad-footer\s*\{[^}]*--sf-ad-height:\s*90px/s);
+    // The banner follows the apps nav in the grid, so it cannot cover the clock.
+    const footerIndex = componentSource.indexOf('workspace-newtab-ad-footer');
+    const appsIndex = componentSource.indexOf('class="workspace-apps"');
+    assert.ok(appsIndex >= 0 && footerIndex > appsIndex);
     // Only the flanking row is hidden by the narrow new-tab container query.
     const narrow = componentSource.slice(componentSource.indexOf("@container newtab (max-width: 1080px)"));
     assert.match(narrow.slice(0, 200), /\.workspace-newtab-ads\s*\{\s*display:\s*none/);
-    assert.doesNotMatch(narrow.slice(0, 200), /workspace-newtab-ad-(?:banner|footer)/);
+    assert.doesNotMatch(narrow.slice(0, 200), /workspace-newtab-ad-footer/);
 });
 
 test("an anti-adblock notice is wired into the workspace and settings", async () => {
@@ -276,8 +278,10 @@ test("an anti-adblock notice is wired into the workspace and settings", async ()
     assert.match(componentSource, /<AdBlockNotice \/>/);
     assert.match(settingsLayoutSource, /<AdBlockNotice \/>/);
     assert.match(noticeSource, /data-adblock-notice/);
-    assert.match(noticeSource, /data-adblock-dismiss/);
+    assert.match(noticeSource, /data-adblock-retry/);
     assert.match(noticeSource, /installAntiAdblock/);
+    assert.match(noticeSource, /role="alertdialog"/);
+    assert.match(noticeSource, /aria-modal="true"/);
 });
 
 test("the library and settings pages carry their own ad units in the proxy UI", () => {
