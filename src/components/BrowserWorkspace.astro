@@ -1377,7 +1377,7 @@ const tips = locale === "jp"
     container: newtab / size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 160px auto minmax(32px, 7fr) auto;
+    grid-template-rows: auto minmax(16px, 3fr) auto minmax(32px, 7fr) auto;
     justify-items: center;
     width: 100%;
     height: 100%;
@@ -1420,28 +1420,31 @@ const tips = locale === "jp"
     display: grid; justify-items: center; gap: clamp(18px, 3.5dvh, 32px);
     grid-template-columns: minmax(0, 1fr);
   }
-  /* The two ads form a row above the new-tab content, one on each side. */
+  /* The two ads flank the centered new-tab card around the vertical middle.
+     Their width follows the free gutters so they never cover the content. */
   nebula-browser .workspace-newtab-ads {
-    grid-row: 2;
-    align-self: start;
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
     z-index: 1;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: clamp(16px, 4cqw, 64px);
-    width: 100%;
     padding-inline: clamp(12px, 3cqw, 48px);
+    transform: translateY(-50%);
     pointer-events: none;
   }
   nebula-browser .workspace-newtab-ad {
-    width: min(320px, 34%);
+    width: min(300px, calc((100% - min(700px, 100% - 32px)) / 2 - 48px));
     min-width: 0;
     pointer-events: auto;
   }
-  @container newtab (max-width: 560px) {
+  @container newtab (max-width: 1080px) {
     nebula-browser .workspace-newtab-ads { display: none; }
   }
-  @container newtab (max-height: 380px) {
+  @container newtab (max-height: 520px) {
     nebula-browser .workspace-newtab-ads { display: none; }
   }
   nebula-browser .workspace-wordmark {
@@ -1721,7 +1724,7 @@ const tips = locale === "jp"
     nebula-browser .workspace-lens-submit { height: 40px; padding: 0 16px; font-size: 13px; }
     nebula-browser .workspace-lens-chip { min-height: 36px; padding: 6px 12px; font-size: 12px; }
     nebula-browser .workspace-newtab-content { gap: 20px; }
-    nebula-browser .workspace-empty { grid-template-rows: auto 160px auto minmax(32px, 5fr) auto; }
+    nebula-browser .workspace-empty { grid-template-rows: auto minmax(20px, 2fr) auto minmax(32px, 5fr) auto; }
     nebula-browser [data-address-form]:has(:is([data-address], .workspace-go):focus) :is(.workspace-bookmark, .workspace-reader-btn) { display: none; }
     nebula-browser .workspace-toolbar:has(:is([data-address], .workspace-go):focus) > :is(.workspace-ext-actions, .workspace-media-btn, [data-action="reload"]) { display: none; }
     nebula-browser .workspace-restore { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
@@ -1809,8 +1812,7 @@ const tips = locale === "jp"
   }
 
   @media (max-height: 690px) {
-    nebula-browser .workspace-empty { grid-template-rows: auto 130px auto minmax(16px, 4fr) auto; }
-    nebula-browser .workspace-newtab-ad { width: min(260px, 34%); }
+    nebula-browser .workspace-empty { grid-template-rows: auto minmax(8px, 1fr) auto minmax(16px, 4fr) auto; }
     nebula-browser .workspace-newtab-content { gap: 12px; }
     nebula-browser .workspace-wordmark { font-size: clamp(28px, 8cqw, 40px); }
     nebula-browser .workspace-newtab-header { padding-top: 12px; }
@@ -1826,8 +1828,7 @@ const tips = locale === "jp"
     nebula-browser .workspace-apps button { padding: 4px 0; }
   }
   @media (max-height: 550px) {
-    nebula-browser .workspace-empty { grid-template-rows: auto 0px auto minmax(8px, 1fr) auto; }
-    nebula-browser .workspace-newtab-ads { display: none; }
+    nebula-browser .workspace-empty { grid-template-rows: auto 8px auto minmax(8px, 1fr) auto; }
     nebula-browser .workspace-wordmark { display: none; }
     nebula-browser .workspace-orbit { opacity: .5; }
   }

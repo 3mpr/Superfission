@@ -247,8 +247,9 @@ test("the two A-ADS units sit above the new tab and never in a proxied tab", () 
     assert.match(componentSource, /attachShadow\(\{ mode: "closed" \}\)/);
     const markupOnly = componentSource.split("<script>")[0];
     assert.doesNotMatch(markupOnly, /acceptable\.a-ads\.com|data-aa=/, "the ad is not part of the proxied stage markup");
-    assert.match(componentSource, /\.workspace-newtab-ads\s*\{[^}]*grid-row:\s*2/s);
-    assert.match(componentSource, /iframe\s*\{[^}]*height:\s*160px/s);
+    assert.match(componentSource, /\.workspace-newtab-ads\s*\{[^}]*position:\s*absolute[^}]*top:\s*50%/s);
+    assert.match(componentSource, /\.workspace-newtab-ads\s*\{[^}]*transform:\s*translateY\(-50%\)/s);
+    assert.match(componentSource, /@container newtab \(max-width: 1080px\)/);
     assert.doesNotMatch(componentSource, /workspace-ad-rail/, "no persistent side rail ad");
 });
 
