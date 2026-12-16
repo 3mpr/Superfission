@@ -52,7 +52,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Seeds config.toml from config.example.toml when absent, clears the
-      # checked-in dist, and builds every static format plus functions/_routes.
+      # checked-in dist, and runs the full static build.
       - name: Build static site
         if: steps.credentials.outputs.enabled == 'true'
         run: pnpm build:cloudflare

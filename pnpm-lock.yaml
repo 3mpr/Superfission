@@ -30,9 +30,6 @@ importers:
       '@astrojs/svelte':
         specifier: ^9.1.6
         version: 9.1.6(@types/node@22.20.7)(astro@7.4.14(@types/node@22.20.7)(esbuild@0.28.2)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(esbuild@0.28.2)(jiti@1.21.7)(svelte@5.60.2)(terser@5.51.4)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)
-      '@cryosleep/wisp':
-        specifier: 0.1.2
-        version: 0.1.2
       '@fastify/compress':
         specifier: ^8.3.1
         version: 8.3.1
@@ -1020,9 +1017,6 @@ packages:
   '@clack/prompts@1.9.0':
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
-
-  '@cryosleep/wisp@0.1.2':
-    resolution: {integrity: sha512-gwbprxJaZUBtPlm6i/K+yn0AFAy+sXRhcLRRmsBJrUZuA+RzAqt/+/ZwdimyqsKApBeNuOGTzjaNBE2PQH1Klg==}
 
   '@csstools/color-helpers@5.1.0':
     resolution: {integrity: sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA==}
@@ -5892,8 +5886,6 @@ snapshots:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
-
-  '@cryosleep/wisp@0.1.2': {}
 
   '@csstools/color-helpers@5.1.0': {}
 

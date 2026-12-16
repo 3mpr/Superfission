@@ -29,7 +29,7 @@ A full web browser in the browser: virtual tabs, split view, bookmarks and histo
 ## Deployment requirements
 
 - Full self-hosting requires Node.js 22.23.4+ (a current Node.js 22 or 24 LTS release recommended) or Docker, persistent storage when using the marketplace, and WebSocket support for the built-in Wisp server.
-- `pnpm build:static` produces a frontend-only deployment. It emits the normal HTML tree plus SVGZ/SVG.GZ mirrors and XML, SVG, XHTML, and XSL route variants for every static SVG route. Set `STATIC_FORMATS` to a space- or comma-separated subset when validating one format, for example `STATIC_FORMATS="xml xhtml" pnpm build:static`. The default Wisp selection prefers a built-in same-origin `/wisp/` relay when one is reachable (the Node server or the included Cloudflare Pages Function), then falls back to the public Freewisp relay at `wss://wisp.freewisp.org/` and a generated remote relay, so a plain static host does not need to run its own relay. A static host still does **not** provide a marketplace backend; configure an external service for that feature. Browser service workers require HTTPS, except on localhost.
+- `pnpm build:static` produces a frontend-only deployment. It emits the normal HTML tree plus SVGZ/SVG.GZ mirrors and XML, SVG, XHTML, and XSL route variants for every static SVG route. Set `STATIC_FORMATS` to a space- or comma-separated subset when validating one format, for example `STATIC_FORMATS="xml xhtml" pnpm build:static`. By default, the browser uses the public Wisp relay at `wss://wisp.freewisp.org/`, so a static host does not need to run its own relay. A static host still does **not** provide a marketplace backend; configure an external service for that feature. Browser service workers require HTTPS, except on localhost.
 ---
 
 ## Contact
@@ -124,7 +124,7 @@ After an SSR build, run `pnpm test:smoke` to start a temporary local server, che
 
 ### GitHub Actions static artifact
 
-`.github/workflows/static-build.yml` builds all six static route formats on pushes to `main`, pull requests, and manual workflow runs. It installs Node.js 22.23.4 and pnpm 10.28.2, creates a build-only configuration from `config.example.toml`, runs `pnpm build:static`, validates every generated route, and uploads the complete `dist/` directory as the `superfission-static-<commit-sha>` artifact. Successful `main` builds also commit the generated `dist/` directory back to `main`; pull requests only validate and upload the artifact. For Cloudflare Pages deployment, see [Cloudflare Pages](#cloudflare-pages) and `.github/workflows/cloudflare-pages.yml`.
+`.github/workflows/static-build.yml` builds all six static route formats on pushes to `main`, pull requests, and manual workflow runs. It installs Node.js 22.23.4 and pnpm 10.28.2, creates a build-only configuration from `config.example.toml`, runs `pnpm build:static`, validates every generated route, and uploads the complete `dist/` directory as the `superfission-static-<commit-sha>` artifact. Successful `main` builds also commit the generated `dist/` directory back to `main`; pull requests only validate and upload the artifact. For Cloudflare Pages deployment of this static output, see [Cloudflare Pages](#cloudflare-pages) and `.github/workflows/cloudflare-pages.yml`.
 
 To set it up, push this workflow to GitHub and ensure **Actions** are enabled for the repository. In **Settings → Actions → General**, the workflow must be allowed to use the repository `GITHUB_TOKEN` with read/write contents permission so the publish job can commit `dist/`. No other repository secrets are required. After a successful `main` run, `dist/` appears in the repository tree and can be deployed directly; the artifact is also available from the workflow run. The workflow does not publish to a hosting provider automatically, so configure that provider separately if you want continuous deployment.
 ---
@@ -440,13 +440,13 @@ docker compose -f ./docker-compose.build.yml build
 
 ### Cloudflare Pages
 
-The static build can be deployed to Cloudflare Pages with its own built-in Wisp relay at `/wisp/`. `functions/wisp/` is a Pages Function using `@cryosleep/wisp` over `cloudflare:sockets`; `public/_routes.json` keeps every static asset on Pages' normal static path so only `/wisp/*` invokes a Function. The client probes same-origin `/wisp/` first for the Default Wisp selection, so no external relay is required.
+The static build can be deployed to Cloudflare Pages as a pure static site. Like the jsDelivr build, networking uses the public Wisp relay at `wss://wisp.freewisp.org/` (with generated `nightwisp.me` relays as fallback); no Pages Function or same-origin `/wisp/` relay is deployed. A static deployment still does **not** provide a marketplace backend; set `marketplace.origin` in `config.toml` to a separate backend if you need the catalog.
 
-- **Git integration (dashboard):** create a Pages project from the repository, set **Build command** to `pnpm build:cloudflare`, **Build output directory** to `dist`, and let Pages build on every push. `build:cloudflare` seeds `config.toml` from `config.example.toml` when absent, removes the checked-in `dist/`, and runs the full static build.
-- **CLI:** authenticate with `npx wrangler login` (or `CLOUDFLARE_API_TOKEN`), then run `pnpm deploy:cloudflare`, which builds and deploys `dist/` using `wrangler.toml` (`pages_build_output_dir = "./dist"`). To preview locally with the Wisp Function, build first and run `npx wrangler pages dev dist`.
+- **Git integration (dashboard):** create a Pages project from the repository, set **Build command** to `pnpm build:cloudflare`, and set **Build output directory** to `dist`. `build:cloudflare` seeds `config.toml` from `config.example.toml` when absent, removes the checked-in `dist/`, and runs the full static build.
+- **CLI:** authenticate with `npx wrangler login` (or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`), then run `pnpm deploy:cloudflare`, which builds and deploys `dist/` using `wrangler.toml` (`pages_build_output_dir = "./dist"`).
 - **GitHub Actions:** `.github/workflows/cloudflare-pages.yml` builds and deploys on `main` when repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are configured. Set the repository variable `CLOUDFLARE_PAGES_PROJECT` to override the default Pages project name `superfission`. Without the secret the workflow exits cleanly after a notice.
 
-Cloudflare Workers cannot open raw TCP connections to Cloudflare's own IP ranges and cap concurrent outbound sockets/subrequests per invocation, so sites hosted behind Cloudflare may not proxy through the Pages Wisp relay. The Default selection still falls back to the public relay or a generated relay if the Pages Function is unreachable. Marketplace APIs are not hosted by Pages; set `marketplace.origin` in `config.toml` to a separate backend if you need the catalog.
+To preview the built site locally, run `npx wrangler pages dev dist`.
 
 ---
 

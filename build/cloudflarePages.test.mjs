@@ -12,28 +12,9 @@ test('Cloudflare Pages config points at the static dist output', async () => {
 	assert.match(wrangler, /^compatibility_date\s*=\s*"\d{4}-\d{2}-\d{2}"$/m);
 });
 
-test('Cloudflare Pages Functions expose the built-in Wisp relay', async () => {
-	const handler = await read('functions/_lib/wisp.js');
-	assert.match(handler, /import \{ handle \} from '@cryosleep\/wisp\/workers';/);
-	assert.match(handler, /url\.pathname !== '\/wisp'/);
-	assert.match(handler, /return handle\(request\);/);
-	assert.match(handler, /originHost !== url\.host/);
-	const index = await read('functions/wisp/index.js');
-	const catchall = await read('functions/wisp/[[path]].js');
-	for (const source of [index, catchall]) {
-		assert.match(source, /handleWispRequest\(context\.request\)/);
-	}
-	const pkg = JSON.parse(await read('package.json'));
-	assert.equal(pkg.dependencies['@cryosleep/wisp'], '0.1.2');
-});
-
-test('static assets stay off the Functions invocation path', async () => {
-	const routes = JSON.parse(await read('public/_routes.json'));
-	assert.equal(routes.version, 1);
-	assert.ok(routes.include.includes('/wisp/'));
-	assert.ok(routes.include.includes('/wisp/*'));
-	assert.ok(!routes.include.includes('/*'));
-	assert.deepEqual(routes.exclude, []);
+test('Cloudflare Pages remains a static-only deployment', async () => {
+	await assert.rejects(read('public/_routes.json'), 'static Pages deployment has no Functions routes');
+	await assert.rejects(read('functions/wisp/index.js'), 'static Pages deployment has no bundled Wisp relay');
 });
 
 test('static Cloudflare build and deployment scripts are wired up', async () => {
@@ -51,9 +32,9 @@ test('static Cloudflare build and deployment scripts are wired up', async () => 
 	assert.match(workflow, /pages deploy dist/);
 });
 
-test('README documents the Cloudflare Pages deployment', async () => {
+test('README documents the static Cloudflare Pages deployment', async () => {
 	const readme = await read('README.md');
 	assert.match(readme, /### Cloudflare Pages/);
 	assert.match(readme, /pnpm build:cloudflare/);
-	assert.match(readme, /functions\/wisp\//);
+	assert.match(readme, /wss:\/\/wisp\.freewisp\.org\//);
 });

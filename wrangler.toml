@@ -1,7 +1,6 @@
-# Cloudflare Pages project configuration.
+# Cloudflare Pages project configuration for the static build.
 # Build command: pnpm build:cloudflare
 # Build output directory: dist
 name = "superfission"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-15"
-# The built-in Wisp relay lives in functions/wisp/.
