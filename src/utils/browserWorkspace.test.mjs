@@ -259,14 +259,25 @@ test("A-ADS units render in the proxy UI as plain iframes, never in a proxied ta
     assert.doesNotMatch(componentSource, /workspace-ad-rail/, "no persistent side rail ad");
 });
 
-test("an always-visible ad banner stays on the new tab at every viewport", () => {
+test("always-visible ad banners stay on the new tab at every viewport", () => {
     assert.match(componentSource, /class="workspace-newtab-ad-banner"><AdUnit \/>/);
+    assert.match(componentSource, /class="workspace-newtab-ad-footer"><AdUnit \/>/);
     assert.match(componentSource, /\.workspace-newtab-ad-banner\s*\{[^}]*grid-row:\s*2/s);
     assert.match(componentSource, /\.workspace-newtab-ad-banner\s*\{[^}]*--sf-ad-height:\s*90px/s);
+    assert.match(componentSource, /\.workspace-newtab-ad-footer\s*\{[^}]*grid-row:\s*6/s);
     // Only the flanking row is hidden by the narrow new-tab container query.
     const narrow = componentSource.slice(componentSource.indexOf("@container newtab (max-width: 1080px)"));
     assert.match(narrow.slice(0, 200), /\.workspace-newtab-ads\s*\{\s*display:\s*none/);
-    assert.doesNotMatch(narrow.slice(0, 200), /workspace-newtab-ad-banner/);
+    assert.doesNotMatch(narrow.slice(0, 200), /workspace-newtab-ad-(?:banner|footer)/);
+});
+
+test("an anti-adblock notice is wired into the workspace and settings", async () => {
+    const noticeSource = await readFile(new URL("../components/AdBlockNotice.astro", import.meta.url), "utf8");
+    assert.match(componentSource, /<AdBlockNotice \/>/);
+    assert.match(settingsLayoutSource, /<AdBlockNotice \/>/);
+    assert.match(noticeSource, /data-adblock-notice/);
+    assert.match(noticeSource, /data-adblock-dismiss/);
+    assert.match(noticeSource, /installAntiAdblock/);
 });
 
 test("the library and settings pages carry their own ad units in the proxy UI", () => {
@@ -274,6 +285,7 @@ test("the library and settings pages carry their own ad units in the proxy UI", 
     assert.match(componentSource, /\.workspace-library-ad\s*\{[^}]*border-top:\s*1px solid var\(--workspace-border\)/s);
     assert.match(settingsLayoutSource, /import AdUnit from "@components\/AdUnit\.astro"/);
     assert.match(settingsLayoutSource, /class="settings-ad"[^>]*>[\s\S]*?<AdUnit \/>/);
+    assert.match(settingsLayoutSource, /class="settings-nav-ad"[^>]*>[\s\S]*?<AdUnit \/>/);
 });
 
 test("workspace starts without contacting or saving any destination", async () => {

@@ -1,0 +1,46 @@
+<div class="sf-adblock-notice" data-adblock-notice role="status" hidden data-no-obfuscate>
+  <p>
+    Ads keep Superfission free. It looks like an ad blocker is hiding them -
+    please consider allowing this site.
+  </p>
+  <button type="button" data-adblock-dismiss>Dismiss</button>
+</div>
+
+<script>
+  import { installAntiAdblock } from "@utils/antiAdblock";
+  const run = () => installAntiAdblock();
+  run();
+  document.addEventListener("astro:page-load", run);
+</script>
+
+<style>
+  .sf-adblock-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--sf-border-subtle, rgb(255 255 255 / 12%));
+    background: var(--sf-surface-raised, #1d222e);
+    color: var(--sf-text-muted, #c3cad8);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .sf-adblock-notice p {
+    margin: 0;
+    min-width: 0;
+  }
+  .sf-adblock-notice button {
+    flex: 0 0 auto;
+    min-height: 28px;
+    padding: 2px 12px;
+    border: 1px solid var(--sf-border-subtle, rgb(255 255 255 / 18%));
+    border-radius: 999px;
+    font-weight: 600;
+    color: inherit;
+  }
+  .sf-adblock-notice button:hover {
+    border-color: var(--sf-accent, #7cc4ff);
+    color: var(--sf-accent, #7cc4ff);
+  }
+</style>

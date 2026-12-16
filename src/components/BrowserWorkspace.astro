@@ -7,6 +7,7 @@ import ShortcutIcons from "./ShortcutIcons.astro";
 import AIChat from "./AIChat.astro";
 import ConnectionSettings from "./ConnectionSettings.astro";
 import AdUnit from "./AdUnit.astro";
+import AdBlockNotice from "./AdBlockNotice.astro";
 interface Props { lang?: string }
 const { lang = "en_US" } = Astro.props;
 const locale = lang === "jp" ? "jp" : "en_US";
@@ -322,6 +323,7 @@ const tips = locale === "jp"
           <button type="button" data-action="open-app" data-sf="connection" title={tips.connection}><Icon name="ph:wifi-high" aria-hidden="true" /><span>{tips.connectionLabel}</span></button>
         </nav>
         <div class="workspace-newtab-ad-banner"><AdUnit /></div>
+        <div class="workspace-newtab-ad-footer"><AdUnit /></div>
       </section>
       <dialog class="workspace-shortcut-dialog" aria-labelledby="shortcut-dialog-title" data-no-obfuscate>
         <form data-shortcut-form class="workspace-shortcut-form">
@@ -739,6 +741,7 @@ const tips = locale === "jp"
     <button type="button" role="menuitem" data-action="page-ctx-inspect" data-page-inspect>Inspect element</button>
   </div>
 
+  <AdBlockNotice />
   <div class="workspace-status-row" data-no-obfuscate>
     <p data-status role="status" aria-live="polite">{locale === "jp" ? "準備完了" : "Ready"}</p>
     <button type="button" data-action="open-app" data-sf="connection" title={tips.connection}><span data-network></span><span class="workspace-sr">{tips.connection}</span></button>
@@ -1422,6 +1425,13 @@ const tips = locale === "jp"
     align-self: center;
     justify-self: center;
     width: min(728px, calc(100% - 32px));
+    --sf-ad-height: 90px;
+  }
+  nebula-browser .workspace-newtab-ad-footer {
+    grid-row: 6;
+    justify-self: center;
+    width: min(728px, calc(100% - 32px));
+    margin-bottom: clamp(8px, 1.5dvh, 16px);
     --sf-ad-height: 90px;
   }
   @container newtab (max-width: 1080px) {
