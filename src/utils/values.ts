@@ -2,26 +2,26 @@ import { defaultStore } from "./storage"
 import {
     DEFAULT_WISP_URL,
     GENERATED_WISP_DOMAIN,
-    chooseWispServer,
-    generatedWispUrl,
-    resolveDefaultWisp
+    chooseRelayServer,
+    generatedRelayUrl,
+    resolveDefaultRelay
 } from "./wispDefault";
 
 type cloaks = "default" | "google" | "wikipedia" | "canvas" | "classroom" | "powerschool";
 
-// Where all of our values like Search Engines, WispServers & SupportedSites live.
+// Where all of our values like Search Engines, RelayServers & SupportedSites live.
 const SearchEngines: Record<string, string> = {
     ddg: "https://duckduckgo.com/?q=%s",
     //google: "https://google.com/search?q=%s",
     bing: "https://bing.com/search?q=%s"
 }
 
-const WispServers: Record<string, string> = {
+const RelayServers: Record<string, string> = {
     "default": DEFAULT_WISP_URL
 }
 
-async function getCustomWispUrl(): Promise<string | null> {
-    return defaultStore.getVal("customWispUrl");
+async function getCustomRelayUrl(): Promise<string | null> {
+    return defaultStore.getVal("customRelayUrl");
 }
 
 // ---------------------------------------------------------------------------
@@ -34,13 +34,13 @@ async function getCustomWispUrl(): Promise<string | null> {
 // ---------------------------------------------------------------------------
 const WISP_GEN_DOMAINS: readonly string[] = [GENERATED_WISP_DOMAIN];
 
-function genWispServer(): string {
+function genRelayServer(): string {
     const rand = Array.from(crypto.getRandomValues(new Uint8Array(16)))
         .map((b) => b.toString(36))
         .join("")
         .substring(0, 32);
     const domain = WISP_GEN_DOMAINS[Math.floor(Math.random() * WISP_GEN_DOMAINS.length)];
-    return generatedWispUrl(rand, domain);
+    return generatedRelayUrl(rand, domain);
 }
 
 function wsPing(server: string, timeout = 5000): Promise<boolean> {
@@ -66,9 +66,9 @@ function wsPing(server: string, timeout = 5000): Promise<boolean> {
 }
 
 // Try a few random generated endpoints, returning the first that connects.
-async function resolveGeneratedWisp(attempts = 5): Promise<string> {
+async function resolveGeneratedRelay(attempts = 5): Promise<string> {
     for (let i = 0; i < attempts; i++) {
-        const candidate = genWispServer();
+        const candidate = genRelayServer();
         if (await wsPing(candidate)) return candidate;
     }
     throw new Error("[wisp] no live generated wisp server found");
@@ -77,19 +77,19 @@ async function resolveGeneratedWisp(attempts = 5): Promise<string> {
 // Resolve the wisp URL for a stored selection key
 // ("default" | "custom" | "generated"). Async because "generated" validates a
 // live endpoint before returning it.
-async function resolveWispServer(key: string | null | undefined): Promise<string> {
-    const selected = chooseWispServer(key);
-    if (selected === "generated") return resolveGeneratedWisp();
+async function resolveRelayServer(key: string | null | undefined): Promise<string> {
+    const selected = chooseRelayServer(key);
+    if (selected === "generated") return resolveGeneratedRelay();
     if (selected === "default") {
-        return resolveDefaultWisp(WispServers.default, wsPing, resolveGeneratedWisp,
+        return resolveDefaultRelay(RelayServers.default, wsPing, resolveGeneratedRelay,
             (choice) => defaultStore.setVal(SettingsVals.proxy.wispServer, choice));
     }
-    const value = selected === "custom" ? await getCustomWispUrl() : WispServers[selected];
-    return value || WispServers.default;
+    const value = selected === "custom" ? await getCustomRelayUrl() : RelayServers[selected];
+    return value || RelayServers.default;
 }
 
-function preferredWispServer(saved: string | null | undefined): string {
-    return chooseWispServer(saved);
+function preferredRelayServer(saved: string | null | undefined): string {
+    return chooseRelayServer(saved);
 }
 
 interface SettingsVals {
@@ -170,4 +170,4 @@ const SettingsVals: SettingsVals = {
     }
 }
 
-export { SearchEngines, WispServers, SettingsVals, genWispServer, resolveGeneratedWisp, resolveWispServer, preferredWispServer, getCustomWispUrl, type cloaks }
+export { SearchEngines, RelayServers, SettingsVals, genRelayServer, resolveGeneratedRelay, resolveRelayServer, preferredRelayServer, getCustomRelayUrl, type cloaks }

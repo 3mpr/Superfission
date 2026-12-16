@@ -1,19 +1,19 @@
 import type { ProxyTransport } from '@mercuryworkshop/proxy-transports';
 import { wrapTransportWithFallback } from './transportFallback';
 import { defaultStore } from './storage';
-import { SettingsVals, genWispServer, preferredWispServer, resolveWispServer, WispServers } from './values';
+import { SettingsVals, genRelayServer, preferredRelayServer, resolveRelayServer, RelayServers } from './values';
 
-export type WispChoice = 'default' | 'generated' | 'custom';
+export type RelayChoice = 'default' | 'generated' | 'custom';
 export type TransportChoice = 'libcurl' | 'epoxy';
 
 export interface LiveConnectionResult {
 	applied: boolean;
 	transportType: TransportChoice;
-	wispChoice: WispChoice;
+	wispChoice: RelayChoice;
 	wispUrl: string;
 }
 
-export function parseCustomWispUrl(value: string): string {
+export function parseCustomRelayUrl(value: string): string {
 	const trimmed = value.trim();
 	let url: URL;
 	try {
@@ -26,12 +26,12 @@ export function parseCustomWispUrl(value: string): string {
 	}
 	// WebSocket URLs cannot contain credentials or fragments, including an empty trailing #.
 	if (url.username || url.password || url.href.includes('#')) {
-		throw new Error('Wisp URLs cannot contain credentials or URL fragments.');
+		throw new Error('Relay URLs cannot contain credentials or URL fragments.');
 	}
 	return url.href;
 }
 
-export function measureWispHandshake(url: string, signal: AbortSignal, timeoutMs = 5000): Promise<number> {
+export function measureRelayHandshake(url: string, signal: AbortSignal, timeoutMs = 5000): Promise<number> {
 	return new Promise((resolve, reject) => {
 		const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 		let socket: WebSocket | undefined;
@@ -80,32 +80,32 @@ export function measureWispHandshake(url: string, signal: AbortSignal, timeoutMs
 	});
 }
 
-export async function testWispSelection(
-	choice: WispChoice,
+export async function testRelaySelection(
+	choice: RelayChoice,
 	customUrl: string | null,
 	signal: AbortSignal,
 	onProgress?: (message: string) => void,
 ): Promise<{ latencyMs: number; url: string }> {
 	const attempts = choice === 'generated' ? 5 : 1;
 	for (let attempt = 1; attempt <= attempts; attempt++) {
-		const url = choice === 'generated' ? genWispServer() : customUrl ?? WispServers.default;
+		const url = choice === 'generated' ? genRelayServer() : customUrl ?? RelayServers.default;
 		onProgress?.(
 			choice === 'generated'
-				? `Testing generated Wisp server (${attempt} of ${attempts})…`
-				: 'Connecting to the selected Wisp server…',
+				? `Testing generated Relay server (${attempt} of ${attempts})…`
+				: 'Connecting to the selected Relay server…',
 		);
 		try {
-			const latencyMs = await measureWispHandshake(url, signal);
+			const latencyMs = await measureRelayHandshake(url, signal);
 			return { latencyMs, url };
 		} catch (error) {
 			if (signal.aborted || attempt === attempts) throw error;
 		}
 	}
-	throw new Error('Could not reach a Wisp server.');
+	throw new Error('Could not reach a Relay server.');
 }
 
 /**
- * Re-reads the saved Wisp server and transport from storage and applies the
+ * Re-reads the saved Relay server and transport from storage and applies the
  * new transport directly to the live proxy controller and client — no full
  * page reload required.
  */
@@ -113,16 +113,16 @@ let applyGeneration = 0;
 
 export async function applyLiveProxyConnection(win: Window = window): Promise<LiveConnectionResult> {
 	const generation = ++applyGeneration;
-	const [savedWisp, savedTransport] = await Promise.all([
+	const [savedRelay, savedTransport] = await Promise.all([
 		defaultStore.getVal(SettingsVals.proxy.wispServer),
 		defaultStore.getVal(SettingsVals.proxy.transport.key),
 	]);
-	const wispChoice: WispChoice =
-		savedWisp === 'default' || savedWisp === 'generated' || savedWisp === 'custom'
-			? savedWisp
-			: (preferredWispServer(null) as WispChoice);
+	const wispChoice: RelayChoice =
+		savedRelay === 'default' || savedRelay === 'generated' || savedRelay === 'custom'
+			? savedRelay
+			: (preferredRelayServer(null) as RelayChoice);
 	const transportType: TransportChoice = savedTransport === 'epoxy' ? 'epoxy' : 'libcurl';
-	const wispUrl = await resolveWispServer(wispChoice);
+	const wispUrl = await resolveRelayServer(wispChoice);
 
 	const { default: Transport } =
 		transportType === 'epoxy'
@@ -136,7 +136,7 @@ export async function applyLiveProxyConnection(win: Window = window): Promise<Li
 	const primary: ProxyTransport = new Transport({ wisp: wispUrl });
 	// Retry TLS/connect-class failures (e.g. curl code 35 against Google
 	// hosts) through the other transport, lazily created over the same
-	// Wisp endpoint; the wrapper learns a per-host preference.
+	// Relay endpoint; the wrapper learns a per-host preference.
 	const transport: ProxyTransport = wrapTransportWithFallback(primary, async () => {
 		const { default: Other } =
 			transportType === 'epoxy'

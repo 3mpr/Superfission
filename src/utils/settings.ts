@@ -1,5 +1,5 @@
 import { defaultStore } from "./storage";
-import { SettingsVals, WispServers, preferredWispServer } from "./values";
+import { SettingsVals, RelayServers, preferredRelayServer } from "./values";
 import { Marketplace } from "./marketplace";
 import { SW } from "./serviceWorker";
 import { appIndexCloakUrl, escapeHtmlAttribute } from "./blankCloak";
@@ -119,7 +119,7 @@ const proxy = {
 async function* initDefaults() {
     const engine = await defaultStore.getVal(SettingsVals.proxy.searchEngine);
     yield proxy.searchEngine(engine || "ddg");
-    yield proxy.wisp(preferredWispServer(await defaultStore.getVal(SettingsVals.proxy.wispServer)));
+    yield proxy.wisp(preferredRelayServer(await defaultStore.getVal(SettingsVals.proxy.wispServer)));
     const transport = await defaultStore.getVal(SettingsVals.proxy.transport.key);
     yield proxy.transport(transport ? transport as "libcurl" | "epoxy" : "libcurl");
     // Cloaks apply on the first visit only; afterwards pages load uncloaked.

@@ -4,7 +4,7 @@ import vm from "node:vm";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import ts from "typescript";
-import { parseCustomWispUrl } from "./liveConnection.ts";
+import { parseCustomRelayUrl } from "./liveConnection.ts";
 
 const source = await readFile(new URL("./connectionSettingsWorkspace.ts", import.meta.url), "utf8");
 const markup = (await readFile(new URL("../components/ConnectionSettings.astro", import.meta.url), "utf8"))
@@ -21,7 +21,7 @@ async function fixture(initial = {}) {
     const values = new Map(Object.entries({
         searchEngine: initial.searchEngine ?? "ddg",
         wispServer: initial.wispServer ?? "default",
-        customWispUrl: initial.customWispUrl ?? "",
+        customRelayUrl: initial.customRelayUrl ?? "",
         transport: initial.transport ?? "libcurl",
     }));
     const state = {
@@ -57,21 +57,21 @@ async function fixture(initial = {}) {
                     transport: { key: "transport" },
                 },
             },
-            WispServers: { default: "wss://wisp.freewisp.org/" },
-            preferredWispServer: (v) => v || "default",
+            RelayServers: { default: "wss://wisp.freewisp.org/" },
+            preferredRelayServer: (v) => v || "default",
         },
         "./liveConnection": {
-            parseCustomWispUrl,
-            async testWispSelection(choice, customUrl, _signal, onProgress) {
+            parseCustomRelayUrl,
+            async testRelaySelection(choice, customUrl, _signal, onProgress) {
                 state.tested.push({ choice, customUrl });
-                onProgress?.("Connecting to the selected Wisp server…");
+                onProgress?.("Connecting to the selected Relay server…");
                 if (initial.failTest) throw new Error("The server could not be reached.");
                 return { latencyMs: 42, url: customUrl ?? "wss://wisp.freewisp.org/" };
             },
             async applyLiveProxyConnection() {
                 const wispChoice = values.get("wispServer") ?? "default";
                 const transportType = values.get("transport") ?? "libcurl";
-                const wispUrl = wispChoice === "custom" ? values.get("customWispUrl") : "wss://wisp.freewisp.org/";
+                const wispUrl = wispChoice === "custom" ? values.get("customRelayUrl") : "wss://wisp.freewisp.org/";
                 const res = { applied: true, wispChoice, transportType, wispUrl };
                 state.liveApplies.push(res);
                 return res;
@@ -97,11 +97,11 @@ async function fixture(initial = {}) {
     };
 }
 
-test("parseCustomWispUrl accepts ws/wss URLs and rejects invalid ones", () => {
-    assert.equal(parseCustomWispUrl("  wss://wisp.example/wisp/  "), "wss://wisp.example/wisp/");
-    assert.equal(parseCustomWispUrl("ws://127.0.0.1:4000/wisp/"), "ws://127.0.0.1:4000/wisp/");
+test("parseCustomRelayUrl accepts ws/wss URLs and rejects invalid ones", () => {
+    assert.equal(parseCustomRelayUrl("  wss://wisp.example/wisp/  "), "wss://wisp.example/wisp/");
+    assert.equal(parseCustomRelayUrl("ws://127.0.0.1:4000/wisp/"), "ws://127.0.0.1:4000/wisp/");
     for (const bad of ["", "https://example.com/", "wss://user:pass@example.com/wisp/", "wss://example.com/wisp/#frag", "not-a-url"]) {
-        assert.throws(() => parseCustomWispUrl(bad), Error, bad);
+        assert.throws(() => parseCustomRelayUrl(bad), Error, bad);
     }
 });
 
@@ -114,7 +114,7 @@ test("in-browser connection settings hydrate, validate, test, and hot-swap live 
         assert.equal(app.q("[data-wisp-custom-wrap]").hidden, true);
         assert.equal(app.q("[data-summary-engine]").textContent, "Bing");
 
-        // Switch to custom Wisp URL and reject an invalid https:// URL before saving.
+        // Switch to custom Relay URL and reject an invalid https:// URL before saving.
         app.q("[data-wisp-select]").value = "custom";
         app.q("[data-wisp-select]").dispatchEvent(new app.window.Event("change", { bubbles: true }));
         assert.equal(app.q("[data-wisp-custom-wrap]").hidden, false);
@@ -125,7 +125,7 @@ test("in-browser connection settings hydrate, validate, test, and hot-swap live 
         assert.equal(app.state.liveApplies.length, 0);
         assert.match(app.q("[data-wisp-feedback]").textContent, /ws:\/\/ or wss:\/\//);
 
-        // Test a valid custom Wisp server (must not save or apply live).
+        // Test a valid custom Relay server (must not save or apply live).
         app.q("[data-wisp-custom]").value = "wss://custom.example/wisp/";
         app.q('[data-action="test-wisp"]').click();
         await settle();
@@ -133,7 +133,7 @@ test("in-browser connection settings hydrate, validate, test, and hot-swap live 
         assert.equal(app.state.liveApplies.length, 0);
         assert.match(app.q("[data-wisp-feedback]").textContent, /42 ms/);
 
-        // Save custom Wisp server -> persists and hot-swaps live transport.
+        // Save custom Relay server -> persists and hot-swaps live transport.
         app.q('[data-action="save-wisp"]').click();
         await settle();
         assert.equal(app.state.liveApplies.length, 1);

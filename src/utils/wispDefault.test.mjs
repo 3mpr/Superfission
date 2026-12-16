@@ -5,16 +5,16 @@ import test from 'node:test';
 const {
 	DEFAULT_WISP_URL,
 	GENERATED_WISP_DOMAIN,
-	chooseWispServer,
-	generatedWispUrl,
-	resolveDefaultWisp
+	chooseRelayServer,
+	generatedRelayUrl,
+	resolveDefaultRelay
 } = await import('./wispDefault.ts').catch(() => ({}));
 
 test('relay URLs are assembled at runtime from non-signature parts', async () => {
 	assert.equal(DEFAULT_WISP_URL, 'wss://wisp.freewisp.org/');
 	assert.equal(GENERATED_WISP_DOMAIN, 'nightwisp.me');
 	assert.equal(
-		generatedWispUrl('abc123'),
+		generatedRelayUrl('abc123'),
 		'wss://abc123.nightwisp.me.cdn.cloudflare.net/wisp/'
 	);
 	// No source fragment carries the whole relay host, so a static scanner
@@ -24,21 +24,21 @@ test('relay URLs are assembled at runtime from non-signature parts', async () =>
 });
 
 test('first visits use the configured default on static and server deployments', () => {
-	assert.equal(typeof chooseWispServer, 'function');
-	assert.equal(chooseWispServer(null), 'default');
+	assert.equal(typeof chooseRelayServer, 'function');
+	assert.equal(chooseRelayServer(null), 'default');
 });
 
 test('saved WISP choices retain their behavior', () => {
-	assert.equal(typeof chooseWispServer, 'function');
-	assert.equal(chooseWispServer('custom'), 'custom');
-	assert.equal(chooseWispServer('default'), 'default');
-	assert.equal(chooseWispServer('generated'), 'generated');
+	assert.equal(typeof chooseRelayServer, 'function');
+	assert.equal(chooseRelayServer('custom'), 'custom');
+	assert.equal(chooseRelayServer('default'), 'default');
+	assert.equal(chooseRelayServer('generated'), 'generated');
 });
 
 test('a reachable core WISP is used without changing the saved selection', async () => {
 	const saved = [];
 	const probed = [];
-	const url = await resolveDefaultWisp(
+	const url = await resolveDefaultRelay(
 		'ws://localhost:8080/wisp/',
 		async value => {
 			probed.push(value);
@@ -56,7 +56,7 @@ test('a reachable core WISP is used without changing the saved selection', async
 
 test('a failed core WISP selects and persists a validated generated server', async () => {
 	const saved = [];
-	const url = await resolveDefaultWisp(
+	const url = await resolveDefaultRelay(
 		'ws://localhost:8080/wisp/',
 		async () => false,
 		async () => 'wss://generated.example/wisp/',
@@ -69,7 +69,7 @@ test('a failed core WISP selects and persists a validated generated server', asy
 test('a failed generation leaves the saved choice unchanged', async () => {
 	const saved = [];
 	await assert.rejects(
-		resolveDefaultWisp(
+		resolveDefaultRelay(
 			'ws://localhost:8080/wisp/',
 			async () => false,
 			async () => {

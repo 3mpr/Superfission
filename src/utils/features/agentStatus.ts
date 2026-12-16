@@ -6,8 +6,8 @@
  * accepts `unknown` junk and never throws.
  *
  * Mirrored workspace events (see `runAgentLoop` / `stop` there):
- * - "Loading models through Wisp…"                    -> phase "loading-models"
- * - "Waiting for a response through Wisp…" (round 0)  -> phase "waiting"
+ * - "Loading models through Relay…"                    -> phase "loading-models"
+ * - "Waiting for a response through Relay…" (round 0)  -> phase "waiting"
  * - "Working… (round N)" (later rounds)               -> phase "thinking"
  * - "Running <tool>…"                                  -> phase "tool" + toolName
  * - approval banner pending (`requestApproval`)       -> phase "approval"

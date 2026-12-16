@@ -26,7 +26,7 @@
 //
 // This module does NOT touch PO-token / BotGuard ("pot", bgChallenge):
 // token generation runs obfuscated VM code in the player and depends
-// on the Wisp egress reputation. Nothing here tries to bypass bot
+// on the Relay egress reputation. Nothing here tries to bypass bot
 // checks; playback that Google refuses at the token/IP level stays
 // refused.
 //

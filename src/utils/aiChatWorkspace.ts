@@ -352,7 +352,7 @@ export function defineAIChat(): void {
             const connection = this.validateConnection(false);
             if (!connection) return;
             const operation = this.begin("models", connection);
-            this.status("Loading models through Wisp…");
+            this.status("Loading models through Relay…");
             try {
                 const models = await fetchAIModels({ baseUrl: connection.baseUrl, apiKey: connection.apiKey }, operation.controller.signal);
                 if (!this.current(operation)) return;
@@ -377,7 +377,7 @@ export function defineAIChat(): void {
             } catch (error) {
                 if (this.current(operation)) {
                     // Do not reflect arbitrary exceptions: they may contain request headers or keys.
-                    this.status(error instanceof AIChatError ? error.message : "Could not load models. Check your API URL, key, and Wisp connection, or enter a model ID manually.", true);
+                    this.status(error instanceof AIChatError ? error.message : "Could not load models. Check your API URL, key, and Relay connection, or enter a model ID manually.", true);
                 }
             } finally {
                 this.finish(operation);
@@ -400,7 +400,7 @@ export function defineAIChat(): void {
 
             const agentMode = this.querySelector<HTMLInputElement>("[data-agent-mode]")?.checked ?? false;
             const operation = this.begin("chat", connection);
-            this.status("Waiting for a response through Wisp…");
+            this.status("Waiting for a response through Relay…");
             try {
                 const userContent: AIMessage["content"] = hasImages
                     ? [
@@ -461,7 +461,7 @@ export function defineAIChat(): void {
                 this.status("Response received. Ready for your next message.");
             } catch (error) {
                 if (this.current(operation)) {
-                    this.status(error instanceof AIChatError ? `${error.message} Your draft has been kept.` : "Could not send your message. Check your Wisp connection, API key, and model, then try again. Your draft has been kept.", true);
+                    this.status(error instanceof AIChatError ? `${error.message} Your draft has been kept.` : "Could not send your message. Check your Relay connection, API key, and model, then try again. Your draft has been kept.", true);
                 }
             } finally {
                 this.finish(operation);

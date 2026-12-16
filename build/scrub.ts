@@ -11,9 +11,10 @@ import { scrubBuffer, scrubJavaScript, protectLiterals } from "./scrub-pure";
 // longest-first so a shorter word that is a substring of a longer one
 // (`scram` ⊂ `scramjet`) is never partially replaced.
 //
-// Deliberately EXCLUDES `wisp` (the generatable transport uses the literal
-// external endpoint nightwisp.me/.../wisp/, which a byte-scrub would break) and
-// `nebula` (legacy brand string kept intact for now; handled by font obfuscation).
+// Relay endpoints are assembled from fragments at runtime (see
+// wispDefault.ts), so `wisp` itself is safe to scrub here.
+// `nebula` is deliberately kept (legacy brand string; handled by font
+// obfuscation).
 export const NEBULA_SCRUB_WORDS = [
   "mercuryworkshop",
   "ultraviolet",
@@ -23,6 +24,7 @@ export const NEBULA_SCRUB_WORDS = [
   "epoxy",
   "scram",
   "bare",
+  "wisp",
 ] as const;
 
 const ALPHA = "abcdefghijklmnopqrstuvwxyz";

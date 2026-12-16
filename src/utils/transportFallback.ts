@@ -2,7 +2,7 @@ import type { ProxyTransport, RawHeaders } from "@mercuryworkshop/proxy-transpor
 
 /**
  * Retry bodyless GET/HEAD requests once on transient transport failures.
- * The other transport is created lazily over the same Wisp endpoint, and
+ * The other transport is created lazily over the same Relay endpoint, and
  * the winning transport is remembered per host for the rest of the session.
  */
 

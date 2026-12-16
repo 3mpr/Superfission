@@ -1,12 +1,12 @@
 import { defaultStore } from './storage';
 import { Settings } from './settings';
-import { SettingsVals, preferredWispServer, WispServers } from './values';
+import { SettingsVals, preferredRelayServer, RelayServers } from './values';
 import {
 	applyLiveProxyConnection,
-	parseCustomWispUrl,
-	testWispSelection,
+	parseCustomRelayUrl,
+	testRelaySelection,
 	type TransportChoice,
-	type WispChoice,
+	type RelayChoice,
 } from './liveConnection';
 
 const SEARCH_LABELS: Record<string, string> = {
@@ -37,8 +37,8 @@ export function defineConnectionSettings(): void {
 					if (!button || !this.contains(button) || button.disabled) return;
 					const action = button.dataset.action;
 					if (action === 'save-search') void this.saveSearchEngine();
-					else if (action === 'save-wisp') void this.saveWispServer();
-					else if (action === 'test-wisp') void this.runWispTest();
+					else if (action === 'save-wisp') void this.saveRelayServer();
+					else if (action === 'test-wisp') void this.runRelayTest();
 					else if (action === 'save-transport') void this.saveTransport();
 					else if (action === 'open-internal' && button.dataset.sf) {
 						this.dispatchEvent(
@@ -59,7 +59,7 @@ export function defineConnectionSettings(): void {
 				() => {
 					this.cancelTest();
 					this.syncCustomInputVisibility();
-					this.setWispFeedback('Selection changed. Test it or save to apply live.');
+					this.setRelayFeedback('Selection changed. Test it or save to apply live.');
 				},
 				{ signal },
 			);
@@ -68,7 +68,7 @@ export function defineConnectionSettings(): void {
 				() => {
 					this.cancelTest();
 					wispCustom.removeAttribute('aria-invalid');
-					this.setWispFeedback('Custom URL changed. Test it or save to apply live.');
+					this.setRelayFeedback('Custom URL changed. Test it or save to apply live.');
 				},
 				{ signal },
 			);
@@ -84,10 +84,10 @@ export function defineConnectionSettings(): void {
 
 		private async hydrate(signal: AbortSignal): Promise<void> {
 			try {
-				const [engine, savedWisp, savedCustom, savedTransport] = await Promise.all([
+				const [engine, savedRelay, savedCustom, savedTransport] = await Promise.all([
 					defaultStore.getVal(SettingsVals.proxy.searchEngine),
 					defaultStore.getVal(SettingsVals.proxy.wispServer),
-					defaultStore.getVal('customWispUrl'),
+					defaultStore.getVal('customRelayUrl'),
 					defaultStore.getVal(SettingsVals.proxy.transport.key),
 				]);
 				if (signal.aborted || !this.isConnected) return;
@@ -96,11 +96,11 @@ export function defineConnectionSettings(): void {
 				if (engineSelect) engineSelect.value = engine === 'bing' ? 'bing' : 'ddg';
 
 				const wispSelect = this.q<HTMLSelectElement>('[data-wisp-select]');
-				const resolvedWisp: WispChoice =
-					savedWisp === 'default' || savedWisp === 'generated' || savedWisp === 'custom'
-						? savedWisp
-						: (preferredWispServer(null) as WispChoice);
-				if (wispSelect) wispSelect.value = resolvedWisp;
+				const resolvedRelay: RelayChoice =
+					savedRelay === 'default' || savedRelay === 'generated' || savedRelay === 'custom'
+						? savedRelay
+						: (preferredRelayServer(null) as RelayChoice);
+				if (wispSelect) wispSelect.value = resolvedRelay;
 
 				const wispCustom = this.q<HTMLInputElement>('[data-wisp-custom]');
 				if (wispCustom) wispCustom.value = savedCustom ?? '';
@@ -112,7 +112,7 @@ export function defineConnectionSettings(): void {
 				}
 				this.updateSummary(
 					engineSelect?.value ?? 'ddg',
-					resolvedWisp,
+					resolvedRelay,
 					savedCustom ?? '',
 					transportSelect?.value === 'epoxy' ? 'epoxy' : 'libcurl',
 				);
@@ -141,7 +141,7 @@ export function defineConnectionSettings(): void {
 			el.dataset.state = kind;
 		}
 
-		private setWispFeedback(message: string, kind: 'info' | 'success' | 'error' = 'info'): void {
+		private setRelayFeedback(message: string, kind: 'info' | 'success' | 'error' = 'info'): void {
 			const el = this.q<HTMLElement>('[data-wisp-feedback]');
 			if (!el) return;
 			el.textContent = message;
@@ -164,7 +164,7 @@ export function defineConnectionSettings(): void {
 
 		private updateSummary(
 			engine: string,
-			wispChoice: WispChoice,
+			wispChoice: RelayChoice,
 			customUrl: string,
 			transport: TransportChoice,
 		): void {
@@ -195,12 +195,12 @@ export function defineConnectionSettings(): void {
 			const input = this.q<HTMLInputElement>('[data-wisp-custom]');
 			if (!input) return null;
 			try {
-				const url = parseCustomWispUrl(input.value);
+				const url = parseCustomRelayUrl(input.value);
 				input.removeAttribute('aria-invalid');
 				return url;
 			} catch (error) {
 				input.setAttribute('aria-invalid', 'true');
-				this.setWispFeedback((error as Error).message, 'error');
+				this.setRelayFeedback((error as Error).message, 'error');
 				input.focus();
 				return null;
 			}
@@ -214,7 +214,7 @@ export function defineConnectionSettings(): void {
 			button.disabled = true;
 			try {
 				await Settings.proxy.searchEngine(engine);
-				const wisp = (this.q<HTMLSelectElement>('[data-wisp-select]')?.value ?? 'default') as WispChoice;
+				const wisp = (this.q<HTMLSelectElement>('[data-wisp-select]')?.value ?? 'default') as RelayChoice;
 				const custom = this.q<HTMLInputElement>('[data-wisp-custom]')?.value ?? '';
 				const transport =
 					this.q<HTMLSelectElement>('[data-transport-select]')?.value === 'epoxy' ? 'epoxy' : 'libcurl';
@@ -228,7 +228,7 @@ export function defineConnectionSettings(): void {
 			}
 		}
 
-		private async saveWispServer(): Promise<void> {
+		private async saveRelayServer(): Promise<void> {
 			const select = this.q<HTMLSelectElement>('[data-wisp-select]');
 			const customInput = this.q<HTMLInputElement>('[data-wisp-custom]');
 			const saveBtn = this.q<HTMLButtonElement>('[data-action="save-wisp"]');
@@ -237,7 +237,7 @@ export function defineConnectionSettings(): void {
 			this.cancelTest();
 			const choice = select.value;
 			if (choice !== 'default' && choice !== 'generated' && choice !== 'custom') {
-				this.setWispFeedback('Choose a Wisp server before saving.', 'error');
+				this.setRelayFeedback('Choose a Relay server before saving.', 'error');
 				return;
 			}
 			let customUrl: string | null = null;
@@ -251,28 +251,28 @@ export function defineConnectionSettings(): void {
 			if (customInput) customInput.disabled = true;
 			if (testBtn) testBtn.disabled = true;
 			try {
-				if (customUrl) await defaultStore.setVal('customWispUrl', customUrl);
+				if (customUrl) await defaultStore.setVal('customRelayUrl', customUrl);
 				await Settings.proxy.wisp(choice);
 				if (customUrl && customInput) customInput.value = customUrl;
 				const engine = this.q<HTMLSelectElement>('[data-search-select]')?.value ?? 'ddg';
 				const transport =
 					this.q<HTMLSelectElement>('[data-transport-select]')?.value === 'epoxy' ? 'epoxy' : 'libcurl';
 				this.updateSummary(engine, choice, customUrl ?? customInput?.value ?? '', transport);
-				this.setWispFeedback('Saved. Applying to the live browser connection…', 'info');
+				this.setRelayFeedback('Saved. Applying to the live browser connection…', 'info');
 				try {
 					const live = await applyLiveProxyConnection(window);
 					if (live.applied) {
-						this.setWispFeedback(`Saved and applied live (${live.wispUrl}).`, 'success');
+						this.setRelayFeedback(`Saved and applied live (${live.wispUrl}).`, 'success');
 						this.setBanner(`Live proxy switched to ${live.transportType} via ${live.wispUrl}.`, 'success');
 					} else {
-						this.setWispFeedback('Wisp server saved. It will be used when the proxy connects.', 'success');
-						this.setBanner('Wisp server selection saved.', 'success');
+						this.setRelayFeedback('Relay server saved. It will be used when the proxy connects.', 'success');
+						this.setBanner('Relay server selection saved.', 'success');
 					}
 				} catch {
-					this.setWispFeedback('Wisp server saved, but the live switch could not connect to that server.', 'error');
+					this.setRelayFeedback('Relay server saved, but the live switch could not connect to that server.', 'error');
 				}
 			} catch {
-				this.setWispFeedback('Could not save the Wisp server selection. Please try again.', 'error');
+				this.setRelayFeedback('Could not save the Relay server selection. Please try again.', 'error');
 			} finally {
 				saveBtn.disabled = false;
 				select.disabled = false;
@@ -281,13 +281,13 @@ export function defineConnectionSettings(): void {
 			}
 		}
 
-		private async runWispTest(): Promise<void> {
+		private async runRelayTest(): Promise<void> {
 			const select = this.q<HTMLSelectElement>('[data-wisp-select]');
 			const testBtn = this.q<HTMLButtonElement>('[data-action="test-wisp"]');
 			if (!select || !testBtn || testBtn.disabled) return;
 			const choice = select.value;
 			if (choice !== 'default' && choice !== 'generated' && choice !== 'custom') {
-				this.setWispFeedback('Select a Wisp server before testing it.', 'error');
+				this.setRelayFeedback('Select a Relay server before testing it.', 'error');
 				return;
 			}
 			const customUrl = choice === 'custom' ? this.validateCustomInput() : null;
@@ -299,11 +299,11 @@ export function defineConnectionSettings(): void {
 			testBtn.setAttribute('aria-busy', 'true');
 			testBtn.textContent = 'Testing…';
 			try {
-				const { latencyMs } = await testWispSelection(choice, customUrl, controller.signal, (msg) => {
-					if (!controller.signal.aborted) this.setWispFeedback(msg, 'info');
+				const { latencyMs } = await testRelaySelection(choice, customUrl, controller.signal, (msg) => {
+					if (!controller.signal.aborted) this.setRelayFeedback(msg, 'info');
 				});
 				if (!controller.signal.aborted) {
-					this.setWispFeedback(
+					this.setRelayFeedback(
 						`Connected successfully. WebSocket handshake: ${Math.round(latencyMs)} ms.`,
 						'success',
 					);
@@ -311,7 +311,7 @@ export function defineConnectionSettings(): void {
 			} catch (error) {
 				if (!controller.signal.aborted) {
 					const message = error instanceof Error ? error.message : 'Connection failed.';
-					this.setWispFeedback(
+					this.setRelayFeedback(
 						`${message} Check the URL and server availability. On HTTPS pages, use wss://.`,
 						'error',
 					);
@@ -331,7 +331,7 @@ export function defineConnectionSettings(): void {
 			try {
 				await Settings.proxy.transport(transport);
 				const engine = this.q<HTMLSelectElement>('[data-search-select]')?.value ?? 'ddg';
-				const wisp = (this.q<HTMLSelectElement>('[data-wisp-select]')?.value ?? 'default') as WispChoice;
+				const wisp = (this.q<HTMLSelectElement>('[data-wisp-select]')?.value ?? 'default') as RelayChoice;
 				const custom = this.q<HTMLInputElement>('[data-wisp-custom]')?.value ?? '';
 				this.updateSummary(engine, wisp, custom, transport);
 				this.setTransportFeedback('Saved. Applying to the live browser connection…', 'info');

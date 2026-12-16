@@ -124,7 +124,7 @@ function cancellableResponse(body = undefined, init = {}) {
 	};
 }
 
-test('default exports use the existing Wisp client, never native fetch', async () => {
+test('default exports use the existing Relay client, never native fetch', async () => {
 	const oldWindow = globalThis.window;
 	const oldFetch = globalThis.fetch;
 	const { win, calls } = fixture(async (_url, init) =>
@@ -352,10 +352,10 @@ test('waits for proxy-context-host-ready before checking window.client', async (
 	assert.equal(calls.length, 1);
 });
 
-test('missing window or missing Wisp client fails without any fallback', async () => {
+test('missing window or missing Relay client fails without any fallback', async () => {
 	for (const win of [undefined, fakeWindow(undefined), fakeWindow({ fetch: false })]) {
 		const api = createAIChatClient({ getWindow: () => win });
-		await assert.rejects(api.fetchAIModels(connection), safeError(/Wisp proxy client is unavailable/));
+		await assert.rejects(api.fetchAIModels(connection), safeError(/Relay proxy client is unavailable/));
 	}
 });
 
@@ -364,14 +364,14 @@ test('readiness has a deadline even if the readiness dependency never settles', 
 		readyTimeoutMs: 15,
 		waitForController: () => new Promise(() => {})
 	});
-	await assert.rejects(api.fetchAIModels(connection), safeError(/Wisp proxy timed out/));
+	await assert.rejects(api.fetchAIModels(connection), safeError(/Relay proxy timed out/));
 	assert.equal(calls.length, 0);
 });
 
 test('the actual readiness helper times out and does not start a late request', async () => {
 	const { api, win, calls } = fixture(undefined, { readyTimeoutMs: 15 });
 	win.controller = undefined;
-	await assert.rejects(api.fetchAIModels(connection), safeError(/Wisp proxy.*(?:timed out|did not become ready)/));
+	await assert.rejects(api.fetchAIModels(connection), safeError(/Relay proxy.*(?:timed out|did not become ready)/));
 	win.controller = {};
 	win.dispatchEvent(new Event('proxy-context-host-ready'));
 	await flush();
@@ -382,7 +382,7 @@ test('readiness failures cannot echo dependency error text', async () => {
 	const { api } = fixture(undefined, {
 		waitForController: async () => { throw new Error(privateText); }
 	});
-	await assert.rejects(api.fetchAIModels(connection), safeError(/Wisp proxy did not become ready/));
+	await assert.rejects(api.fetchAIModels(connection), safeError(/Relay proxy did not become ready/));
 });
 
 test('HTTP failures have actionable status-only errors, no body reads, and no retries', async () => {
@@ -432,7 +432,7 @@ test('network failures and transport redirect rejections are sanitized and never
 		privateText, { message: privateText }
 	]) {
 		const { api, calls } = fixture(async () => { throw error; });
-		await assert.rejects(api.fetchAIModels(connection), safeError(/could not be completed through Wisp/));
+		await assert.rejects(api.fetchAIModels(connection), safeError(/could not be completed through Relay/));
 		assert.equal(calls.length, 1);
 	}
 });
@@ -568,7 +568,7 @@ test('aborting pending readiness rejects promptly and late readiness cannot star
 	assert.equal(calls.length, 0);
 });
 
-test('aborting pending fetch rejects stale work and cancels a late response without closing Wisp', async () => {
+test('aborting pending fetch rejects stale work and cancels a late response without closing Relay', async () => {
 	const fetch = deferred();
 	const abort = new AbortController();
 	const { api, calls, closed } = fixture(() => fetch.promise);
@@ -636,7 +636,7 @@ test('stream errors and failures of best-effort cancellation never leak raw erro
 			cancel() { throw new Error(privateText); }
 		}));
 		const { api } = fixture(async () => response);
-		await assert.rejects(api.fetchAIModels(connection), safeError(/could not be completed through Wisp/));
+		await assert.rejects(api.fetchAIModels(connection), safeError(/could not be completed through Relay/));
 	}
 	const badCancel = new Response(new ReadableStream({
 		cancel() { return Promise.reject(new Error(privateText)); }
@@ -726,7 +726,7 @@ test('turn payload includes tools and tool_choice only when tools are provided',
 	assert.equal('tool_choice' in nullBody, false);
 });
 
-test('default requestAIChatTurn export parses tool calls through the Wisp client', async () => {
+test('default requestAIChatTurn export parses tool calls through the Relay client', async () => {
 	const oldWindow = globalThis.window;
 	const { win, calls } = fixture(async () =>
 		chatTurnResponse('Checking…', [

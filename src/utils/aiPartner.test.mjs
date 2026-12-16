@@ -28,7 +28,7 @@ test("AI chat advertises the partnership with a browser-routed link and private 
     assert.match(markup, /href=\{partnerBrowserUrl\(lang\)\}[\s\S]*?data-partner-link/);
     assert.doesNotMatch(markup, /href=\{partnerBrowserUrl\(lang\)\}[\s\S]*?target="_blank"/);
     assert.match(markup, /data-api-key type="password"/);
-    assert.match(markup, /Only use providers and Wisp servers you trust/);
+    assert.match(markup, /Only use providers and Relay servers you trust/);
     assert.match(markup, /does not save chats; providers may retain requests/);
 });
 

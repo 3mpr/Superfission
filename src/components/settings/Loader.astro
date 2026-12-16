@@ -4,7 +4,7 @@
     import { staticAssetLocation } from "@utils/staticAssetLocation";
     import { defaultStore } from "@utils/storage";
     import { Settings } from "@utils/settings";
-    import { SettingsVals, resolveWispServer } from "@utils/values";
+    import { SettingsVals, resolveRelayServer } from "@utils/values";
     import { installProxyUserAgent } from "@utils/proxyUserAgent";
     import { log } from "@utils/index";
     import { Marketplace } from "@utils/marketplace";
@@ -35,7 +35,7 @@
             defaultStore.getVal(SettingsVals.proxy.transport.key),
         ]).then(async ([server, transportType]) => {
             const [wispUrl, { default: Transport }] = await Promise.all([
-                resolveWispServer(server),
+                resolveRelayServer(server),
                 transportType === 'epoxy'
                     ? import("@mercuryworkshop/epoxy-transport")
                     : import("@mercuryworkshop/libcurl-transport"),

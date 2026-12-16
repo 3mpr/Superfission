@@ -895,7 +895,7 @@ export function defineBrowserWorkspace(): void {
                         return;
                     }
                     if (data.type === "superfission-connection-updated") {
-                        // Embedded settings/pr saved Wisp server or transport:
+                        // Embedded settings/pr saved Relay server or transport:
                         // hot-swap the live proxy transport without reloading.
                         void import("./liveConnection")
                             .then((mod) => mod.applyLiveProxyConnection(window))
@@ -3847,7 +3847,7 @@ export function defineBrowserWorkspace(): void {
         private async refreshFeeds(): Promise<void> {
             const client = (window as unknown as { client?: { fetch?: (url: string) => Promise<Response> } }).client;
             if (!client || typeof client.fetch !== "function") {
-                this.status("Open a proxied tab first: feeds load through the Wisp connection.");
+                this.status("Open a proxied tab first: feeds load through the Relay connection.");
                 return;
             }
             let updated = 0;
@@ -4595,7 +4595,7 @@ export function defineBrowserWorkspace(): void {
 
         private async runtime(): Promise<Controller> {
             // Cold start: the Loader may legitimately take up to ~30s probing
-            // Wisp endpoints before the controller exists; don't fail typed
+            // Relay endpoints before the controller exists; don't fail typed
             // navigations during that window at the warm-path 10s budget.
             const controllerWaitMs = typeof performance !== "undefined" && performance.now() < 30_000 ? 30_000 : 10_000;
             const controller = await waitForProxyController(window, controllerWaitMs) as Controller;
@@ -5372,7 +5372,7 @@ export function defineBrowserWorkspace(): void {
                 }
             }
             // Connection settings also lives in a dedicated native panel so
-            // Wisp/transport changes apply live inside the browser without an
+            // Relay/transport changes apply live inside the browser without an
             // iframe reload or outer app chrome.
             if (routeKey === "settings/pr" && mayReuseExisting) {
                 const existingConnTab = this.tabs.find((tab) => tab.panel && tab.panelKind === "connection");
@@ -5458,7 +5458,7 @@ export function defineBrowserWorkspace(): void {
                 // No AI source available: fall through to the embedded page.
             }
             // Connection settings gets a dedicated native panel inside the
-            // browser workspace so Wisp/transport settings live directly inside
+            // browser workspace so Relay/transport settings live directly inside
             // Superfission and apply immediately to the live proxy controller.
             if (routeKey === "settings/pr") {
                 if (target.panel && target.panelKind !== "connection") {
@@ -9677,8 +9677,8 @@ export function defineBrowserWorkspace(): void {
                 if (hostEl) hostEl.textContent = host;
                 if (descEl) {
                     descEl.textContent = secure
-                        ? "HTTPS page proxied through your Superfission Wisp connection."
-                        : "HTTP page proxied through your Superfission Wisp connection.";
+                        ? "HTTPS page proxied through your Superfission Relay connection."
+                        : "HTTP page proxied through your Superfission Relay connection.";
                 }
             } else {
                 if (hostEl) hostEl.textContent = "Superfission";

@@ -395,7 +395,7 @@ test('invalid model or messages reject before any fetch', async () => {
 	assert.equal(calls.length, 0);
 });
 
-test('module-level stream wrappers route through the default Wisp client', async () => {
+test('module-level stream wrappers route through the default Relay client', async () => {
 	const oldWindow = globalThis.window;
 	const sseText =
 		ssePayload(contentChunk('Wrapped ')) +

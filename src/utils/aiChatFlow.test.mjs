@@ -9,7 +9,7 @@ const settle = async () => {
     for (let index = 0; index < 150; index++) await Promise.resolve();
 };
 
-test("AI chat UI discovers models and sends a conversation through the real Wisp-only helper", async () => {
+test("AI chat UI discovers models and sends a conversation through the real Relay-only helper", async () => {
     const source = await readFile(new URL("../components/AIChat.astro", import.meta.url), "utf8");
     const markup = source.split("<script>")[0].replace(/^---[\s\S]*?---/, "");
     const dom = new JSDOM(markup, {
@@ -26,7 +26,7 @@ test("AI chat UI discovers models and sends a conversation through the real Wisp
             requests.push({ url: String(url), init });
             return Response.json(String(url).endsWith("/models")
                 ? { data: [{ id: "test-chat-model" }] }
-                : { choices: [{ message: { content: "A reply received through Wisp." } }] });
+                : { choices: [{ message: { content: "A reply received through Relay." } }] });
         }
     };
     const context = dom.getInternalVMContext();
@@ -95,10 +95,10 @@ test("AI chat UI discovers models and sends a conversation through the real Wisp
         assert.equal(payload.stream, true);
         assert.deepEqual(payload.messages, [
             { role: "user", content: "First message" },
-            { role: "assistant", content: "A reply received through Wisp." },
+            { role: "assistant", content: "A reply received through Relay." },
             { role: "user", content: "A follow-up" }
         ]);
-        assert.match(field("[data-thread]").textContent, /A reply received through Wisp/);
+        assert.match(field("[data-thread]").textContent, /A reply received through Relay/);
         assert.equal(directFetches, 0);
         assert.equal(window.localStorage.length, 0);
         assert.equal(window.sessionStorage.length, 0);

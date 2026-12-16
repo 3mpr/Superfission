@@ -90,15 +90,15 @@ const ERRORS = {
 	messages:
 		'Use 1–100 non-empty user or assistant messages, or valid tool messages, with at most 100,000 characters per message and 500,000 characters total.',
 	proxyUnavailable:
-		'The Wisp proxy client is unavailable. Check your proxy settings and reload.',
+		'The Relay proxy client is unavailable. Check your proxy settings and reload.',
 	proxyReady:
-		'The Wisp proxy did not become ready. Check your proxy settings and reload.',
+		'The Relay proxy did not become ready. Check your proxy settings and reload.',
 	readyTimeout:
-		'The Wisp proxy timed out while starting. Check your proxy settings and reload.',
+		'The Relay proxy timed out while starting. Check your proxy settings and reload.',
 	requestTimeout:
-		'The AI request timed out. Check your provider and Wisp connection before trying again.',
+		'The AI request timed out. Check your provider and Relay connection before trying again.',
 	network:
-		'The AI request could not be completed through Wisp. Check your API base URL, provider, and proxy connection.',
+		'The AI request could not be completed through Relay. Check your API base URL, provider, and proxy connection.',
 	redirect:
 		'The AI provider returned a redirect. Use its final HTTPS API base URL; credentials were not forwarded to a redirect.',
 	invalidResponse:

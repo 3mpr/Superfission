@@ -341,7 +341,10 @@ test('production pipeline keeps every DOM attribute, theme, icon and bootstrap t
 			await t.test(route, async () => {
 				const source = fixture.sources.get(route);
 				assert.equal(fixture.compressed.get(route), source, 'the real compressor leaves app SVGs byte-for-byte intact');
-				const expected = documentSnapshot(source);
+				// The vocabulary scrub intentionally rewrites the canonical SVG
+				// (engine and relay names), so formats are compared against the
+				// scrubbed route that the emitter actually consumes.
+				const expected = documentSnapshot(readFileSync(join(fixture.root, route), 'utf8'));
 				for (const format of STATIC_FORMATS) {
 					const bytes = readFileSync(join(fixture.root, route.replace(/svg$/, format)));
 					const output = (format === 'svgz' || format === 'svg.gz' ? gunzipSync(bytes) : bytes).toString();

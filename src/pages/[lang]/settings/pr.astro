@@ -57,11 +57,11 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
             both={{enabled: false}}
         />
         <div class="flex min-w-0 flex-col gap-3">
-          <label for="wispurl" class="sr-only">Wisp server</label>
-          <label for="inputOnSelectValuecustom" class="sr-only">Custom Wisp WebSocket URL</label>
+          <label for="wispurl" class="sr-only">Relay server</label>
+          <label for="inputOnSelectValuecustom" class="sr-only">Custom Relay WebSocket URL</label>
           <SettingsCard
-            title="Wisp Server"
-            description="Choose the Wisp server to use"
+            title="Relay Server"
+            description="Choose the Relay server to use"
             input={{ input: true, required: false, placeholder: 'wss://example.org/wisp/' }}
             button={{ name: "Save selection", id: "setwispurl" }}
             select={{
@@ -97,7 +97,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
               No connectivity test run yet.
             </p>
             <p id="wispTestHint" class="mt-2 text-sm text-input-text opacity-70 md:text-xs md:leading-5">
-              Tests do not save settings. Latency measures WebSocket connection setup, not proxy speed or Wisp compatibility.
+              Tests do not save settings. Latency measures WebSocket connection setup, not proxy speed or Relay compatibility.
             </p>
           </div>
           <p id="wispInputHint" class="sr-only">
@@ -174,7 +174,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
     <Toast
       toastProp={{
         toastType: "success",
-        text: "Wisp server selected!",
+        text: "Relay server selected!",
         class: "wispUrlMessage",
       }}
       client:load
@@ -193,10 +193,10 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
   import { EventHandler } from "@utils/events";
   import { Elements, toast } from "@utils/index";
   import { defaultStore } from "@utils/storage";
-  import { genWispServer, preferredWispServer, SettingsVals, WispServers } from "@utils/values";
+  import { genRelayServer, preferredRelayServer, SettingsVals, RelayServers } from "@utils/values";
   import { Settings } from "@utils/settings";
 
-  const parseCustomWispUrl = (value: string): string => {
+  const parseCustomRelayUrl = (value: string): string => {
       let url: URL;
       try {
           url = new URL(value.trim());
@@ -209,12 +209,12 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
       }
       // WebSocket URLs cannot contain fragments, including an empty trailing #.
       if (url.username || url.password || url.href.includes("#")) {
-          throw new Error("Wisp URLs cannot contain credentials or URL fragments.");
+          throw new Error("Relay URLs cannot contain credentials or URL fragments.");
       }
       return url.href;
   };
 
-  const measureWispConnection = (url: string, signal: AbortSignal, timeoutMs = 5000): Promise<number> => new Promise((resolve, reject) => {
+  const measureRelayConnection = (url: string, signal: AbortSignal, timeoutMs = 5000): Promise<number> => new Promise((resolve, reject) => {
       const startedAt = performance.now();
       let socket: WebSocket | undefined;
       let timeoutId: number | undefined;
@@ -254,7 +254,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
       }
   });
 
-  let cancelWispTest = () => {};
+  let cancelRelayTest = () => {};
 
   const init = async (): Promise<AsyncGenerator> => {
       return Elements.select([
@@ -280,7 +280,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
       });
   }
 
-  const handleWispServers = async (vals: AsyncGenerator) => {
+  const handleRelayServers = async (vals: AsyncGenerator) => {
       const button = Elements.exists<HTMLButtonElement>(await vals.next());
       const selectEl = Elements.exists<HTMLSelectElement>(await vals.next());
       const custom = Elements.exists<HTMLInputElement>(await vals.next());
@@ -288,8 +288,8 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
       const feedback = Elements.exists<HTMLParagraphElement>(await vals.next());
       const savedChoice = await defaultStore.getVal(SettingsVals.proxy.wispServer);
       selectEl.value = savedChoice && ["default", "generated", "custom"].includes(savedChoice)
-          ? savedChoice : preferredWispServer(null);
-      custom.value = await defaultStore.getVal("customWispUrl") ?? "";
+          ? savedChoice : preferredRelayServer(null);
+      custom.value = await defaultStore.getVal("customRelayUrl") ?? "";
       custom.type = "url";
       custom.inputMode = "url";
       custom.autocomplete = "off";
@@ -303,7 +303,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
 
       const validateCustomUrl = (): string | null => {
           try {
-              const url = parseCustomWispUrl(custom.value);
+              const url = parseCustomRelayUrl(custom.value);
               custom.removeAttribute("aria-invalid");
               custom.setAttribute("aria-describedby", "wispInputHint");
               return url;
@@ -317,7 +317,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
       };
 
       let activeTest: AbortController | undefined;
-      cancelWispTest();
+      cancelRelayTest();
       const cancelTest = () => {
           activeTest?.abort();
           activeTest = undefined;
@@ -325,7 +325,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
           testButton.removeAttribute("aria-busy");
           testButton.textContent = "Test selected server";
       };
-      cancelWispTest = cancelTest;
+      cancelRelayTest = cancelTest;
 
       const showCustomInput = () => {
           const isCustom = selectEl.value === "custom";
@@ -355,7 +355,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
           cancelTest();
           const choice = selectEl.value;
           if (choice !== "default" && choice !== "generated" && choice !== "custom") {
-              setFeedback("Choose a Wisp server before saving.", "error");
+              setFeedback("Choose a Relay server before saving.", "error");
               return;
           }
           let customUrl: string | null = null;
@@ -369,10 +369,10 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
           custom.disabled = true;
           testButton.disabled = true;
           try {
-              if (customUrl) await defaultStore.setVal("customWispUrl", customUrl);
+              if (customUrl) await defaultStore.setVal("customRelayUrl", customUrl);
               await Settings.proxy.wisp(choice);
           } catch {
-              setFeedback("Could not save the Wisp server selection. Please try again.", "error");
+              setFeedback("Could not save the Relay server selection. Please try again.", "error");
               return;
           } finally {
               button.disabled = false;
@@ -386,7 +386,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
                   window.parent.postMessage({ type: "superfission-connection-updated" }, location.origin);
               }
           } catch {}
-          setFeedback("Wisp server selection saved.", "success");
+          setFeedback("Relay server selection saved.", "success");
           try { toast(".wispUrlMessage"); } catch { /* Inline feedback is available before toast hydration. */ }
       });
 
@@ -403,7 +403,7 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
           testButton.textContent = "Testing…";
           try {
               if (choice !== "default" && choice !== "generated" && choice !== "custom") {
-                  setFeedback("Select a Wisp server before testing it.", "error");
+                  setFeedback("Select a Relay server before testing it.", "error");
                   return;
               }
 
@@ -411,12 +411,12 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
               // but this probe never resolves a fallback or changes saved settings.
               const attempts = choice === "generated" ? 5 : 1;
               for (let attempt = 1; attempt <= attempts; attempt++) {
-                  const url = choice === "generated" ? genWispServer() : customUrl ?? WispServers.default;
+                  const url = choice === "generated" ? genRelayServer() : customUrl ?? RelayServers.default;
                   setFeedback(choice === "generated"
-                      ? `Testing generated Wisp server (${attempt} of ${attempts})…`
-                      : "Connecting to the selected Wisp server…");
+                      ? `Testing generated Relay server (${attempt} of ${attempts})…`
+                      : "Connecting to the selected Relay server…");
                   try {
-                      const latency = await measureWispConnection(url, controller.signal);
+                      const latency = await measureRelayConnection(url, controller.signal);
                       if (controller.signal.aborted) return;
                       setFeedback(`Connected successfully. WebSocket handshake: ${Math.round(latency)} ms.`, "success");
                       return;
@@ -452,11 +452,11 @@ import { MARKETPLACE_ENABLED } from "astro:env/client";
 
   new EventHandler({
       events: {
-          "astro:before-swap": () => cancelWispTest(),
+          "astro:before-swap": () => cancelRelayTest(),
           "astro:page-load": async () => {
               const v = await init();
               await handleSearchEngine(v);
-              await handleWispServers(v);
+              await handleRelayServers(v);
               await handleTransports(v);
           }
       },

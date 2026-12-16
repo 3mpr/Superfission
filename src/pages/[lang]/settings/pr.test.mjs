@@ -50,7 +50,7 @@ class Element {
 }
 
 function browser({ savedChoice = 'default', savedUrl = 'wss://saved.example/wisp/', failWriteFor, constructorFails = false } = {}) {
-	const values = new Map([['wispServer', savedChoice], ['customWispUrl', savedUrl]]);
+	const values = new Map([['wispServer', savedChoice], ['customRelayUrl', savedUrl]]);
 	const writes = [];
 	const toasts = [];
 	const sockets = [];
@@ -96,9 +96,9 @@ function browser({ savedChoice = 'default', savedUrl = 'wss://saved.example/wisp
 		defaultStore: store,
 		Settings: { proxy: { wisp: choice => store.setVal('wispServer', choice) } },
 		SettingsVals: { proxy: { wispServer: 'wispServer' } },
-		WispServers: { default: 'wss://wisp.freewisp.org/' },
-		genWispServer: () => `wss://generated-${++generated}.example/wisp/`,
-		preferredWispServer: saved => saved || 'default',
+		RelayServers: { default: 'wss://wisp.freewisp.org/' },
+		genRelayServer: () => `wss://generated-${++generated}.example/wisp/`,
+		preferredRelayServer: saved => saved || 'default',
 		toast: name => toasts.push(name),
 		Elements: {
 			exists: result => {
@@ -114,7 +114,7 @@ function browser({ savedChoice = 'default', savedUrl = 'wss://saved.example/wisp
 			bind() {}
 		}
 	});
-	vm.runInContext(`${script}\nglobalThis.api = { parseCustomWispUrl, measureWispConnection, handleWispServers };`, context);
+	vm.runInContext(`${script}\nglobalThis.api = { parseCustomRelayUrl, measureRelayConnection, handleRelayServers };`, context);
 	const elements = {
 		save: new Element(),
 		select: new Element(),
@@ -126,23 +126,23 @@ function browser({ savedChoice = 'default', savedUrl = 'wss://saved.example/wisp
 		...context.api, elements, values, writes, toasts, sockets, timers, events,
 		setNow: value => { now = value; },
 		fireTimeouts: () => { for (const callback of [...timers.values()]) callback(); },
-		init: () => context.api.handleWispServers((async function* () { yield* Object.values(elements); })())
+		init: () => context.api.handleRelayServers((async function* () { yield* Object.values(elements); })())
 	};
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 test('custom URLs accept and normalize ws/wss, ports, paths and queries', () => {
-	const { parseCustomWispUrl } = browser();
-	assert.equal(parseCustomWispUrl('  WSS://EXAMPLE.org/wisp/?token=abc  '), 'wss://example.org/wisp/?token=abc');
-	assert.equal(parseCustomWispUrl('ws://localhost:8080/wisp/'), 'ws://localhost:8080/wisp/');
-	assert.equal(parseCustomWispUrl('ws://[::1]:8080/wisp/'), 'ws://[::1]:8080/wisp/');
-	assert.equal(parseCustomWispUrl('wss://example.org'), 'wss://example.org/');
+	const { parseCustomRelayUrl } = browser();
+	assert.equal(parseCustomRelayUrl('  WSS://EXAMPLE.org/wisp/?token=abc  '), 'wss://example.org/wisp/?token=abc');
+	assert.equal(parseCustomRelayUrl('ws://localhost:8080/wisp/'), 'ws://localhost:8080/wisp/');
+	assert.equal(parseCustomRelayUrl('ws://[::1]:8080/wisp/'), 'ws://[::1]:8080/wisp/');
+	assert.equal(parseCustomRelayUrl('wss://example.org'), 'wss://example.org/');
 });
 
 for (const invalid of ['', 'example.org', '//example.org/wisp/', '/wisp/', 'ws:example.org', 'https://example.org/wisp/', 'http://example.org', 'ftp://example.org', 'javascript:alert(1)', 'wss://', 'wss://bad host/wisp/', 'ws://example.org:65536/', 'wss://example.org:abc/', 'wss://user:secret@example.org/', 'wss://example.org/#fragment', 'wss://example.org/#']) {
-	test(`rejects invalid custom Wisp URL ${JSON.stringify(invalid)}`, () => {
-		assert.throws(() => browser().parseCustomWispUrl(invalid));
+	test(`rejects invalid custom Relay URL ${JSON.stringify(invalid)}`, () => {
+		assert.throws(() => browser().parseCustomRelayUrl(invalid));
 	});
 }
 
@@ -191,7 +191,7 @@ test('invalid custom input never saves either setting and exposes accessible fee
 	assert.deepEqual(h.writes, []);
 	assert.deepEqual(h.toasts, []);
 	assert.equal(h.values.get('wispServer'), 'default');
-	assert.equal(h.values.get('customWispUrl'), 'wss://saved.example/wisp/');
+	assert.equal(h.values.get('customRelayUrl'), 'wss://saved.example/wisp/');
 	assert.equal(h.elements.custom.getAttribute('aria-invalid'), 'true');
 	assert.match(h.elements.custom.getAttribute('aria-describedby'), /wispFeedback/);
 	assert.equal(h.elements.custom.focused, true);
@@ -207,7 +207,7 @@ test('valid custom settings save the normalized URL before selecting custom', as
 	await h.init();
 	h.elements.custom.value = ' WSS://EXAMPLE.org/wisp/ ';
 	await h.elements.save.dispatch('click');
-	assert.deepEqual(h.writes, [['customWispUrl', 'wss://example.org/wisp/'], ['wispServer', 'custom']]);
+	assert.deepEqual(h.writes, [['customRelayUrl', 'wss://example.org/wisp/'], ['wispServer', 'custom']]);
 	assert.deepEqual(h.toasts, ['.wispUrlMessage']);
 	assert.equal(h.elements.feedback.dataset.state, 'success');
 	assert.equal(h.elements.custom.value, 'wss://example.org/wisp/');
@@ -224,11 +224,11 @@ test('saving non-custom selections keeps the previous custom URL', async () => {
 	await h.elements.select.dispatch('change');
 	await h.elements.save.dispatch('click');
 	assert.deepEqual(h.writes, [['wispServer', 'generated']]);
-	assert.equal(h.values.get('customWispUrl'), 'wss://saved.example/wisp/');
+	assert.equal(h.values.get('customRelayUrl'), 'wss://saved.example/wisp/');
 });
 
 test('failed custom URL persistence never commits the new selection or shows success', async () => {
-	const h = browser({ failWriteFor: 'customWispUrl' });
+	const h = browser({ failWriteFor: 'customRelayUrl' });
 	await h.init();
 	h.elements.select.value = 'custom';
 	await h.elements.select.dispatch('change');
@@ -282,7 +282,7 @@ test('custom tests use the unsaved input rather than overwriting the saved URL',
 	assert.equal(h.sockets[0].url, 'wss://draft.example/wisp/');
 	await h.sockets[0].dispatch('open');
 	await testing;
-	assert.equal(h.values.get('customWispUrl'), 'wss://saved.example/wisp/');
+	assert.equal(h.values.get('customRelayUrl'), 'wss://saved.example/wisp/');
 	assert.deepEqual(h.writes, []);
 });
 
@@ -398,7 +398,7 @@ test('an already-aborted probe never opens a connection', async () => {
 	const h = browser();
 	const controller = new AbortController();
 	controller.abort();
-	await assert.rejects(h.measureWispConnection('wss://example.org/', controller.signal), /cancelled/);
+	await assert.rejects(h.measureRelayConnection('wss://example.org/', controller.signal), /cancelled/);
 	assert.equal(h.sockets.length, 0);
 	assert.equal(h.timers.size, 0);
 });

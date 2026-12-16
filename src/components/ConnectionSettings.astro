@@ -20,7 +20,7 @@ const { lang = "en_US" } = Astro.props;
         <div class="sf-panel conn-grid">
             <dl class="conn-summary" aria-label="Connection summary">
                 <div>
-                    <dt>Wisp server</dt>
+                    <dt>Relay server</dt>
                     <dd data-summary-wisp>Default</dd>
                 </div>
                 <div>
@@ -37,7 +37,7 @@ const { lang = "en_US" } = Astro.props;
                 <div>
                     <h2 id="conn-wisp-title">
                         <Icon name="ph:hard-drives" size={20} aria-hidden="true" />
-                        <label for="sf-conn-wisp-select">Wisp server</label>
+                        <label for="sf-conn-wisp-select">Relay server</label>
                     </h2>
                     <p id="conn-wisp-help">Choose a relay for browsing and AI requests. Select Custom to enter a URL.</p>
                     <p id="conn-test-hint">Tests measure WebSocket setup time without saving changes.</p>
@@ -49,7 +49,7 @@ const { lang = "en_US" } = Astro.props;
                         <option value="custom">Custom</option>
                     </select>
                     <div class="conn-field" data-wisp-custom-wrap hidden>
-                        <label for="sf-conn-wisp-custom">Custom Wisp WebSocket URL</label>
+                        <label for="sf-conn-wisp-custom">Custom Relay WebSocket URL</label>
                         <input
                             class="sf-input"
                             id="sf-conn-wisp-custom"
@@ -80,7 +80,7 @@ const { lang = "en_US" } = Astro.props;
                         <Icon name="ph:arrows-left-right" size={20} aria-hidden="true" />
                         <label for="sf-conn-transport-select">Transport</label>
                     </h2>
-                    <p id="conn-transport-help">Choose how the proxy connects to your Wisp server.</p>
+                    <p id="conn-transport-help">Choose how the proxy connects to your Relay server.</p>
                 </div>
                 <div class="conn-controls">
                     <div class="conn-actions">

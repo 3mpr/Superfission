@@ -50,7 +50,7 @@ function harness(selection = 'libcurl') {
         SW: class { constructor() { calls.push('worker'); } getSWInfo() { return worker.promise; } },
         defaultStore: { getVal: async key => { calls.push(`read ${key}`); return key === 'transport' ? selection : 'generated'; } },
         SettingsVals: { proxy: { wispServer: 'wisp', transport: { key: 'transport' } } },
-        resolveWispServer: key => { calls.push(`endpoint ${key}`); return endpoint.promise; },
+        resolveRelayServer: key => { calls.push(`endpoint ${key}`); return endpoint.promise; },
         loadTransport: type => { calls.push(`import ${type}`); return module.promise; },
         // Identity stub: startup must still import only the selected
         // transport; the fallback endpoint is created lazily on failure.

@@ -5,7 +5,7 @@
 // per page load, so a whole challenge flow does not accumulate against
 // it. A single challenge fetch can still legitimately exceed 25s: the
 // /cdn-cgi/challenge-platform/ orchestrate script is fetched through
-// the Wisp relay, and a TLS/connect failure inside a transport is
+// the Relay relay, and a TLS/connect failure inside a transport is
 // retried once on the other transport (see transportFallback.ts) before
 // the response arrives. Extending only challenge-platform paths (and
 // the Turnstile host) keeps that slow path from being cut off while
