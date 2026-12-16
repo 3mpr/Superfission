@@ -7,6 +7,7 @@ import { SEO } from "astro-seo";
 import { SEO as SEOC } from "astro:env/client";
 import Analytics from "@components/Analytics.astro";
 import AdBlockNotice from "@components/AdBlockNotice.astro";
+import HtmlGuard from "@components/HtmlGuard.astro";
 import { getLangFromUrl } from "../i18n/utils";
 import "../styles/tailwind.css";
 interface Props {
@@ -369,5 +370,6 @@ const lang = getLangFromUrl(Astro.url);
       }
     </style>
     <AdBlockNotice />
+    <HtmlGuard />
 </body>
 </html>
