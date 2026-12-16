@@ -140,13 +140,13 @@ test("in-browser connection settings hydrate, validate, test, and hot-swap live 
         assert.equal(app.state.liveApplies[0].wispUrl, "wss://custom.example/wisp/");
         assert.match(app.q("[data-wisp-feedback]").textContent, /applied live/);
 
-        // Switch transport to Epoxy -> persists and hot-swaps live transport.
+        // Switch transport to the compatibility option -> persists and hot-swaps live transport.
         app.q("[data-transport-select]").value = "epoxy";
         app.q('[data-action="save-transport"]').click();
         await settle();
         assert.equal(app.state.liveApplies.length, 2);
         assert.equal(app.state.liveApplies[1].transportType, "epoxy");
-        assert.equal(app.q("[data-summary-transport]").textContent, "Epoxy");
+        assert.equal(app.q("[data-summary-transport]").textContent, "Compatibility");
 
         // Quick-navigation chip emits sf:open-internal for Appearance.
         app.q('[data-action="open-internal"][data-sf="settings"]').click();

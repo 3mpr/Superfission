@@ -25,7 +25,7 @@ const { lang = "en_US" } = Astro.props;
                 </div>
                 <div>
                     <dt>Transport</dt>
-                    <dd data-summary-transport>Libcurl</dd>
+                    <dd data-summary-transport>Standard</dd>
                 </div>
                 <div>
                     <dt>Search engine</dt>
@@ -85,8 +85,8 @@ const { lang = "en_US" } = Astro.props;
                 <div class="conn-controls">
                     <div class="conn-actions">
                         <select class="sf-input" id="sf-conn-transport-select" data-transport-select aria-describedby="conn-transport-help conn-transport-feedback">
-                            <option value="libcurl">Libcurl</option>
-                            <option value="epoxy">Epoxy</option>
+                            <option value="libcurl">Standard</option>
+                            <option value="epoxy">Compatibility</option>
                         </select>
                         <button type="button" class="sf-btn conn-primary" data-action="save-transport">Save transport</button>
                     </div>

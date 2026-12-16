@@ -175,9 +175,9 @@ export function defineConnectionSettings(): void {
 			if (wispEl) {
 				if (wispChoice === 'custom') wispEl.textContent = customUrl || 'Custom (not set)';
 				else if (wispChoice === 'generated') wispEl.textContent = 'Generated (auto)';
-				else wispEl.textContent = `Default (${WispServers.default})`;
+				else wispEl.textContent = 'Default';
 			}
-			if (transportEl) transportEl.textContent = transport === 'epoxy' ? 'Epoxy' : 'Libcurl';
+			if (transportEl) transportEl.textContent = transport === 'epoxy' ? 'Compatibility' : 'Standard';
 		}
 
 		private cancelTest(): void {

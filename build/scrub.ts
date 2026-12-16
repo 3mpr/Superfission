@@ -15,7 +15,9 @@ import { scrubBuffer, scrubJavaScript, protectLiterals } from "./scrub-pure";
 // external endpoint nightwisp.me/.../wisp/, which a byte-scrub would break) and
 // `nebula` (legacy brand string kept intact for now; handled by font obfuscation).
 export const NEBULA_SCRUB_WORDS = [
+  "mercuryworkshop",
   "ultraviolet",
+  "rammerhead",
   "scramjet",
   "libcurl",
   "epoxy",
@@ -149,7 +151,12 @@ export async function nebulaScrub(
       const buf = Buffer.from(await readFile(file));
       if (/\.(?:m?js|cjs)$/i.test(file)) {
         const text = buf.toString("utf8");
-        const out = scrubJavaScript(text, vocabulary);
+        // JavaScript gets no display-label protection: engine names in
+        // strings, comments and error messages are exactly the fingerprints
+        // a client-side scanner looks for.
+        const out = scrubJavaScript(text, vocabulary, {
+          protectLiterals: false,
+        });
         const counter = Buffer.from(text, "utf8");
         replacements += scrubBuffer(counter, vocabulary);
         await writeFile(file, out);

@@ -109,24 +109,28 @@ const creditsGrid = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr
     </SettingsSection>
     <SettingsSection
       title="Tools & Projects"
-      subtitle="Superfission wouldn't be possible without these tools & projects"
+      subtitle="Superfission wouldn't be possible without the open-source proxy and transport projects it builds on. Full upstream credits live in the repository README."
     >
       <div class:list={[creditsGrid, "font-roboto"]}>
         <CreditsCard
-          image="/src/assets/credits/scramjet.webp"
-          name="Scramjet"
-          link="https://github.com/mercuryworkshop/scramjet"
-        />
+          name="Open-source proxy stack"
+          subtitle="Rewriter, controller and networking"
+        >
+          <svg slot="icon" viewBox="0 0 24 24" class="h-8 w-8 sm:h-10 sm:w-10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.9 4.9l2.8 2.8m8.6 8.6 2.8 2.8m0-14.2-2.8 2.8m-8.6 8.6-2.8 2.8" />
+          </svg>
+        </CreditsCard>
         <CreditsCard
-          image="/src/assets/credits/libcurl.png"
-          name="Libcurl.js"
-          link="https://github.com/ading2210/libcurl.js"
-        />
-        <CreditsCard
-          image="/src/assets/credits/mercury.png"
-          name="Epoxy TLS"
-          link="https://github.com/mercuryworkshop/epoxy-tls"
-        />
+          name="Transport layer"
+          subtitle="HTTP and TLS transports"
+        >
+          <svg slot="icon" viewBox="0 0 24 24" class="h-8 w-8 sm:h-10 sm:w-10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M4 12h16M12 4v16" />
+            <circle cx="7" cy="7" r="2" />
+            <circle cx="17" cy="17" r="2" />
+          </svg>
+        </CreditsCard>
       </div>
     </SettingsSection>
     <SettingsSection title="Contact">

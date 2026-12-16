@@ -218,7 +218,9 @@ for (const [name, chunks] of [
 		const lazy = await entry.load();
 		assert.equal(lazy.ready, true);
 		assert.equal(lazy.engine, vocabulary.scramjet);
-		assert.equal(lazy.label, 'Epoxy TLS', 'display labels still remain readable');
+		// JavaScript carries no display-label protection: engine names in
+		// strings are fingerprints, unlike HTML labels.
+		assert.equal(lazy.label, `${vocabulary.epoxy} TLS`, 'engine names in JavaScript are scrubbed');
 		const inventory = new Set(await filesIn(root));
 		for (const dependency of entry.dependencies) {
 			assert.ok(inventory.has(dependency), `preloaded chunk is absent: ${dependency}`);

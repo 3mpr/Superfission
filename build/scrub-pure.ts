@@ -137,6 +137,7 @@ export function protectLiterals(text: string): {
 export const scrubJavaScript = (
   source: string,
   vocabulary: Record<string, string>,
+  options: { protectLiterals?: boolean } = {},
 ): string => {
   const forbiddenWords = Object.keys(vocabulary);
   const embedded: EmbeddedBinary[] = [];
@@ -176,7 +177,12 @@ export const scrubJavaScript = (
   // Protect load-bearing external literals + user-facing display labels (see
   // NEBULA_PROTECTED_LITERALS) so the byte scrub leaves them intact. Swap each for a
   // word-free marker before the scrub and restore verbatim afterwards.
-  const { guarded, restore } = protectLiterals(protectedSource);
+  // Callers that scrub pure JavaScript disable this: there every engine name
+  // is a fingerprint, not a display label.
+  const { guarded, restore } =
+    options.protectLiterals === false
+      ? { guarded: protectedSource, restore: (text: string) => text }
+      : protectLiterals(protectedSource);
   const bytes = Buffer.from(guarded);
   scrubBuffer(bytes, vocabulary);
   let output = restore(bytes.toString('utf8'));
