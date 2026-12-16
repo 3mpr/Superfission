@@ -273,17 +273,24 @@ test("the always-visible ad banner sits in flow at the bottom of the new tab", (
     assert.doesNotMatch(narrow.slice(0, 200), /workspace-newtab-ad-footer/);
 });
 
-test("an anti-adblock notice is wired into every page layout", async () => {
+test("an anti-adblock gate is wired into every page layout without static hooks", async () => {
     const noticeSource = await readFile(new URL("../components/AdBlockNotice.astro", import.meta.url), "utf8");
+    const antiSource = await readFile(new URL("./antiAdblock.ts", import.meta.url), "utf8");
     const layoutSource = await readFile(new URL("../layouts/Layout.astro", import.meta.url), "utf8");
     assert.match(layoutSource, /import AdBlockNotice from "@components\/AdBlockNotice\.astro"/);
     assert.match(layoutSource, /<AdBlockNotice \/>/);
-    assert.match(noticeSource, /data-adblock-notice/);
-    assert.match(noticeSource, /data-adblock-retry/);
-    assert.match(noticeSource, /data-adblock-continue/);
     assert.match(noticeSource, /installAntiAdblock/);
-    assert.match(noticeSource, /role="alertdialog"/);
-    assert.match(noticeSource, /aria-modal="true"/);
+    // No static, filter-friendly gate markup is emitted with the page.
+    assert.doesNotMatch(noticeSource, /data-adblock-notice/);
+    assert.doesNotMatch(noticeSource, /role="alertdialog"/);
+    // The gate is random-named, closed-shadow and rebuilt when hidden.
+    assert.match(antiSource, /x-\$\{randomToken\(10\)\}/);
+    assert.match(antiSource, /attachShadow\(\{ mode \}\)/);
+    assert.match(antiSource, /mode: ShadowRootMode = 'closed'/);
+    assert.match(antiSource, /data-adblock-retry/);
+    assert.match(antiSource, /data-adblock-continue/);
+    assert.match(antiSource, /role="alertdialog"/);
+    assert.match(antiSource, /if \(gate && gate\.visible\(\)\) return;/);
 });
 
 test("the library and settings pages carry their own ad units in the proxy UI", () => {

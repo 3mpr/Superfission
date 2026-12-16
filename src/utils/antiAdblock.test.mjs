@@ -2,8 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 
-const { adFrameCollapsed, adUnitsBlocked, continuePrompt, CONTINUE_PROMPTS } =
-	await import('./antiAdblock.ts').catch(() => ({}));
+const {
+	adFrameCollapsed,
+	adUnitsBlocked,
+	continuePrompt,
+	CONTINUE_PROMPTS,
+	createAdblockGate,
+	gateMarkup,
+	hostVisible
+} = await import('./antiAdblock.ts').catch(() => ({}));
 
 function fixture() {
 	const { window } = new JSDOM(
@@ -70,6 +77,49 @@ test('continuing without ads takes three deliberate clicks', () => {
 	}
 	assert.deepEqual(clicks, [...CONTINUE_PROMPTS]);
 	assert.equal(clicks.length, 3, 'three prompts, then the bypass');
+});
+
+test('the gate lives in a closed shadow root on a random, hook-free host', () => {
+	const { window } = new JSDOM('<html><body><sf-ad-unit><iframe></iframe></sf-ad-unit></body></html>');
+	const gate = createAdblockGate(window.document, 'open');
+	try {
+		assert.match(gate.host.localName, /^x-[a-z]{10}$/);
+		assert.deepEqual(gate.host.getAttributeNames(), ['style'], 'no id, class or data hooks');
+		assert.equal(gate.host.parentElement, window.document.documentElement);
+		assert.ok(gate.root.querySelector('[data-adblock-retry]'));
+		assert.ok(gate.root.querySelector('[data-adblock-continue]'));
+		assert.equal(gate.root.querySelector('[role="alertdialog"]').getAttribute('aria-modal'), 'true');
+		// The static page markup never contains the gate.
+		assert.equal(window.document.querySelector('[data-adblock-notice]'), null);
+	} finally {
+		gate.destroy();
+	}
+	assert.equal(window.document.querySelector(gate.host.localName), null);
+});
+
+test('a hidden or disconnected gate is reported as not visible', () => {
+	const { window } = new JSDOM('<body></body>');
+	const gate = createAdblockGate(window.document, 'open');
+	const box = { width: 320, height: 200, top: 0, left: 0, right: 320, bottom: 200, x: 0, y: 0 };
+	gate.host.getBoundingClientRect = () => box;
+	assert.equal(hostVisible(gate.host), true);
+	gate.host.style.display = 'none';
+	assert.equal(hostVisible(gate.host), false);
+	gate.host.style.display = 'block';
+	gate.host.style.visibility = 'hidden';
+	assert.equal(hostVisible(gate.host), false);
+	gate.host.style.visibility = 'visible';
+	gate.destroy();
+	assert.equal(hostVisible(gate.host), false);
+});
+
+test('gate markup carries the retry, progressive continue and status controls', () => {
+	const markup = gateMarkup();
+	assert.match(markup, /data-adblock-retry/);
+	assert.match(markup, /data-adblock-continue/);
+	assert.match(markup, /data-adblock-status/);
+	assert.match(markup, /role="alertdialog"/);
+	assert.match(markup, /aria-modal="true"/);
 });
 
 test('continue stages clamp instead of looping or crashing', () => {

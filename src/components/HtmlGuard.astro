@@ -2,7 +2,7 @@
   import { installHtmlGuard } from "@utils/htmlGuard";
   // Installs once per document; the guard excludes ad units and keeps
   // editable controls usable. ClientRouter navigations reuse the install.
-  const run = () => installHtmlGuard();
+  const run = () => installHtmlGuard({ antiDevTools: false });
   run();
   document.addEventListener("astro:page-load", run);
 </script>

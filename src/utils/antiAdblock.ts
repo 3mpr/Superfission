@@ -1,9 +1,11 @@
 // Anti-adblock gate: when a blocker is detected the proxy UI asks the visitor
 // to disable it before continuing, because ads fund the site. Detection looks
 // at real ad frames (a cosmetic filter collapses them to no box) plus a
-// classic bait element. The gate re-checks periodically and disappears as
-// soon as ads can load, and it never runs inside embedded sub-frames where the
-// top-level document already owns the gate.
+// classic bait element. The gate itself is created at runtime inside a closed
+// shadow root on a randomly named host, so cosmetic filter lists have no
+// stable selector to hide it, and it is rebuilt whenever it disappears. It
+// never runs inside embedded sub-frames where the top-level document already
+// owns the gate.
 
 /** True when a visible ad frame has been collapsed to no box at all. */
 export function adFrameCollapsed(frame: HTMLIFrameElement): boolean {
@@ -75,19 +77,125 @@ export function continuePrompt(stage: number): {
 const BYPASS_KEY = 'superfission:adblock-bypass';
 const BYPASS_STAGE_KEY = 'superfission:adblock-bypass-stage';
 
+const GATE_Z_INDEX = '2147483000';
+
+function randomToken(length = 10): string {
+	const characters = 'abcdefghijklmnopqrstuvwxyz';
+	let out = '';
+	try {
+		const bytes = crypto.getRandomValues(new Uint8Array(length));
+		for (const byte of bytes) out += characters[byte % characters.length];
+	} catch {
+		for (let index = 0; index < length; index++) {
+			out += characters[Math.floor(Math.random() * characters.length)];
+		}
+	}
+	return out;
+}
+
+/** Markup rendered inside the gate's shadow root (never in the page source). */
+export function gateMarkup(): string {
+	return `
+		<style>
+			:host { all: initial; }
+			.overlay {
+				position: fixed; inset: 0; display: grid; place-items: center;
+				padding: 16px; background: rgb(5 7 13 / 82%);
+				backdrop-filter: blur(6px);
+				font: 400 14px/1.5 system-ui, sans-serif; color: #edf2ff;
+			}
+			.card {
+				width: min(440px, 100%); padding: 28px; box-sizing: border-box;
+				border: 1px solid rgb(255 255 255 / 16%); border-radius: 18px;
+				background: #1d222e; text-align: center;
+				box-shadow: 0 18px 54px rgb(0 0 0 / 45%);
+			}
+			h2 { margin: 0 0 10px; font-size: 18px; font-weight: 650; }
+			p { margin: 0; color: #c3cad8; font-size: 13px; line-height: 1.6; }
+			button {
+				min-height: 40px; margin-top: 18px; padding: 8px 20px; border: 0;
+				border-radius: 999px; background: #7cc4ff; color: #10151c;
+				font: inherit; font-weight: 650; cursor: pointer;
+			}
+			button:hover { filter: brightness(1.08); }
+			.continue {
+				display: block; margin: 10px auto 0; padding: 4px 8px;
+				border: 0; background: transparent; color: #c3cad8;
+				font-weight: 500; text-decoration: underline; text-underline-offset: 3px;
+			}
+			.continue:hover { color: #edf2ff; filter: none; }
+			.status { min-height: 1.5em; margin-top: 12px; font-size: 12px; }
+		</style>
+		<div class="overlay">
+			<div class="card" role="alertdialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-body">
+				<h2 id="gate-title">Please disable your ad blocker</h2>
+				<p id="gate-body">Ads are how Superfission stays online. Disable your ad blocker (or allow this site), then try again.</p>
+				<button type="button" data-adblock-retry>I disabled it - try again</button>
+				<button type="button" class="continue" data-adblock-continue>Continue without ads</button>
+				<p class="status" data-adblock-status role="status" aria-live="polite"></p>
+			</div>
+		</div>
+	`;
+}
+
+export interface AdblockGate {
+	host: HTMLElement;
+	root: ShadowRoot;
+	visible(): boolean;
+	destroy(): void;
+}
+
+/** True while the gate host is attached and not hidden or collapsed. */
+export function hostVisible(host: HTMLElement): boolean {
+	if (!host.isConnected) return false;
+	const view = host.ownerDocument?.defaultView;
+	const style = view ? view.getComputedStyle(host) : getComputedStyle(host);
+	const opacity = style.opacity;
+	if (
+		style.display === 'none' ||
+		style.visibility === 'hidden' ||
+		(opacity !== '' && Number(opacity) === 0)
+	) {
+		return false;
+	}
+	const rect = host.getBoundingClientRect();
+	return rect.width > 0 && rect.height > 0;
+}
+
 /**
- * Wires the `[data-adblock-notice]` gate element: shows it while a blocker is
- * detected and hides it once ads load again. Returns a cleanup function.
+ * Creates the gate on a randomly named host with a closed shadow root so
+ * cosmetic filters cannot target or style its contents.
  */
+export function createAdblockGate(
+	doc: Document = document,
+	mode: ShadowRootMode = 'closed'
+): AdblockGate {
+	const host = doc.createElement(`x-${randomToken(10)}`);
+	host.style.cssText = `position:fixed;inset:0;z-index:${GATE_Z_INDEX};display:block;`;
+	const root = host.attachShadow({ mode });
+	root.innerHTML = gateMarkup();
+	(doc.documentElement ?? doc.body).appendChild(host);
+	return {
+		host,
+		root,
+		visible: () => hostVisible(host),
+		destroy: () => host.remove()
+	};
+}
+
+/**
+ * Installs the gate: while a blocker is detected it stays on screen, is
+ * rebuilt if a filter hides or removes it, and disappears once ads load.
+ * Returns a cleanup function.
+ */
+let installedCleanup: (() => void) | null = null;
+
 export function installAntiAdblock(): () => void {
 	if (typeof window === 'undefined' || typeof document === 'undefined') return () => {};
+	// One gate per document, however often the layout script re-runs.
+	if (installedCleanup) return installedCleanup;
 	// Embedded settings frames share the top document's gate.
 	if (window.top !== window) return () => {};
-	const notice = document.querySelector<HTMLElement>('[data-adblock-notice]');
-	if (!notice) return () => {};
-	const status = notice.querySelector<HTMLElement>('[data-adblock-status]');
-	const retry = notice.querySelector<HTMLButtonElement>('[data-adblock-retry]');
-	const continueButton = notice.querySelector<HTMLButtonElement>('[data-adblock-continue]');
 	let bypassed = false;
 	let stage = 0;
 	try {
@@ -97,18 +205,20 @@ export function installAntiAdblock(): () => void {
 		// Storage may be unavailable; the gate still works for this page.
 	}
 	if (!bypassed && stage >= CONTINUE_PROMPTS.length) stage = 0;
+
+	let gate: AdblockGate | null = null;
+	let disposed = false;
+	const status = () => gate?.root.querySelector<HTMLElement>('[data-adblock-status]') ?? null;
 	const renderContinue = () => {
-		if (!continueButton) return;
-		const prompt = continuePrompt(stage);
-		continueButton.textContent = prompt.label;
+		const button = gate?.root.querySelector<HTMLButtonElement>('[data-adblock-continue]');
+		if (button) button.textContent = continuePrompt(stage).label;
 	};
-	renderContinue();
-	continueButton?.addEventListener('click', () => {
+	const continueHandler = () => {
 		const prompt = continuePrompt(stage);
 		stage = prompt.next;
 		if (prompt.done) {
 			bypassed = true;
-			notice.hidden = true;
+			dropGate();
 			try {
 				sessionStorage.setItem(BYPASS_KEY, '1');
 			} catch {}
@@ -118,38 +228,56 @@ export function installAntiAdblock(): () => void {
 			sessionStorage.setItem(BYPASS_STAGE_KEY, String(stage));
 		} catch {}
 		renderContinue();
-	});
-	let shown = false;
-	let disposed = false;
-	const check = () => {
-		if (disposed || bypassed) return;
-		const blocked = adBlockDetected();
-		notice.hidden = !blocked;
-		shown = blocked;
-		if (!blocked && status) status.textContent = '';
 	};
 	const retryHandler = () => {
-		if (status) status.textContent = 'Checking again…';
+		const before = status();
+		if (before) before.textContent = 'Checking again…';
 		window.setTimeout(() => {
 			check();
-			if (shown && status) {
-				status.textContent =
+			const after = status();
+			if (gate && after) {
+				after.textContent =
 					'Still detecting an ad blocker. Disable it (or allow this site) and try again.';
 			}
 		}, 400);
 	};
-	retry?.addEventListener('click', retryHandler);
-	const timers = [1500, 4000, 8000].map(delay => window.setTimeout(check, delay));
-	// While the gate is up, keep checking so turning the blocker off clears it.
-	const interval = window.setInterval(check, 2500);
-	const onLoad = () => window.setTimeout(check, 600);
+	function ensureGate() {
+		if (gate && gate.visible()) return;
+		gate?.destroy();
+		gate = null;
+		try {
+			gate = createAdblockGate(document, 'closed');
+		} catch {
+			return;
+		}
+		renderContinue();
+		gate.root.querySelector('[data-adblock-retry]')?.addEventListener('click', retryHandler);
+		gate.root.querySelector('[data-adblock-continue]')?.addEventListener('click', continueHandler);
+	}
+	function dropGate() {
+		gate?.destroy();
+		gate = null;
+	}
+	function check() {
+		if (disposed || bypassed) return;
+		if (adBlockDetected()) ensureGate();
+		else dropGate();
+	}
+
+	const timers = [1200, 3000, 6000].map(delay => window.setTimeout(check, delay));
+	// Keeps the gate up (and rebuilt if hidden) until the blocker goes away.
+	const interval = window.setInterval(check, 1500);
+	const onLoad = () => window.setTimeout(check, 400);
 	const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>('sf-ad-unit iframe'));
 	for (const frame of frames) frame.addEventListener('load', onLoad);
-	return () => {
+	const cleanup = () => {
 		disposed = true;
 		for (const timer of timers) window.clearTimeout(timer);
 		window.clearInterval(interval);
-		retry?.removeEventListener('click', retryHandler);
 		for (const frame of frames) frame.removeEventListener('load', onLoad);
+		dropGate();
+		installedCleanup = null;
 	};
+	installedCleanup = cleanup;
+	return cleanup;
 }
