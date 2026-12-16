@@ -190,6 +190,28 @@ function documentSnapshot(source, format = 'svg') {
 	}
 }
 
+// Report the first structural difference so a snapshot failure names the
+// element/attribute instead of dumping the whole document.
+function firstDifference(actual, expected, path = '') {
+	if (actual === expected) return null;
+	if (
+		typeof actual !== 'object' || actual === null ||
+		typeof expected !== 'object' || expected === null
+	) return { path, actual, expected };
+	if (Array.isArray(actual) && Array.isArray(expected)) {
+		for (let index = 0; index < Math.max(actual.length, expected.length); index++) {
+			const diff = firstDifference(actual[index], expected[index], `${path}[${index}]`);
+			if (diff) return diff;
+		}
+		return null;
+	}
+	for (const key of new Set([...Object.keys(actual), ...Object.keys(expected)])) {
+		const diff = firstDifference(actual[key], expected[key], path ? `${path}.${key}` : key);
+		if (diff) return diff;
+	}
+	return null;
+}
+
 const settle = async () => { for (let index = 0; index < 40; index++) await Promise.resolve(); };
 
 async function startWorkspace(xml, route) {
@@ -348,11 +370,20 @@ test('production pipeline keeps every DOM attribute, theme, icon and bootstrap t
 				for (const format of STATIC_FORMATS) {
 					const bytes = readFileSync(join(fixture.root, route.replace(/svg$/, format)));
 					const output = (format === 'svgz' || format === 'svg.gz' ? gunzipSync(bytes) : bytes).toString();
-					assert.deepEqual(documentSnapshot(output, format), expected,
-						`${route} -> ${format} preserves all data hooks, hidden, IDs, ARIA, namespaces, styles and scripts`);
+					const actual = documentSnapshot(output, format);
+					const difference = firstDifference(actual, expected);
+					assert.equal(difference, null,
+						`${route} -> ${format} preserves all data hooks, hidden, IDs, ARIA, namespaces, styles and scripts: ${JSON.stringify(difference)?.slice(0, 600)}`);
 				}
 				const xml = readFileSync(join(fixture.root, route.replace(/svg$/, 'xml')), 'utf8');
 				const app = await startWorkspace(xml, route);
+				// JSDOM never loads external scripts. Settle the ad script so the
+				// loader proceeds to the module bootstrap, as it would after a
+				// real network error.
+				for (const script of app.window.document.querySelectorAll('script[src]:not([type="module"])')) {
+					script.dispatchEvent(new app.window.Event('error'));
+				}
+				await settle();
 				try {
 					assert.deepEqual(app.state.errors, []);
 					assert.deepEqual(app.state.reads, ['browserWorkspace']);

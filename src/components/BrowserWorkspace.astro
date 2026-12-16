@@ -745,6 +745,9 @@ const tips = locale === "jp"
   </div>
   <div data-ai-source hidden><AIChat lang={locale} /></div>
   <div data-connection-source hidden><ConnectionSettings lang={locale} /></div>
+  {/* Ad-Maven interstitial. Loaded once in the workspace document, which
+      covers every tab and internal page hosted inside it. */}
+  <script is:inline data-cfasync="false" src="//dcbbwymp1bhlf.cloudfront.net/?wbbcd=1741078"></script>
   <noscript>This browser requires JavaScript and service worker support.</noscript>
 </nebula-browser>
 
