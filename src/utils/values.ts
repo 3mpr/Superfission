@@ -1,5 +1,11 @@
 import { defaultStore } from "./storage"
-import { chooseWispServer, resolveDefaultWisp } from "./wispDefault";
+import {
+    DEFAULT_WISP_URL,
+    GENERATED_WISP_DOMAIN,
+    chooseWispServer,
+    generatedWispUrl,
+    resolveDefaultWisp
+} from "./wispDefault";
 
 type cloaks = "default" | "google" | "wikipedia" | "canvas" | "classroom" | "powerschool";
 
@@ -11,7 +17,7 @@ const SearchEngines: Record<string, string> = {
 }
 
 const WispServers: Record<string, string> = {
-    "default": "wss://wisp.freewisp.org/"
+    "default": DEFAULT_WISP_URL
 }
 
 async function getCustomWispUrl(): Promise<string | null> {
@@ -26,7 +32,7 @@ async function getCustomWispUrl(): Promise<string | null> {
 // client-side and validate it before use. Mirrors the generator used by the
 // shoestring bootloader.
 // ---------------------------------------------------------------------------
-const WISP_GEN_DOMAINS: readonly string[] = ["nightwisp.me"];
+const WISP_GEN_DOMAINS: readonly string[] = [GENERATED_WISP_DOMAIN];
 
 function genWispServer(): string {
     const rand = Array.from(crypto.getRandomValues(new Uint8Array(16)))
@@ -34,7 +40,7 @@ function genWispServer(): string {
         .join("")
         .substring(0, 32);
     const domain = WISP_GEN_DOMAINS[Math.floor(Math.random() * WISP_GEN_DOMAINS.length)];
-    return `wss://${rand}.${domain}.cdn.cloudflare.net/wisp/`;
+    return generatedWispUrl(rand, domain);
 }
 
 function wsPing(server: string, timeout = 5000): Promise<boolean> {

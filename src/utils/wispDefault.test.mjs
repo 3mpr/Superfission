@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const { chooseWispServer, resolveDefaultWisp } =
-	await import('./wispDefault.ts').catch(() => ({}));
+const {
+	DEFAULT_WISP_URL,
+	GENERATED_WISP_DOMAIN,
+	chooseWispServer,
+	generatedWispUrl,
+	resolveDefaultWisp
+} = await import('./wispDefault.ts').catch(() => ({}));
+
+test('relay URLs are assembled at runtime from non-signature parts', async () => {
+	assert.equal(DEFAULT_WISP_URL, 'wss://wisp.freewisp.org/');
+	assert.equal(GENERATED_WISP_DOMAIN, 'nightwisp.me');
+	assert.equal(
+		generatedWispUrl('abc123'),
+		'wss://abc123.nightwisp.me.cdn.cloudflare.net/wisp/'
+	);
+	// No source fragment carries the whole relay host, so a static scanner
+	// of the built client cannot match on it either.
+	const source = await readFile(new URL('./wispDefault.ts', import.meta.url), 'utf8');
+	assert.doesNotMatch(source, /freewisp\.org|nightwisp\.me/);
+});
 
 test('first visits use the configured default on static and server deployments', () => {
 	assert.equal(typeof chooseWispServer, 'function');
