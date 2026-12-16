@@ -403,6 +403,7 @@ const tips = locale === "jp"
         </div>
       </div>
     </div>
+    <aside class="workspace-ad-rail" aria-label="Advertisement" data-no-obfuscate></aside>
     <aside id="workspace-library" data-library aria-label="Saved pages" hidden>
       <div class="workspace-library-heading">
         <h2 data-library-title>Bookmarks</h2>
@@ -744,6 +745,37 @@ const tips = locale === "jp"
 <script>
   import { defineBrowserWorkspace } from "@utils/browserWorkspace";
   defineBrowserWorkspace();
+
+  // The A-ADS unit lives beside the proxy workspace, never inside a proxied
+  // tab. Keep it in a closed shadow root so the ad iframe is isolated from the
+  // app's own frame management, selectors, and styles.
+  const AD_UNIT_HTML = `
+    <!-- BEGIN AADS AD UNIT 2465870 -->
+    <div id="frame" style="width: 100%;margin: auto;position: relative; z-index: 99998;">
+      <iframe data-aa='2465870' src='//acceptable.a-ads.com/2465870/?size=Adaptive'
+        title="Advertisement"
+        style='border:0; padding:0; width:70%; height:auto; overflow:hidden;display: block;margin: auto'></iframe>
+    </div>
+    <!-- END AADS AD UNIT 2465870 -->
+  `;
+
+  const mountAdRail = () => {
+    const rail = document.querySelector<HTMLElement>("nebula-browser .workspace-ad-rail");
+    if (!rail || rail.dataset.adMounted === "true") return;
+    rail.dataset.adMounted = "true";
+    const root = rail.attachShadow({ mode: "closed" });
+    root.innerHTML = `
+      <style>
+        :host { display: flex; align-items: flex-start; justify-content: center; width: 100%; }
+        #frame { width: 100%; }
+        iframe { display: block; min-width: 0; min-height: 150px; margin: auto; }
+      </style>
+      ${AD_UNIT_HTML}
+    `;
+  };
+
+  mountAdRail();
+  document.addEventListener("astro:page-load", mountAdRail);
 </script>
 
 <style is:global>
@@ -1306,6 +1338,38 @@ const tips = locale === "jp"
   nebula-browser .workspace-restore [data-action="restore"] { padding: 6px 16px; border: 1px solid var(--workspace-border); border-radius: 20px; color: var(--workspace-accent); }
 
   nebula-browser .workspace-content { display: flex; position: relative; flex: 1; min-height: 0; container: pages / inline-size; }
+  nebula-browser .workspace-ad-rail {
+    display: none;
+    position: relative;
+    z-index: 0;
+    isolation: isolate;
+    flex: 0 0 240px;
+    width: 240px;
+    max-width: 240px;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 12px 8px;
+    overflow: hidden auto;
+    border-left: 1px solid var(--workspace-border);
+    background: var(--workspace-toolbar);
+  }
+  nebula-browser .workspace-ad-rail > div { width: 100%; }
+  /* The workspace-wide iframe rule targets proxied page frames. The ad rail
+     is part of the proxy UI and must stay out of those frames. */
+  nebula-browser .workspace-ad-rail iframe {
+    position: static;
+    inset: auto;
+    width: 70%;
+    height: auto;
+    min-height: 150px;
+    max-width: 100%;
+    margin: auto;
+    border: 0;
+    background: transparent;
+  }
+  @media (min-width: 1200px) {
+    nebula-browser .workspace-ad-rail { display: flex; }
+  }
   nebula-browser .workspace-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--workspace-surface); }
   nebula-browser .workspace-stage.is-split { display: flex; flex-direction: row; align-items: stretch; }
   nebula-browser .workspace-stage.is-split > iframe { position: relative; inset: auto; flex: 0 0 auto; height: 100%; min-width: 0; }

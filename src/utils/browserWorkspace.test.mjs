@@ -239,6 +239,16 @@ test("the tab strip stays width-constrained and hides its scrollbar at narrow de
     assert.doesNotMatch(componentSource, /\.workspace-site-icon\s*\{\s*display:\s*none/, "site-info trigger stays visible on mobile");
 });
 
+test("the A-ADS unit lives in the workspace side rail and never in a proxied tab", () => {
+    assert.match(componentSource, /class="workspace-ad-rail"/);
+    assert.match(componentSource, /data-aa='2465870'/);
+    assert.match(componentSource, /acceptable\.a-ads\.com\/2465870/);
+    assert.match(componentSource, /attachShadow\(\{ mode: "closed" \}\)/);
+    const markupOnly = componentSource.split("<script>")[0];
+    assert.doesNotMatch(markupOnly, /acceptable\.a-ads\.com|data-aa=/, "the ad is not part of the proxied stage markup");
+    assert.match(componentSource, /\.workspace-ad-rail iframe\s*\{[^}]*position:\s*static/s);
+});
+
 test("workspace starts without contacting or saving any destination", async () => {
     const app = await fixture();
     try {
