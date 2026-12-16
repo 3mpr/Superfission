@@ -102,7 +102,7 @@ Limitations:
 - Agent mode does not send screenshots. To discuss images or layout, use **Share tab to AI** instead.
 - MAIN-world scripting and fully autonomous browsing are not included; every action still requires approval as described above.
 
-Google Analytics is disabled by default. A deployment can explicitly enable it with `ANALYTICS_ENABLED=true` at build time; the loader still honors Do Not Track and Global Privacy Control. Application fonts are served locally rather than preloaded from Google.
+Google Tag Manager (`GTM-TXXFV6F3`) is enabled by default. A deployment can disable it with `ANALYTICS_ENABLED=false` at build time; the loader still honors Do Not Track and Global Privacy Control. Application fonts are served locally rather than preloaded from Google.
 
 Marketplace writes require a configured PSK that is neither blank nor `CHANGEME`. Plugins execute code and must be trusted; package validation is not a plugin sandbox or security review. The proxy's existing same-origin rewriting and plugin execution architecture still needs a dedicated production security audit.
 

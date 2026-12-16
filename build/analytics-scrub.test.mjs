@@ -5,7 +5,7 @@ const { NEBULA_SCRUB_WORDS } = await import('./scrub.ts');
 
 test('analytics tag ID and gtag literals survive scrubbing', () => {
 	const literals = [
-		'G-5CFVV589W6',
+		'GTM-TXXFV6F3',
 		'googletagmanager',
 		'dataLayer',
 		'gtag'

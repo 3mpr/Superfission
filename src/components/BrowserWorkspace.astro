@@ -7,7 +7,6 @@ import ShortcutIcons from "./ShortcutIcons.astro";
 import AIChat from "./AIChat.astro";
 import ConnectionSettings from "./ConnectionSettings.astro";
 import AdUnit from "./AdUnit.astro";
-import AdBlockNotice from "./AdBlockNotice.astro";
 interface Props { lang?: string }
 const { lang = "en_US" } = Astro.props;
 const locale = lang === "jp" ? "jp" : "en_US";
@@ -740,7 +739,6 @@ const tips = locale === "jp"
     <button type="button" role="menuitem" data-action="page-ctx-inspect" data-page-inspect>Inspect element</button>
   </div>
 
-  <AdBlockNotice />
   <div class="workspace-status-row" data-no-obfuscate>
     <p data-status role="status" aria-live="polite">{locale === "jp" ? "準備完了" : "Ready"}</p>
     <button type="button" data-action="open-app" data-sf="connection" title={tips.connection}><span data-network></span><span class="workspace-sr">{tips.connection}</span></button>

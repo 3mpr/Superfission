@@ -273,10 +273,11 @@ test("the always-visible ad banner sits in flow at the bottom of the new tab", (
     assert.doesNotMatch(narrow.slice(0, 200), /workspace-newtab-ad-footer/);
 });
 
-test("an anti-adblock notice is wired into the workspace and settings", async () => {
+test("an anti-adblock notice is wired into every page layout", async () => {
     const noticeSource = await readFile(new URL("../components/AdBlockNotice.astro", import.meta.url), "utf8");
-    assert.match(componentSource, /<AdBlockNotice \/>/);
-    assert.match(settingsLayoutSource, /<AdBlockNotice \/>/);
+    const layoutSource = await readFile(new URL("../layouts/Layout.astro", import.meta.url), "utf8");
+    assert.match(layoutSource, /import AdBlockNotice from "@components\/AdBlockNotice\.astro"/);
+    assert.match(layoutSource, /<AdBlockNotice \/>/);
     assert.match(noticeSource, /data-adblock-notice/);
     assert.match(noticeSource, /data-adblock-retry/);
     assert.match(noticeSource, /installAntiAdblock/);

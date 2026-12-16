@@ -1,5 +1,6 @@
 ---
 import Layout from "@layouts/Layout.astro";
+import AdUnit from "@components/AdUnit.astro";
 import { Icon } from "astro-icon/components";
 import { getLangFromUrl, STATIC_PATHS } from "../../i18n/utils";
 export const getStaticPaths = () => STATIC_PATHS.map(({ params }) => ({ params: { ...params } }));
@@ -111,6 +112,7 @@ const lang = getLangFromUrl(Astro.url);
           Enable JavaScript to manage Superfission extensions.
         </p>
       </noscript>
+      <div class="mt-8"><AdUnit /></div>
     </div>
   </main>
 </Layout>

@@ -1,6 +1,5 @@
 ---
 import { Icon } from "astro-icon/components";
-import AdBlockNotice from "@components/AdBlockNotice.astro";
 import AdUnit from "@components/AdUnit.astro";
 import SidebarButton from "@components/SidebarButton.astro";
 import { getLangFromUrl, useTranslations } from "../i18n/utils";
@@ -90,7 +89,6 @@ const pageTitle = current?.title ?? title;
       <h2 id="settings-page-title" class="mb-4 text-2xl font-semibold tracking-tight md:mb-6 lg:text-[1.75rem]">
         {pageTitle}
       </h2>
-      <AdBlockNotice />
       <slot />
       <div class="settings-ad" aria-label="Advertisement" data-no-obfuscate>
         <AdUnit />

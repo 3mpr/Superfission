@@ -39,7 +39,7 @@ export default defineConfig({
 				context: 'client',
 				access: 'public',
 				optional: true,
-				default: false
+				default: true
 			}),
 			API_URL: envField.string({
 				context: 'server',
