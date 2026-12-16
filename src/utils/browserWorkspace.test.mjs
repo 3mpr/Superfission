@@ -280,6 +280,7 @@ test("an anti-adblock notice is wired into every page layout", async () => {
     assert.match(layoutSource, /<AdBlockNotice \/>/);
     assert.match(noticeSource, /data-adblock-notice/);
     assert.match(noticeSource, /data-adblock-retry/);
+    assert.match(noticeSource, /data-adblock-continue/);
     assert.match(noticeSource, /installAntiAdblock/);
     assert.match(noticeSource, /role="alertdialog"/);
     assert.match(noticeSource, /aria-modal="true"/);

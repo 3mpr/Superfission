@@ -15,6 +15,7 @@
       this site), then try again.
     </p>
     <button type="button" data-adblock-retry>I disabled it - try again</button>
+    <button type="button" class="sf-adblock-continue" data-adblock-continue>Continue without ads</button>
     <p class="sf-adblock-status" data-adblock-status role="status" aria-live="polite"></p>
   </div>
 </div>
@@ -74,6 +75,21 @@
   }
   .sf-adblock-card button:hover {
     filter: brightness(1.08);
+  }
+  .sf-adblock-card .sf-adblock-continue {
+    display: block;
+    margin: 10px auto 0;
+    padding: 4px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--sf-text-muted, #c3cad8);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .sf-adblock-card .sf-adblock-continue:hover {
+    color: var(--sf-text, #edf2ff);
+    filter: none;
   }
   .sf-adblock-status {
     min-height: 1.5em;

@@ -234,7 +234,7 @@ function parseScriptTag(attrs: string, content: string): ScriptEntry | null {
 		};
 	}
 
-	return { type: 'inline', content: content.trim() };
+	return { type: 'inline', content: content.trim(), isModule };
 }
 
 const VOID_ELEMENTS = new Set([
@@ -432,9 +432,16 @@ function buildScriptSection(scripts: ScriptEntry[]): string {
 	);
 
 	for (const s of scripts) {
-		if (s.type === 'inline' && s.content) {
-			parts.push(s.content);
-		}
+		if (s.type !== 'inline' || !s.content) continue;
+		// Inline module scripts keep their own top-level scope in HTML. The
+		// SVG document concatenates all inline scripts into one classic
+		// script, where minified top-level bindings would collide, so give
+		// each module its own strict scope.
+		parts.push(
+			s.isModule
+				? `(function() { "use strict";\n${s.content}\n})();`
+				: s.content
+		);
 	}
 
 	const externals = scripts.filter(s => s.type === 'external' && s.src);

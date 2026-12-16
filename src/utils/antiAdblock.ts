@@ -51,6 +51,31 @@ export function adBlockDetected(root: ParentNode = document): boolean {
 }
 
 /**
+ * Progressive "continue without ads" prompts. The gate is strongly suggested:
+ * leaving it takes three deliberate clicks, and the choice is remembered for
+ * the browser session.
+ */
+export const CONTINUE_PROMPTS = [
+	'Continue without ads',
+	'Ads fund Superfission. Continue anyway?',
+	'Last chance: continue without ads?'
+] as const;
+
+export function continuePrompt(stage: number): {
+	label: string;
+	next: number;
+	done: boolean;
+} {
+	const index = Math.max(0, Math.min(Math.floor(stage), CONTINUE_PROMPTS.length));
+	if (index >= CONTINUE_PROMPTS.length) return { label: '', next: index, done: true };
+	const next = index + 1;
+	return { label: CONTINUE_PROMPTS[index], next, done: next >= CONTINUE_PROMPTS.length };
+}
+
+const BYPASS_KEY = 'superfission:adblock-bypass';
+const BYPASS_STAGE_KEY = 'superfission:adblock-bypass-stage';
+
+/**
  * Wires the `[data-adblock-notice]` gate element: shows it while a blocker is
  * detected and hides it once ads load again. Returns a cleanup function.
  */
@@ -62,10 +87,42 @@ export function installAntiAdblock(): () => void {
 	if (!notice) return () => {};
 	const status = notice.querySelector<HTMLElement>('[data-adblock-status]');
 	const retry = notice.querySelector<HTMLButtonElement>('[data-adblock-retry]');
+	const continueButton = notice.querySelector<HTMLButtonElement>('[data-adblock-continue]');
+	let bypassed = false;
+	let stage = 0;
+	try {
+		bypassed = sessionStorage.getItem(BYPASS_KEY) === '1';
+		stage = Number(sessionStorage.getItem(BYPASS_STAGE_KEY) || 0) || 0;
+	} catch {
+		// Storage may be unavailable; the gate still works for this page.
+	}
+	if (!bypassed && stage >= CONTINUE_PROMPTS.length) stage = 0;
+	const renderContinue = () => {
+		if (!continueButton) return;
+		const prompt = continuePrompt(stage);
+		continueButton.textContent = prompt.label;
+	};
+	renderContinue();
+	continueButton?.addEventListener('click', () => {
+		const prompt = continuePrompt(stage);
+		stage = prompt.next;
+		if (prompt.done) {
+			bypassed = true;
+			notice.hidden = true;
+			try {
+				sessionStorage.setItem(BYPASS_KEY, '1');
+			} catch {}
+			return;
+		}
+		try {
+			sessionStorage.setItem(BYPASS_STAGE_KEY, String(stage));
+		} catch {}
+		renderContinue();
+	});
 	let shown = false;
 	let disposed = false;
 	const check = () => {
-		if (disposed) return;
+		if (disposed || bypassed) return;
 		const blocked = adBlockDetected();
 		notice.hidden = !blocked;
 		shown = blocked;
