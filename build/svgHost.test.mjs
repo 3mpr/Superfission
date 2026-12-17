@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { createSvgHost } from './svgHost.ts';
+import { readRouteDocument } from './pack.ts';
 import { partnerBrowserUrl } from '../src/utils/aiPartner.ts';
 import {
 	buildStaticSvg,
@@ -317,20 +318,38 @@ test('root SVG redirects runtime Astro navigation to explicit SVG files within i
 	}
 });
 
+// The static hardening renames the workspace element, so tests take the
+// element name from the markup instead of assuming the stock one.
+function workspaceTag(document) {
+	for (let node = document.querySelector('[data-action="home"]'); node; node = node.parentElement) {
+		if (node.tagName.includes('-')) return node.tagName.toLowerCase();
+	}
+	return null;
+}
+
 test(
 	'root SVG rebuilt from real generated Astro HTML keeps package-local icons and explicit navigation',
 	{ skip: !existsSync(new URL('../dist/en_US/index.html', import.meta.url)) },
 	() => {
-		const html = readFileSync(
-			new URL('../dist/en_US/index.html', import.meta.url),
-			'utf8'
+		const html = readRouteDocument(
+			new URL('../dist/en_US/index.html', import.meta.url)
 		);
 		const svg = buildLocalizedStaticSvg(html, 'en_US/index.html', true);
 		parseSvg(svg);
-		assert.match(svg, /<nebula-browser\b/);
+		const home = new JSDOM(html);
+		const tag = workspaceTag(home.window.document);
+		home.window.close();
+		assert.ok(tag, 'the home page declares its workspace element');
+		assert.match(svg, new RegExp(`<${tag}[\\s/>]`));
+		assert.doesNotMatch(svg, /<nebula-browser[\s/>]/, 'the stock workspace element name is not shipped');
 		assert.match(svg, /data-sf="connection"/);
 		assert.match(svg, /href="\.\/favicon\.svg"/);
-		assert.match(svg, /href="\.\/nebula\.css"/);
+		const stylesheet = /<link\b[^>]*\bid="stylesheet"[^>]*>/.exec(svg);
+		assert.ok(stylesheet, 'the base stylesheet link survives the SVG conversion');
+		const href = /\bhref="([^"]+)"/.exec(stylesheet[0])[1];
+		assert.match(href, /^\.\/[^/]+\.css$/);
+		assert.ok(existsSync(new URL(`../dist/${href.slice(2)}`, import.meta.url)), `${href} is shipped`);
+		assert.doesNotMatch(href, /nebula/, 'the base stylesheet has a neutral file name');
 		assert.doesNotMatch(svg, /href="(?:\.\.\/)?en_US\/(?:games\/)?"/);
 		const url =
 			'https://cdn.jsdelivr.net/gh/TwiLabs/n4x8p1kd@bfaf153/index.svg';
@@ -594,17 +613,23 @@ test(
 	'static SVG embeds the localized app instead of executing the root language redirect',
 	{ skip: !existsSync(new URL('../dist/index.svg', import.meta.url)) },
 	() => {
-		const svg = readFileSync(
-			new URL('../dist/index.svg', import.meta.url),
-			'utf8'
-		);
+		const path = new URL('../dist/index.svg', import.meta.url);
+		// What the browser restores from the shipped file, plus the file itself.
+		const svg = readRouteDocument(path);
+		const shipped = readFileSync(path, 'utf8');
 		parseSvg(svg);
-		assert.match(svg, /<nebula-browser\b/);
+		const dom = new JSDOM(svg, { contentType: 'image/svg+xml' });
+		const tag = workspaceTag(dom.window.document);
+		dom.window.close();
+		assert.ok(tag, 'the root SVG embeds the workspace element');
+		assert.match(svg, new RegExp(`<${tag}[\\s/>]`));
 		assert.match(svg, /<sf-connection-settings\b/);
 		assert.match(svg, /data-sf="connection"/);
 		assert.doesNotMatch(svg, /id="nebula-input"/);
 		assert.doesNotMatch(svg, /Loading\s*Superfission/);
-		assert.doesNotMatch(svg, /(?:location\.replace|navigate\()/);
-		assert.doesNotMatch(svg, /id="app-frame"/);
+		for (const text of [svg, shipped]) {
+			assert.doesNotMatch(text, /(?:location\.replace|navigate\()/);
+			assert.doesNotMatch(text, /id="app-frame"/);
+		}
 	}
 );

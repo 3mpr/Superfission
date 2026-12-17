@@ -56,7 +56,8 @@ function routeSvgFiles(distDirectory: string): string[] {
 	return routes.sort();
 }
 
-function rewriteRouteFormat(source: string, format: string): string {
+/** Rewrite a route document's navigation targets to `format` (see emitStaticRouteFormats). */
+export function rewriteRouteFormat(source: string, format: string): string {
 	return source
 		// Route links and the generated navigation entry point are both named
 		// index.<format>. Do not rewrite unrelated assets such as favicon.svg.

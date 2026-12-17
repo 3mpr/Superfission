@@ -16,6 +16,7 @@ import { patchControllerStreams } from './build/controllerStreams';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fontObfuscationPlugin } from './build/font/index';
 import { nebulaScrub } from './build/scrub';
+import { hardenStaticBuild } from './build/stealth';
 import { emitStaticRouteFormats } from './build/staticFormats';
 import {
 	buildLocalizedStaticSvg,
@@ -183,6 +184,22 @@ export default defineConfig({
 					const result = emitStaticRouteFormats(fileURLToPath(dir));
 					console.log(
 						`  Generated ${result.files.length} static format files across ${result.routes.length} routes (${result.formats.join(', ')})`
+					);
+				}
+			}
+		},
+		// Low-signature hardening — runs LAST over the final dist: opaque
+		// asset names, runtime string decoding, orphan pruning and the
+		// encrypted route shells. See build/stealth.ts.
+		{
+			name: 'nebula-stealth',
+			hooks: {
+				'astro:build:done': async ({ dir }: { dir: URL }) => {
+					if (!STATIC_BUILD || process.env.STATIC_STEALTH === '0') return;
+					const res = await hardenStaticBuild(fileURLToPath(dir));
+					// eslint-disable-next-line no-console
+					console.log(
+						`  [nebula-stealth] ${Object.keys(res.renamed).length} asset name(s), ${res.chunks} chunk(s), ${res.identifiers} identifier(s), ${res.strings} string(s); pruned ${res.pruned} orphan(s); packed ${res.packed} route document(s)`
 					);
 				}
 			}

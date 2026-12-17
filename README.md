@@ -30,6 +30,7 @@ A full web browser in the browser: virtual tabs, split view, bookmarks and histo
 
 - Full self-hosting requires Node.js 22.23.4+ (a current Node.js 22 or 24 LTS release recommended) or Docker, persistent storage when using the marketplace, and WebSocket support for the built-in Wisp server.
 - `pnpm build:static` produces a frontend-only deployment. It emits the normal HTML tree plus SVGZ/SVG.GZ mirrors and XML, SVG, XHTML, and XSL route variants for every static SVG route. Set `STATIC_FORMATS` to a space- or comma-separated subset when validating one format, for example `STATIC_FORMATS="xml xhtml" pnpm build:static`. By default, the browser uses the public Wisp relay at `wss://wisp.freewisp.org/`, so a static host does not need to run its own relay. A static host still does **not** provide a marketplace backend; configure an external service for that feature. Browser service workers require HTTPS, except on localhost.
+- Every static route is published as a small shell that carries the real document as an encrypted payload; the browser restores it before any script runs, so the pages look and behave exactly like the SSR build. See [Static build hardening](#static-build-hardening).
 ---
 
 ## Contact
@@ -118,7 +119,7 @@ pnpm build
 pnpm start
 ```
 
-`pnpm test` runs the standalone unit/DOM/backend suite. `pnpm test:static` checks the static format generator; set `STATIC_DIST` to a completed static output to validate generated route files too. `pnpm test:proxy-integration` additionally needs the sibling `Space-v2` checkout used by `build/proxyContext.test.mjs`. Tests that inspect generated static SVG output require a preceding `pnpm build:static`.
+`pnpm test` runs the standalone unit/DOM/backend suite. `pnpm test:static` checks the static format generator; set `STATIC_DIST` to a completed static output to validate generated route files too. `pnpm test:proxy-integration` additionally needs the sibling `Space-v2` checkout used by `build/proxyContext.test.mjs`. Tests that inspect generated static SVG output require a preceding `pnpm build:static`; they read route documents through `build/pack.ts`, which restores the packed shell the same way the browser does.
 
 After an SSR build, run `pnpm test:smoke` to start a temporary local server, check the localized pages, monitoring endpoints, manifest, and proxy runtime assets, then verify clean shutdown. `pnpm audit:prod` reports dependency advisories; a passing build is not a clean security audit. Native source builds need a C/C++ toolchain, Python, and a current `node-gyp` (the Docker builder supplies these). The checked-in SQLite patch adapts its source-extraction helper to the patched tar 8 API; keep `patches/` when packaging or installing this repository.
 
@@ -127,6 +128,17 @@ After an SSR build, run `pnpm test:smoke` to start a temporary local server, che
 `.github/workflows/static-build.yml` builds all six static route formats on pushes to `main`, pull requests, and manual workflow runs. It installs Node.js 22.23.4 and pnpm 10.28.2, creates a build-only configuration from `config.example.toml`, runs `pnpm build:static`, validates every generated route, and uploads the complete `dist/` directory as the `superfission-static-<commit-sha>` artifact. Successful `main` builds also commit the generated `dist/` directory back to `main`; pull requests only validate and upload the artifact. For Cloudflare Pages deployment of this static output, see [Cloudflare Pages](#cloudflare-pages) and `.github/workflows/cloudflare-pages.yml`.
 
 To set it up, push this workflow to GitHub and ensure **Actions** are enabled for the repository. In **Settings → Actions → General**, the workflow must be allowed to use the repository `GITHUB_TOKEN` with read/write contents permission so the publish job can commit `dist/`. No other repository secrets are required. After a successful `main` run, `dist/` appears in the repository tree and can be deployed directly; the artifact is also available from the workflow run. The workflow does not publish to a hosting provider automatically, so configure that provider separately if you want continuous deployment.
+
+### Static build hardening
+
+`STATIC_BUILD=1` runs a last pass (`build/stealth.ts`) over the finished output so that a network filter scanning the site sees neither markup nor purpose words:
+
+- **Route documents.** Each `index.html` and every `index.svg`/`.svgz`/`.svg.gz`/`.xml`/`.xhtml`/`.xsl` route becomes a generic shell: page title, description, icon and theme color in plain text, the real document as a compressed, encrypted payload about the size of the plain page on the wire. HTML routes are restored through the HTML parser, so scripts, the ad units and analytics are parser-inserted exactly as before; SVG routes rebuild the same document the plain build had. Client-side navigation fetches the same URLs, and a small same-origin `fetch` wrapper hands the router the restored page. The ad units stay in the page source inside an inert `<template>` because the ad network verifies them there.
+- **JavaScript strings.** Purpose words inside string literals, template chunks and regular expressions are replaced by calls to a tiny per-file decoder. The runtime values never change, so stored settings, `chrome.*` extension shims and the Space bridge protocol keep working without any data migration.
+- **Identifiers and asset names.** Hashed chunks keep their `name.hash.ext` shape but take opaque names (`k4kk8p.BqCejVOP.js`), unreferenced chunks are deleted, and `nebula.css`, `dnr-sw.js`, the cloak images and the workspace element selector get neutral names. Identifier renames only touch names that no string anywhere references.
+- **Vocabulary scrub.** The engine-name scrub from earlier releases still runs first. The pass ends by scanning the output and fails the build if a scrub word survived.
+
+Set `STATIC_STEALTH=0` to publish the plain static tree, for example while debugging a build problem. `NEBULA_SCRUB_SEED` changes every generated name and encryption key. The pass never touches `dist/loading/index.html`, service worker registration, the relay endpoints or the ad tags.
 ---
 
 ## Contributors

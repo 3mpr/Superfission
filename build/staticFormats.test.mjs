@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { emitStaticRouteFormats, parseStaticFormats } from './staticFormats.ts';
+import { readRouteDocument } from './pack.ts';
 
 function fixture() {
     const root = mkdtempSync(join(tmpdir(), 'nebula-static-formats-'));
@@ -81,7 +82,9 @@ test('a production static build contains every requested route format', { skip: 
             const output = readFileSync(join(root, `${route}.${format}`));
             assert.ok(output.length > 0, `${route}.${format} is empty`);
             if (format === 'svgz' || format === 'svg.gz') continue;
-            const text = output.toString();
+            // Route documents ship as encrypted shells; inspect what the
+            // browser restores from them.
+            const text = readRouteDocument(join(root, `${route}.${format}`));
             assert.match(text, new RegExp(`index\\.${format}`), `${route}.${format} has no matching route links`);
             const dom = new JSDOM(text, { contentType: 'image/svg+xml' });
             assert.equal(dom.window.document.documentElement.localName, 'svg');

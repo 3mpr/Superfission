@@ -11,6 +11,7 @@ import ts from 'typescript';
 import { nebulaScrub } from './scrub.ts';
 import { protectLiterals, scrubBuffer } from './scrub-pure.ts';
 import { emitStaticRouteFormats } from './staticFormats.ts';
+import { readRouteDocument } from './pack.ts';
 import {
 	buildLocalizedStaticSvg,
 	emitLocalizedRouteSvgs,
@@ -85,8 +86,8 @@ async function assetGraph(root) {
 	}
 	for (const file of files.filter(file => !/^(?:client|server)\//.test(file) &&
 		/(?:^|\/)index\.(?:html|svg|svgz|svg\.gz|xml|xhtml|xsl)$/.test(file))) {
-		const bytes = await readFile(join(root, file));
-		const source = /\.(?:svgz|gz)$/.test(file) ? gunzipSync(bytes).toString() : bytes.toString();
+		// Audit the document the browser restores, not its encrypted shell.
+		const source = readRouteDocument(join(root, file));
 		let dom;
 		try {
 			dom = new JSDOM(source, {

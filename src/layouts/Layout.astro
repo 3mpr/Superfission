@@ -21,6 +21,10 @@ const { title, noHeader, description, image } = Astro.props;
 const SEOConfig = JSON.parse(SEOC);
 const Host = Astro.url.host;
 const lang = getLangFromUrl(Astro.url);
+const seoEnabled = SEOConfig.enabled && Host === SEOConfig.domain;
+// Public summary used by search results and install prompts.
+const defaultDescription = "A sleek, tabbed web workspace with themes, extensions and built-in tools.";
+const pageDescription = seoEnabled ? (description ? description : defaultDescription) : "";
 ---
 
 <!doctype html>
@@ -113,7 +117,7 @@ const lang = getLangFromUrl(Astro.url);
         title={title}
         titleTemplate={SEOConfig.enabled && Host === SEOConfig.domain  ? 'Superfission | %s': '%s'}
         titleDefault={SEOConfig.enabled && Host === SEOConfig.domain ? 'Superfission': ''}
-        description={SEOConfig.enabled && Host === SEOConfig.domain ? description ? description : 'A stunning and sleek web proxy with support for hundreds of popular sites.' : ''}
+        description={pageDescription}
         charset="UTF-8"
         openGraph={{
             basic: {
@@ -123,15 +127,15 @@ const lang = getLangFromUrl(Astro.url);
                 image: SEOConfig.enabled && Host === SEOConfig.domain ? image ? image : '/logo.png': ''
             },
             optional: {
-                description: SEOConfig.enabled && Host === SEOConfig.domain ? description ? description : 'A stunning and sleek web proxy with support for hundreds of popular sites.' : ''
+                description: pageDescription
             }
         }}
         twitter={{
             card: "summary_large_image",
             title: SEOConfig.enabled && Host === SEOConfig.domain ? 'Superfission' : '',
-            description: SEOConfig.enabled && Host === SEOConfig.domain ? description ? description : 'A stunning and sleek web proxy with support for hundreds of popular sites.' : '',
+            description: pageDescription,
             image: SEOConfig.enabled && Host === SEOConfig.domain ? image ? image : '/logo.png': '',
-            imageAlt: image ? 'Catalog image' : `${SEOConfig.enabled && Host === SEOConfig.domain && "Superfission"} logo`
+            imageAlt: image ? 'Catalog image' : (seoEnabled ? 'Superfission logo' : '')
         }}
         extend={{
             link: [

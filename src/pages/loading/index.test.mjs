@@ -81,7 +81,8 @@ test("production /loading/ stays script-free with no bootstrap, font, or proxy r
         const links = [...document.querySelectorAll("link")];
         assert.ok(links.length > 0);
         assert.ok(links.every((link) => link.rel === "stylesheet"));
-        assert.ok(links.some((link) => new URL(link.href).pathname === "/nebula.css"));
+        // The static hardening renames the base stylesheet to an opaque name.
+        assert.ok(links.some((link) => /^\/(?:nebula|[a-z0-9]{6})\.css$/.test(new URL(link.href).pathname)));
         const stylesheets = links.map((link) => {
             const url = new URL(link.href);
             assert.equal(url.origin, "https://nebula.test");
