@@ -12,9 +12,10 @@
 //      calls; the runtime values never change, so stored settings, chrome.*
 //      shims and external protocols keep working (see strings.ts).
 //   4. The markup of every route: inline scripts, class names, visible text.
-//      Each route document becomes a small shell carrying the real document
-//      as an encrypted payload that the browser restores before anything
-//      runs (see pack.ts).
+//      An HTML route becomes a static mathematics blog page with the real
+//      document beside it as an encrypted payload; an SVG route keeps it
+//      inline. The browser restores the real document before anything runs
+//      (see pack.ts), while crawlers are left on the static page.
 //   5. Unreferenced chunks left behind by the build. Deleted.
 //
 // The pass ends with a verification that fails the build if a scrub word is
@@ -24,7 +25,16 @@ import { readdir, readFile, writeFile, rename, rm, mkdir } from "node:fs/promise
 import { join, dirname, basename, relative, sep } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { applyIdentifierRenames, encodeTellStrings, planIdentifierRenames, type SourceFile } from "./strings";
-import { derivePackConfig, isPackedShell, packHtmlDocument, packSvgDocument, unpackShellDocument, type PackConfig } from "./pack";
+import {
+	derivePackConfig,
+	isHtmlShell,
+	isPackedShell,
+	PAYLOAD_FILE,
+	packHtmlDocument,
+	packSvgDocument,
+	unpackPayloadFile,
+	unpackShellDocument
+} from "./pack";
 import { NEBULA_SCRUB_WORDS } from "./scrub";
 import { protectLiterals } from "./scrub-pure";
 import { rewriteRouteFormat } from "./staticFormats";
@@ -210,6 +220,7 @@ function routeOf(path: string): string | null {
 /** Step 4: replace each route document with a shell and an encrypted payload. */
 async function packRoutes(dist: string, texts: Map<string, string>, files: string[], seed: string): Promise<number> {
 	const routes = [...new Set(files.map((file) => routeOf(rel(dist, file))).filter((route): route is string => route !== null))].sort();
+	const htmlRoutes = [...new Set(files.map((file) => rel(dist, file)).filter((path) => path.endsWith("index.html")).map((path) => routeOf(path)).filter((route): route is string => route !== null))].sort();
 	const config = derivePackConfig(seed, routes);
 	// Siblings are read from the pre-packing snapshot: the plain route is
 	// replaced in place by its shell while this loop runs.
@@ -217,7 +228,8 @@ async function packRoutes(dist: string, texts: Map<string, string>, files: strin
 	let packed = 0;
 	for (const file of files) {
 		const path = rel(dist, file);
-		if (routeOf(path) === null) continue;
+		const route = routeOf(path);
+		if (route === null) continue;
 		const compressed = COMPRESSED_RE.test(path);
 		// Compressed mirrors are generated before this pass runs, so they are
 		// rebuilt from the hardened sibling route instead of packing stale
@@ -228,8 +240,20 @@ async function packRoutes(dist: string, texts: Map<string, string>, files: strin
 			: compressed
 				? gunzipSync(await readFile(file)).toString("utf8")
 				: (texts.get(path) ?? (await readFile(file, "utf8")));
+		if (path.endsWith("index.html")) {
+			// The page becomes a static blog document; the application is
+			// written beside it as an encrypted payload.
+			if (isHtmlShell(original)) continue;
+			// Pages never link to a route whose own name gives the site away.
+			const { shell, payload } = packHtmlDocument(original, config, { route, routes: htmlRoutes, unremarkable: TELL_PATTERN });
+			if (unpackPayloadFile(payload, seed) !== original) throw new Error(`[stealth] ${path} does not round-trip`);
+			await writeFile(join(dirname(file), PAYLOAD_FILE), payload, "utf8");
+			texts.set(path, shell);
+			packed++;
+			continue;
+		}
 		if (isPackedShell(original, config)) continue;
-		const result = path.endsWith("index.html") ? packHtmlDocument(original, config) : packSvgDocument(original, config);
+		const result = packSvgDocument(original, config);
 		if (unpackShellDocument(result.html, config) !== original) throw new Error(`[stealth] ${path} does not round-trip`);
 		if (compressed) await writeFile(file, gzipSync(Buffer.from(result.html, "utf8"), { level: 9, mtime: 0 }));
 		else texts.set(path, result.html);
@@ -266,7 +290,8 @@ export async function hardenStaticBuild(dist: string, options: StealthOptions = 
 	const files = await walk(dist);
 	const texts = new Map<string, string>();
 	for (const file of files) {
-		if (COMPRESSED_RE.test(file) || !TEXT_RE.test(file)) continue;
+		// Payload files are opaque data written by the packing step below.
+		if (COMPRESSED_RE.test(file) || !TEXT_RE.test(file) || basename(file) === PAYLOAD_FILE) continue;
 		texts.set(rel(dist, file), await readFile(file, "utf8").catch(() => ""));
 	}
 	const before = new Map(texts);

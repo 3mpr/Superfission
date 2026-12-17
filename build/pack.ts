@@ -1,37 +1,53 @@
 // Route document packing for the static build.
 //
-// Every generated route document (index.html and the index.svg family) is
-// rewritten as a tiny bootstrap plus an encrypted payload holding the real
-// markup. A network scanner only ever sees a generic shell: no markup, no
-// inline scripts, no framework or purpose keywords. The browser rebuilds the
-// exact original document before anything else runs, so the UI, the service
-// workers and the ad units boot exactly as they do from the plain file.
+// A network scanner or a crawler that reads the site without running
+// JavaScript sees only ordinary pages. What each route ships:
 //
-//  * HTML routes: a module script restores the original text through the
-//    real HTML parser (document.open/write/close), so every inline and
-//    external script is parser-inserted exactly as before.
-//  * SVG routes: the original SVG document is reparsed with DOMParser, its
-//    nodes are imported into the live SVG document in order and its script
-//    block is executed from a fresh script element, mirroring the plain flow.
-//  * Client-side navigation fetches the same URLs, so a same-origin fetch
-//    wrapper hands the router the unpacked document. Nothing else changes.
+//  * HTML routes: a static mathematics blog page (see decoy.ts) with the
+//    application's bootstrap attached. The application itself sits beside the
+//    page as an encrypted payload file. A browser hides the static page in
+//    the first line of the document, fetches and decrypts the payload and
+//    restores the real document through the HTML parser, so scripts, the ad
+//    units and analytics are parser-inserted exactly as they are in the
+//    plain build. Crawlers that announce themselves in their user agent are
+//    left on the static page.
+//  * SVG routes (index.svg and its derived formats): a small SVG carrying
+//    the original document inline as an encrypted payload. The browser
+//    reparses it, imports its nodes in order and runs its script block,
+//    mirroring the plain flow.
+//  * Client-side navigation: a same-origin fetch wrapper hands the router the
+//    restored page for HTML routes, so soft navigation keeps working.
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { dirname, join } from "node:path";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { renderDecoyPage } from "./decoy";
+import { NEBULA_SCRUB_WORDS } from "./scrub";
 
 export interface PackConfig {
 	/** XOR key bytes, derived per build from the scrub seed. */
 	readonly key: readonly number[];
-	/** Unique payload element id; also the shell marker used by the fetch wrapper. */
+	/** Unique payload element id for inline (SVG) shells. */
 	readonly marker: string;
 	/** Regex source matching the path of every packed route (with optional rehost prefix). */
 	readonly routeSource: string;
 }
 
-export interface PackResult {
-	readonly html: string;
-	readonly bytes: number;
-}
+/**
+ * Name of the encrypted application payload beside each HTML route. It is a
+ * JSON document: every network allows JSON, while unidentified binary
+ * downloads are blocked by some school and workplace filters.
+ */
+export const PAYLOAD_FILE = "page.json";
+
+/**
+ * User-agent fragments of crawlers, link-preview fetchers and monitoring
+ * tools. They are shown the static page and never load the application.
+ * Only unambiguous markers are listed: in-app browsers used by people never
+ * match.
+ */
+export const BOT_PATTERN_SOURCE =
+	"bot|spider|crawl|slurp|archiver|lighthouse|headless|phantom|puppeteer|playwright|selenium|gtmetrix|pingdom|uptimerobot|statuscake|site24x7|checkly|facebookexternalhit|facebookcatalog|bingpreview|embedly|skypeuripreview|vkshare|outbrain|quora link preview|semrush|ahrefs|mj12|dotbot|yandexbot|gptbot|oai-searchbot|chatgpt-user|anthropic-ai|perplexity|amazonbot|applenews|linkedinbot|pinterestbot|slackbot|slack-imgproxy|discordbot|telegrambot|twitterbot|wordpress|pingback|sitebulb|siteaudit";
 
 const SVG_OPEN =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="position: fixed; top: 0; left: 0;">';
@@ -80,22 +96,39 @@ export function unXorBase64(payload: string, key: readonly number[]): string {
 }
 
 /**
- * Compress, then XOR with the build key, then base64. Compressing first
- * keeps the shell about the size of the original page on the wire; the key
- * removes the gzip signature, so the payload is neither readable nor
- * recognizable to anything that does not run the page's own script.
+ * Compress, then XOR with the build key. Compressing first keeps the payload
+ * about the size of the plain page on the wire; the key removes the gzip
+ * signature, so the payload is neither readable nor recognizable to anything
+ * that does not run the page's own script.
  */
-export function encryptPayload(text: string, key: readonly number[]): string {
+export function encryptPayloadBytes(text: string, key: readonly number[]): Buffer {
 	const plain = gzipSync(Buffer.from(text, "utf8"), { level: 9 });
 	for (let i = 0; i < plain.length; i++) plain[i] ^= key[i % key.length]!;
 	if (plain[0] === 0x1f && plain[1] === 0x8b) throw new Error("[pack] payload exposes a gzip header");
-	return plain.toString("base64");
+	return plain;
+}
+
+export function decryptPayloadBytes(payload: Buffer, key: readonly number[]): string {
+	const bytes = Buffer.from(payload);
+	for (let i = 0; i < bytes.length; i++) bytes[i] ^= key[i % key.length]!;
+	return gunzipSync(bytes).toString("utf8");
+}
+
+export function encryptPayload(text: string, key: readonly number[]): string {
+	return encryptPayloadBytes(text, key).toString("base64");
+}
+
+/** The application document as it is stored beside a page. */
+export function encryptPayloadFile(text: string, key: readonly number[]): string {
+	return `{"d":"${encryptPayload(text, key)}"}`;
+}
+
+export function decryptPayloadFile(file: string, key: readonly number[]): string {
+	return decryptPayload((JSON.parse(file) as { d: string }).d, key);
 }
 
 export function decryptPayload(payload: string, key: readonly number[]): string {
-	const bytes = Buffer.from(payload, "base64");
-	for (let i = 0; i < bytes.length; i++) bytes[i] ^= key[i % key.length]!;
-	return gunzipSync(bytes).toString("utf8");
+	return decryptPayloadBytes(Buffer.from(payload, "base64"), key);
 }
 
 const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -106,40 +139,76 @@ const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
  * no syntax a transpiler would rewrite with a helper function. Exported so
  * tests can execute the very code a browser runs.
  */
-export function shellRuntime(c: { k: number[]; m: string; r: string; s: string }): void {
+export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; b: string; p: string }): void {
 	const SVG_NS = "http://www.w3.org/2000/svg";
-	// Undo the base64/XOR layer, then inflate. Resolves to the original text.
-	function dec(b64: string): Promise<string> {
+	// Undo the key, then inflate. Resolves to the original text.
+	function unpack(u: Uint8Array): Promise<string> {
+		for (let i = 0; i < u.length; i++) u[i] ^= c.k[i % c.k.length]!;
+		return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+	}
+	// Undo the base64 layer of an inline payload.
+	function inline(b64: string): Promise<string> {
 		const bin = atob(b64);
 		const u = new Uint8Array(bin.length);
-		for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i) ^ c.k[i % c.k.length]!;
-		return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+		for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+		return unpack(u);
+	}
+	// A short string that is stored keyed so it is not readable in the page.
+	function keyed(b64: string): string {
+		const bin = atob(b64);
+		let text = "";
+		for (let i = 0; i < bin.length; i++) text += String.fromCharCode(bin.charCodeAt(i) ^ c.k[i % c.k.length]!);
+		return text;
 	}
 	function isXml(type: string): boolean {
 		return /xml/i.test(type);
 	}
-	// SVG shells carry [prologue, body] so the original file is rebuilt
-	// exactly: prologue, root open tag, body, root close tag.
-	function svgOf(plain: string): string {
-		const parts = JSON.parse(plain);
+	// Inline (SVG) payloads carry [prologue, body] so the original file is
+	// rebuilt exactly: prologue, root open tag, body, root close tag.
+	function svgOf(parts: string[]): string {
 		return parts[0] + c.s + parts[1] + "</svg>";
+	}
+	// Crawlers, link previews and monitors are left on the static page and
+	// never load the application.
+	if (new RegExp(keyed(c.b), "i").test(navigator.userAgent)) {
+		document.documentElement.classList.remove("js");
+		return;
 	}
 	const marker = 'id="' + c.m + '"';
 	const routes = new RegExp(c.r);
 	const ofetch = window.fetch;
 	function wrapped(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-		const pending = ofetch.apply(window, arguments as unknown as Parameters<typeof fetch>);
-		let url = "";
+		let target: URL | null = null;
 		try {
-			url = typeof input === "string" ? input : input && typeof input === "object" && "url" in input ? input.url : String(input);
+			const url = typeof input === "string" ? input : input && typeof input === "object" && "url" in input ? input.url : String(input);
 			const method = ((init && init.method) || (input && typeof input === "object" && "method" in input ? input.method : "") || "GET").toUpperCase();
-			if (method !== "GET" || !routes.test(new URL(url, location.href).pathname)) return pending;
+			target = new URL(url, location.href);
+			if (method !== "GET" || !routes.test(target.pathname)) target = null;
 		} catch {
-			return pending;
+			target = null;
 		}
+		// Anything that is not one of our routes goes straight to the network.
+		if (!target) return ofetch.apply(window, arguments as unknown as Parameters<typeof fetch>);
+		// HTML routes: only the encrypted payload is fetched, never the page.
+		if (!/\.(?:svgz|svg|xml|xhtml|xsl)$/.test(target.pathname)) {
+			if (target.pathname.slice(-1) !== "/" && !/index\.html$/.test(target.pathname)) target.pathname += "/";
+			return ofetch
+				.call(window, new URL(c.p, target).href)
+				.then(function (response) {
+					if (!response.ok) throw new Error("page");
+					return response.json();
+				})
+				.then(function (data) {
+					return inline(data.d);
+				})
+				.then(function (text) {
+					return new Response(JSON.parse(text)[1], { headers: { "content-type": "text/html; charset=utf-8" } });
+				});
+		}
+		const pending = ofetch.apply(window, arguments as unknown as Parameters<typeof fetch>);
 		return pending.then(function (response) {
 			const type = response.headers.get("content-type") || "";
-			if (response.status !== 200 || !response.body || !(type.indexOf("text/html") !== -1 || isXml(type))) return response;
+			if (response.status !== 200 || !response.body || !isXml(type)) return response;
 			// Only the first bytes are inspected; anything that is not a
 			// shell is returned untouched.
 			const reader = response.clone().body!.getReader();
@@ -174,11 +243,8 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string }
 						release();
 						const match = new RegExp(marker + ">([A-Za-z0-9+/]+={0,2})<").exec(text);
 						if (!match) return response;
-						return dec(match[1]!).then(function (body) {
-							if (isXml(type)) body = svgOf(body);
-							const headers = new Headers(response.headers);
-							headers.delete("content-length");
-							return new Response(body, { status: response.status, statusText: response.statusText, headers });
+						return inline(match[1]!).then(function (plain) {
+							return new Response(svgOf(JSON.parse(plain)), { headers: { "content-type": type } });
 						}, function () {
 							return response;
 						});
@@ -196,10 +262,6 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string }
 		Object.defineProperty(wrapped, "name", { value: "fetch" });
 		window.fetch = wrapped as typeof fetch;
 	}
-	const element = document.getElementById(c.m);
-	if (!element) return;
-	const payload = element.textContent || "";
-	element.remove();
 	const root = document.documentElement;
 	const isSvg = !!root && root.namespaceURI === SVG_NS;
 	function fail(): void {
@@ -213,27 +275,26 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string }
 			root.appendChild(label);
 			return;
 		}
-		const title = String(document.title || "").replace(/[<>&]/g, "");
 		document.open();
 		document.write(
-			'<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + title + "</title></head><body>" +
-				'<p style="font:15px system-ui,sans-serif;padding:24px">This page could not be started. Please reload.</p>' +
+			'<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>' +
+				'<p style="font:16px/1.6 system-ui,sans-serif;padding:24px;color:#e6e9f2;background:#14171f;min-height:90vh;margin:0">This page could not be started. Please reload it.</p>' +
 				"</body></html>"
 		);
 		document.close();
 	}
-	function restore(text: string): void {
+	function restore(body: string): void {
 		if (!isSvg) {
 			// Through the real parser: every script, the ad units and the
 			// analytics load exactly as they do from the plain document.
 			document.open();
-			document.write(text);
+			document.write(body);
 			document.close();
 			return;
 		}
 		// Rebuild the original SVG document: same nodes, same order, and its
 		// script block executed from a fresh element in this document.
-		const doc = new DOMParser().parseFromString(svgOf(text), "image/svg+xml");
+		const doc = new DOMParser().parseFromString(svgOf(JSON.parse(body)), "image/svg+xml");
 		const source = doc.documentElement;
 		if (!source || source.localName !== "svg" || doc.getElementsByTagName("parsererror").length) {
 			fail();
@@ -258,7 +319,37 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string }
 		fail();
 		return;
 	}
-	dec(payload).then(restore, fail);
+	const element = document.getElementById(c.m);
+	let pending: Promise<string>;
+	if (element) {
+		const b64 = element.textContent || "";
+		element.remove();
+		pending = inline(b64);
+	} else {
+		pending = fetch(new URL(c.p, location.href))
+			.then(function (response) {
+				if (!response.ok) throw new Error("page");
+				return response.json();
+			})
+			.then(function (data) {
+				return inline(data.d);
+			});
+	}
+	pending.then(
+		function (text) {
+			const parts = JSON.parse(text);
+			// Inline payloads hold [prologue, body]; file payloads hold the
+			// page title and the document, so the title travels encrypted too.
+			if (isSvg) restore(text);
+			else {
+				if (parts[0]) document.title = parts[0];
+				restore(parts[1]);
+			}
+		},
+		function () {
+			fail();
+		}
+	);
 }
 
 /** Serialize the runtime as compact, dependency-free JavaScript. */
@@ -278,11 +369,19 @@ export function runtimeSource(config: PackConfig): string {
 		.filter(Boolean)
 		.join("\n");
 	if (/\b__\w+\(/.test(body)) throw new Error("[pack] shell runtime references a transpiler helper");
+	// The keyed crawler list is plain base64; on the rare occasion its
+	// letters happen to spell a scrub word, append an alternative that can
+	// never match so the encoded form changes.
+	let bots = xorBase64(BOT_PATTERN_SOURCE, config.key);
+	for (let n = 1; NEBULA_SCRUB_WORDS.some((word) => bots.toLowerCase().includes(word)); n++)
+		bots = xorBase64(`${BOT_PATTERN_SOURCE}|${"\u0000".repeat(n)}`, config.key);
 	const json = JSON.stringify({
 		k: config.key,
 		m: config.marker,
 		r: config.routeSource,
-		s: SVG_OPEN
+		s: SVG_OPEN,
+		b: bots,
+		p: PAYLOAD_FILE
 	});
 	return `(${body})(${json})`;
 }
@@ -296,35 +395,40 @@ function attrsOf(tag: string): Record<string, string> {
 	return out;
 }
 
+function plainTitle(raw: string): string {
+	return raw
+		.replace(/<[^>]*>/g, "")
+		.replace(/&amp;/g, "&")
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&quot;/g, '"')
+		.replace(/&#0?39;|&apos;/g, "'")
+		.trim();
+}
+
+export interface HtmlPackContext {
+	/** Route the page is served from, e.g. "en_US/ai" or "" for the site root. */
+	readonly route: string;
+	/** Every HTML route, in sorted order; the static page links between them. */
+	readonly routes: readonly string[];
+	/** Routes matching this are never linked from a static page. */
+	readonly unremarkable?: RegExp;
+}
+
+export interface HtmlPackResult {
+	/** The static page a browser or a crawler receives. */
+	readonly shell: string;
+	/** The encrypted application document, written beside the page. */
+	readonly payload: string;
+}
+
 /**
- * Replace an HTML route document with its packed shell. The shell keeps the
- * page identity a browser shows while loading (language, title, description,
- * icon, theme color) and nothing else.
+ * Turn an HTML route document into its static page and its encrypted
+ * payload. The page keeps the application's stylesheet and script preloads
+ * so a browser can start fetching them while the payload is restored.
  */
-export function packHtmlDocument(html: string, config: PackConfig): PackResult {
-	const lang = /<html\s[^>]*\blang\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(html);
-	const title = /<title(?:\s[^>]*)?>([^<]*)<\/title>/i.exec(html);
-	const metas: string[] = [];
-	let theme = "#14171f";
-	let hasTheme = false;
-	for (const m of html.matchAll(META_RE)) {
-		const attrs = attrsOf(m[0]);
-		const name = (attrs.name || attrs.property || "").toLowerCase();
-		// Drop encoding, framework and router hints; keep everything a browser
-		// or a crawler reads while the page is still loading.
-		if (attrs.charset !== undefined || name === "generator" || name.startsWith("astro")) continue;
-		// A build without a site URL leaves the dev server address here.
-		if (name === "og:url" && /\/\/(?:localhost|127\.0\.0\.1)(?::|\/|$)/.test(attrs.content)) continue;
-		if (name === "theme-color") {
-			theme = attrs.content;
-			hasTheme = true;
-		}
-		metas.push(m[0].replace(/\s(?:data-astro-transition-persist)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, ""));
-	}
-	const color = theme.replace(/[^#a-z0-9]/gi, "");
-	// Plain references to the page's own scripts and styles: the browser can
-	// start fetching them while the payload is being restored, and cached
-	// pages keep finding their hashed assets after a redeploy.
+export function packHtmlDocument(html: string, config: PackConfig, context: HtmlPackContext): HtmlPackResult {
+	// Plain references to the page's own scripts and styles.
 	const preloads: string[] = [];
 	const seen = new Set<string>();
 	const queue = (href: string, rel: string, as: string) => {
@@ -341,32 +445,25 @@ export function packHtmlDocument(html: string, config: PackConfig): PackResult {
 		const attrs = attrsOf(m[0]);
 		if ((attrs.type || "").toLowerCase() === "module") queue(m[1] ?? m[2] ?? m[3] ?? "", "modulepreload", "");
 	}
-	const icon = /<link\s[^>]*\brel\s*=\s*(?:"icon"|icon)[^>]*>/i.exec(html);
-	// Ad units stay readable in the page source: the network's verification
-	// crawler checks for its tag. The copy lives in an inert <template> that
-	// never renders or loads and is discarded when the page is restored.
-	const adUnits = [...new Set(html.match(/<sf-ad-unit\b[^>]*>[\s\S]*?<\/sf-ad-unit>/gi) ?? [])];
-	const adCopy = adUnits.length ? `<template data-no-obfuscate>${adUnits.join("")}</template>` : "";
-	const payload = encryptPayload(html, config.key);
-	if (!B64_RE.test(payload)) throw new Error("[pack] payload is not base64");
-	const shell =
-		`<!DOCTYPE html><html${lang ? ` lang="${(lang[1] ?? lang[2] ?? lang[3] ?? "en").replace(/"/g, "")}"` : ""}>` +
-		`<head><meta charset="UTF-8">` +
-		metas.join("") +
-		(hasTheme ? "" : `<meta name="theme-color" content="${color}">`) +
-		(title ? `<title>${title[1]}</title>` : "") +
-		preloads.join("") +
-		(icon ? icon[0].replace(/\s(?:id|data-astro-transition-persist)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "") : "") +
-		`<style>html,body{margin:0;height:100%;background:${color}}</style>` +
-		`</head><body>` +
-		`<noscript><p style="font:15px system-ui,sans-serif;padding:24px">JavaScript is required to open this page.</p></noscript>` +
-		adCopy +
-		`<script type="text/plain" id="${config.marker}">${payload}</script>` +
-		// A module script: inline scripts ignore `defer`, and only a script
-		// that runs after parsing may replace the document through document.open().
-		`<script type="module">${runtimeSource(config)}</script>` +
-		`</body></html>`;
-	return { html: shell, bytes: shell.length };
+	// The page carries the same ad unit as the application, so it reads as an
+	// ordinary, ad-supported blog. The unit only loads when it is actually
+	// shown: browsers skip lazy frames inside hidden content, so a visitor
+	// whose browser restores the application never requests it twice.
+	const adTag = /<iframe\b[^>]*\bdata-aa\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*>/.exec(html)?.[0] ?? "";
+	// Keep the frame element whole: without its closing tag a browser treats
+	// everything that follows as fallback text inside the frame.
+	const ad = adTag ? `${adTag.replace(/\s*\/?>$/, "")} loading="lazy"></iframe>` : "";
+	const title = plainTitle(/<title(?:\s[^>]*)?>([^<]*)<\/title>/i.exec(html)?.[1] ?? "");
+	const payload = encryptPayloadFile(JSON.stringify([title, html]), config.key);
+	const shell = renderDecoyPage({
+		route: context.route,
+		routes: context.routes,
+		ad,
+		preloads: preloads.join(""),
+		runtime: runtimeSource(config),
+		unremarkable: context.unremarkable
+	});
+	return { shell, payload };
 }
 
 /**
@@ -374,7 +471,7 @@ export function packHtmlDocument(html: string, config: PackConfig): PackResult {
  * complete body of the original document, so the unpacked file can be
  * reproduced byte for byte from the shell.
  */
-export function packSvgDocument(svg: string, config: PackConfig): PackResult {
+export function packSvgDocument(svg: string, config: PackConfig): { html: string; bytes: number } {
 	const open = svg.indexOf(SVG_OPEN);
 	if (open === -1 || !svg.trimEnd().endsWith(SVG_CLOSE))
 		throw new Error("[pack] unexpected SVG route layout");
@@ -394,36 +491,57 @@ export function packSvgDocument(svg: string, config: PackConfig): PackResult {
 	return { html: shell, bytes: shell.length };
 }
 
-/** Recover the original route document from a packed shell. */
+/** Recover the original SVG route document from a packed shell. */
 export function unpackShellDocument(shell: string, config: PackConfig): string {
 	const match = new RegExp(`${config.marker}">([A-Za-z0-9+/]+={0,2})<`).exec(shell);
 	if (!match) throw new Error("[pack] shell payload not found");
-	const plain = decryptPayload(match[1]!, config.key);
-	if (shell.startsWith("<!DOCTYPE html>")) return plain;
-	const [prologue, body] = JSON.parse(plain) as [string, string];
+	const [prologue, body] = JSON.parse(decryptPayload(match[1]!, config.key)) as [string, string];
 	return prologue + SVG_OPEN + body + SVG_CLOSE;
 }
 
-/** True when a route document is one of our packed shells. */
+/** True when an SVG route document is one of our packed shells. */
 export function isPackedShell(text: string, config: PackConfig): boolean {
 	return text.includes(`${config.marker}">`) && /^[^<]*(?:<!DOCTYPE html>|<\?xml|<svg|<!--)/.test(text);
 }
 
-const SHELL_RE = /id="(p-[0-9a-f]{8})">([A-Za-z0-9+/]+={0,2})</;
+const INLINE_RE = /id="(p-[0-9a-f]{8})">([A-Za-z0-9+/]+={0,2})</;
+const HTML_SHELL_RE = /<script type="module">\(function shellRuntime\(/;
 
-/** Unpack a shell without knowing its marker (the key still comes from the seed). */
+/** True when an HTML route document is one of our static pages. */
+export function isHtmlShell(text: string): boolean {
+	return HTML_SHELL_RE.test(text);
+}
+
+/**
+ * Unpack an inline shell without knowing its marker; the key still comes from
+ * the seed. Understands both the current SVG shells and the HTML shells of
+ * earlier releases, which carried the document inline as it was.
+ */
 export function unpackShellText(text: string, seed = process.env.NEBULA_SCRUB_SEED || "nebula-static-v1"): string {
-	const match = SHELL_RE.exec(text);
+	const match = INLINE_RE.exec(text);
 	if (!match) return text;
-	return unpackShellDocument(text, { ...derivePackConfig(seed), marker: match[1]! });
+	const plain = decryptPayload(match[2]!, derivePackConfig(seed).key);
+	if (text.startsWith("<!DOCTYPE html>")) return plain;
+	const [prologue, body] = JSON.parse(plain) as [string, string];
+	return prologue + SVG_OPEN + body + SVG_CLOSE;
+}
+
+/** Restore the application document from an encrypted payload file. */
+export function unpackPayloadFile(file: string, seed = process.env.NEBULA_SCRUB_SEED || "nebula-static-v1"): string {
+	return (JSON.parse(decryptPayloadFile(file, derivePackConfig(seed).key)) as [string, string])[1]!;
 }
 
 /**
  * Read a route document the way the browser sees it after boot: gzip members
- * are inflated and packed shells are restored to the original document.
+ * are inflated and packed routes are restored to the original document.
  */
 export function readRouteDocument(path: string | URL, seed?: string): string {
 	const bytes = readFileSync(path);
 	const text = /\.(?:svgz|svg\.gz)$/.test(String(path)) ? gunzipSync(bytes).toString("utf8") : bytes.toString("utf8");
-	return SHELL_RE.test(text) ? unpackShellText(text, seed) : text;
+	if (INLINE_RE.test(text)) return unpackShellText(text, seed);
+	if (HTML_SHELL_RE.test(text)) {
+		const payload = path instanceof URL ? new URL(PAYLOAD_FILE, path) : join(dirname(String(path)), PAYLOAD_FILE);
+		return unpackPayloadFile(readFileSync(payload), seed);
+	}
+	return text;
 }

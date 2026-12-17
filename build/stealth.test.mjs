@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { gzipSync } from 'node:zlib';
 import { convertHtmlToSvg } from './svg.ts';
 import { hardenStaticBuild, tellSurvey, verifyOutput } from './stealth.ts';
-import { readRouteDocument, unpackShellText } from './pack.ts';
+import { isHtmlShell, PAYLOAD_FILE, readRouteDocument, unpackShellText } from './pack.ts';
 import { NEBULA_SCRUB_WORDS } from './scrub.ts';
 
 // node --import tsx --test build/stealth.test.mjs
@@ -93,29 +93,50 @@ test('hardenStaticBuild removes every purpose word from the served surface', asy
 		assert.match(appCss, new RegExp(`^\\s*${element}\\{display:block`), 'the stylesheet uses the same name as the markup');
 		assert.doesNotMatch(appCss, /Superfission|nebula|proxyuseragentfeedback/);
 
-		// 4. Route documents are shells; what the browser restores still works.
+		// 4. HTML routes are static blog pages with the application beside them
+		//    in an encrypted payload; what the browser restores still works.
 		const routeDocs = files.filter((f) => /(?:^|\/)index\.(?:html|svg|svgz|xhtml)$/.test(f) && f !== 'loading/index.html');
 		assert.equal(routeDocs.length, 6);
 		assert.equal(report.packed, 6);
+		const htmlRoutes = routeDocs.filter((f) => f.endsWith('index.html'));
+		assert.equal(htmlRoutes.length, 3);
 		for (const file of routeDocs) {
 			const shipped = file.endsWith('.svgz') ? '' : await fx.read(file);
-			if (shipped) assert.match(shipped, /id="p-[0-9a-f]{8}">/, `${file} is a shell`);
+			if (shipped && file.endsWith('.html')) {
+				assert.ok(isHtmlShell(shipped), `${file} is a static page with the bootstrap attached`);
+				assert.ok(files.includes(file.replace(/index\.html$/, PAYLOAD_FILE)), `${file} has its payload beside it`);
+			} else if (shipped) {
+				assert.match(shipped, /id="p-[0-9a-f]{8}">/, `${file} is a shell`);
+			}
 			const restored = readRouteDocument(join(fx.root, file), SEED);
 			assert.match(restored, new RegExp(`<${element}[\\s>]`), `${file} restores the workspace element`);
 			assert.match(restored, /data-action="home"/);
 			assert.match(restored, new RegExp(chunks[0].replaceAll('.', '\\.')), `${file} references the renamed chunk`);
 			assert.doesNotMatch(restored, /nebula-browser|nebula\.css|cloaks\//);
 		}
+		// A crawler that reads the page without running scripts sees a blog.
 		const shell = await fx.read('index.html');
-		for (const plain of ['nebula', 'data-action', 'nebula.css', '_astro/proxyUserAgent', 'acceptable.a-ads.com/2465870/?size=Adaptive"></iframe></sf-ad-unit></nebula-browser', '<body class']) {
-			assert.ok(!shell.includes(plain), `shell does not expose ${plain}`);
+		for (const plain of ['nebula', 'data-action', 'nebula.css', '_astro/proxyUserAgent', 'sf-ad-frame', '<body class', 'Superfission', '__ddxBase']) {
+			assert.ok(!shell.includes(plain), `the page does not expose ${plain}`);
 		}
-		assert.match(shell, /<template data-no-obfuscate><sf-ad-unit[\s\S]*data-aa="2465870"/, 'the ad unit stays in the source for verification');
-		assert.match(shell, /<title>Superfission<\/title>/);
-		assert.doesNotMatch(shell, /astro-view-transitions|generator/, 'no router or framework hints');
+		assert.match(shell, /<title>[^<]*Margin of Error[^<]*<\/title>/);
+		assert.match(shell, /<meta name="description" content="[^"]{60,}">/);
+		assert.match(shell, /<h1>Margin of Error<\/h1>/, 'the site root is the blog index');
+		const visible = shell.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+		assert.ok(visible.length > 1200, `the page carries real article text (${visible.length} characters)`);
+		const adFrames = shell.match(/<iframe\b[^>]*><\/iframe>/g) ?? [];
+		assert.equal(adFrames.length, 2, 'the page carries the ad unit beside and inside the article');
+		for (const frame of adFrames) {
+			assert.match(frame, /data-aa="2465870"/, 'the same ad zone as the application');
+			assert.match(frame, /src="\/\/acceptable\.a-ads\.com\/2465870\/\?size=Adaptive"/);
+			assert.match(frame, / loading="lazy"><\/iframe>$/, 'complete and lazy, so it is never loaded behind the application');
+		}
+		assert.match(shell, /<link rel="modulepreload" href="[^"]*\.js">/, "the application's scripts are preloaded for browsers");
+		assert.doesNotMatch(shell, /astro-view-transitions|generator|localhost/, 'no router, framework or build-machine hints');
+		assert.equal(JSON.parse(await fx.read(files.find((f) => f === PAYLOAD_FILE))).d.length > 100, true, 'the payload is an opaque JSON document');
 		const loading = await fx.read('loading/index.html');
 		assert.match(loading, /class="loading"/, 'the script-free loading page is left alone');
-		assert.ok(!loading.includes('id="p-'), 'and never packed');
+		assert.ok(!isHtmlShell(loading) && !loading.includes('id="p-'), 'and never packed');
 		assert.match(loading, new RegExp(report.renamed['nebula.css']), 'but still points at the renamed stylesheet');
 
 		// 5. JavaScript keeps its behaviour with opaque strings.
@@ -184,7 +205,19 @@ test('the published static build is hardened end to end', { skip: !STATIC_DIST }
 		if (!/\.(?:css|webmanifest|txt)$/.test(file)) continue;
 		assert.doesNotMatch(await readFile(join(root, file), 'utf8'), /nebula|cloak|proxy|scramjet|wisp/i, `${file} has no purpose words`);
 	}
-	for (const file of ['index.html', 'en_US/index.html', 'en_US/index.svg', 'en_US/index.svgz', 'jp/settings/pr/index.xhtml']) {
+	const htmlRoutes = files.filter((file) => file.endsWith('index.html') && file !== 'loading/index.html');
+	assert.ok(htmlRoutes.length >= 27, `every HTML route is packed (${htmlRoutes.length})`);
+	for (const file of files) {
+		if (!file.endsWith('index.html') || file === 'loading/index.html') continue;
+		const shipped = await readFile(join(root, file), 'utf8');
+		assert.ok(isHtmlShell(shipped), `${file} ships as a static page`);
+		assert.match(shipped, /<title>[^<]*Margin of Error[^<]*<\/title>/, `${file} reads as the blog`);
+		assert.doesNotMatch(shipped, /nebula|superfission|proxy|cloak|scramjet|wisp|unblock|games|relay|localhost/i, `${file} names nothing about the application`);
+		assert.ok(files.includes(file.replace(/index\.html$/, PAYLOAD_FILE)), `${file} has its encrypted payload`);
+		const restored = readRouteDocument(join(root, file));
+		assert.match(restored, /id="?stylesheet"?|data-action="?home"?/, `${file} restores the app`);
+	}
+	for (const file of ['en_US/index.svg', 'en_US/index.svgz', 'jp/settings/pr/index.xhtml']) {
 		const shipped = file.endsWith('.svgz') ? '' : await readFile(join(root, file), 'utf8');
 		if (shipped) {
 			assert.match(shipped, /id="p-[0-9a-f]{8}">/, `${file} ships as a shell`);
