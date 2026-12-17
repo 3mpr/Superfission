@@ -1,259 +1,134 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Generated from the matching compressed SVG source by Superfission's static format builder. Do not edit by hand. --><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="position: fixed; top: 0; left: 0;">
-  <style><![CDATA[]]></style>
-  <foreignObject x="0" y="0" width="100%" height="100%">
-    <body xmlns="http://www.w3.org/1999/xhtml" class="min-h-full bg-primary font-roboto text-text-color antialiased">
-      <meta charset="UTF-8" />
-      <link data-astro-transition-persist="astro-jgduxsen-2" rel="stylesheet" href="../../ob-fonts.css" id="obfuscated-font-stylesheet" />
-      <title>AI Chat</title>
-      <meta charset="UTF-8" />
-      <link rel="canonical" href="http://localhost:4321/en_US/ai/" />
-      <meta name="robots" content="index, follow" />
-      <meta property="og:title" content="" />
-      <meta property="og:type" content="website" />
-      <meta property="og:image" content="" />
-      <meta property="og:url" content="http://localhost:4321/en_US/ai/" />
-      <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:image:alt" content="false logo" />
-      <link rel="icon" type="image/svg+xml" href="../../favicon.svg" id="favicon" />
-      <link rel="manifest" href="../../manifest.webmanifest" />
-      <link rel="apple-touch-icon" href="../../logo.png" />
-      <link />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-      <meta name="theme-color" content="#14171f" />
-      <meta name="mobile-web-app-capable" content="yes" />
-      <meta name="apple-mobile-web-app-capable" content="yes" />
-      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-      <meta name="apple-mobile-web-app-title" content="Superfission" />
-      <meta name="generator" content="Astro v7.4.14" />
-      <link data-astro-transition-persist="astro-m4cmtus4-3" rel="stylesheet" href="../../nebula.css" id="stylesheet" />
-      <meta name="astro-view-transitions-enabled" content="true" />
-      <meta name="astro-view-transitions-fallback" content="animate" />
-      <link rel="stylesheet" href="../../_astro/Layout.DlaB2Hxg.css" />
-      <link rel="stylesheet" href="../../_astro/AIChat.CpmLmly0.css" />
-      <header id="navbar" class="relative z-30" data-no-obfuscate="" data-astro-cid-nen7h5rs=""> <div class="mx-auto flex h-full max-w-7xl items-center gap-4 xl:gap-8" data-astro-cid-nen7h5rs=""> <a href="../index.xsl" class="chrome-brand flex min-h-12 min-w-0 items-center gap-2 rounded-lg font-bold tracking-tight" aria-label="Superfission — Home" data-astro-cid-nen7h5rs=""> <span class="h-8 w-8 shrink-0 text-[color:var(--sf-nav-accent)]" data-astro-cid-nen7h5rs=""><svg version="1.2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" fill="currentColor" style="width: 100%; height: 100%;" aria-hidden="true" focusable="false" role="img" aria-label="Superfission"><title>Superfission</title> <ellipse cx="200" cy="200" rx="158" ry="58" fill="none" stroke="currentColor" stroke-width="11" transform="rotate(-24 200 200)"></ellipse> <ellipse cx="200" cy="200" rx="158" ry="58" fill="none" stroke="currentColor" stroke-width="11" transform="rotate(52 200 200)"></ellipse> <circle cx="162" cy="200" r="37"></circle> <circle cx="240" cy="200" r="37"></circle> <path d="M201 138l11 24-11 24-11-24z"></path> <circle cx="202" cy="104" r="10"></circle> <circle cx="296" cy="150" r="8"></circle> <circle cx="106" cy="150" r="8"></circle> <circle cx="202" cy="298" r="9"></circle> </svg></span> <span class="truncate" data-astro-cid-nen7h5rs="">Superfission</span> </a> <nav class="hidden h-full flex-1 items-center gap-1 lg:flex" aria-label="Main navigation" data-astro-cid-nen7h5rs=""> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:browser" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:browser"><path fill="currentColor" d="M216 40H40a16 16 0 0 0-16 16v144a16 16 0 0 0 16 16h176a16 16 0 0 0 16-16V56a16 16 0 0 0-16-16m0 16v32H40V56Zm0 144H40v-96h176z" /></symbol><use href="#ai:ph:browser"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Browser</span> </a> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3 is-current" href="../browser/index.xsl?url=sf%3A%2F%2Fai" aria-current="page" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:chat-circle-dots" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:chat-circle-dots"><path fill="currentColor" d="M140 128a12 12 0 1 1-12-12a12 12 0 0 1 12 12m-56-12a12 12 0 1 0 12 12a12 12 0 0 0-12-12m88 0a12 12 0 1 0 12 12a12 12 0 0 0-12-12m60 12a104 104 0 0 1-152.88 91.82l-34.05 11.35a16 16 0 0 1-20.24-20.24l11.35-34.05A104 104 0 1 1 232 128m-16 0a88 88 0 1 0-164.19 44.06a8 8 0 0 1 .66 6.54L40 216l37.4-12.47a7.9 7.9 0 0 1 2.53-.42a8 8 0 0 1 4 1.08A88 88 0 0 0 216 128" /></symbol><use href="#ai:ph:chat-circle-dots"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">AI Chat</span> </a> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl?url=sf%3A%2F%2Fgames" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:game-controller" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:game-controller"><path fill="currentColor" d="M176 112h-24a8 8 0 0 1 0-16h24a8 8 0 0 1 0 16m-72-16h-8v-8a8 8 0 0 0-16 0v8h-8a8 8 0 0 0 0 16h8v8a8 8 0 0 0 16 0v-8h8a8 8 0 0 0 0-16m137.48 104.65a36 36 0 0 1-54.94 4.81c-.12-.12-.24-.24-.35-.37L146.48 160h-37l-39.67 45.09l-.35.37A36.08 36.08 0 0 1 44 216a36 36 0 0 1-35.44-42.25a.7.7 0 0 1 0-.14l16.37-84.09A59.88 59.88 0 0 1 83.89 40H172a60.08 60.08 0 0 1 59 49.25v.18l16.37 84.17a.7.7 0 0 1 0 .14a35.74 35.74 0 0 1-5.89 26.91M172 144a44 44 0 0 0 0-88H83.89a43.9 43.9 0 0 0-43.21 36.37v.13L24.3 176.59A20 20 0 0 0 58 194.3l41.92-47.59a8 8 0 0 1 6-2.71Zm59.7 32.59l-8.74-45A60 60 0 0 1 172 160h-4.2l30.2 34.31a20.09 20.09 0 0 0 17.46 5.39a20 20 0 0 0 16.23-23.11Z" /></symbol><use href="#ai:ph:game-controller"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Games</span> </a> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl?url=sf%3A%2F%2Fextensions" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:puzzle-piece" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:puzzle-piece"><path fill="currentColor" d="M220.27 158.54a8 8 0 0 0-7.7-.46a20 20 0 1 1 0-36.16a8 8 0 0 0 11.43-7.23V72a16 16 0 0 0-16-16h-36.22a35 35 0 0 0 .22-4a36.1 36.1 0 0 0-11.36-26.24a36 36 0 0 0-60.55 23.62a36.6 36.6 0 0 0 .14 6.62H64a16 16 0 0 0-16 16v32.22a35 35 0 0 0-4-.22a36.12 36.12 0 0 0-26.24 11.36a35.7 35.7 0 0 0-9.69 27a36.08 36.08 0 0 0 33.31 33.6a35.7 35.7 0 0 0 6.62-.14V208a16 16 0 0 0 16 16h144a16 16 0 0 0 16-16v-42.69a8 8 0 0 0-3.73-6.77M208 208H64v-42.69a8 8 0 0 0-11.43-7.23a20 20 0 1 1 0-36.16A8 8 0 0 0 64 114.69V72h46.69a8 8 0 0 0 7.23-11.43a20 20 0 1 1 36.16 0A8 8 0 0 0 161.31 72H208v32.23a35.7 35.7 0 0 0-6.62-.14A36 36 0 0 0 204 176a35 35 0 0 0 4-.22Z" /></symbol><use href="#ai:ph:puzzle-piece"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Extensions</span> </a>  <div class="ml-auto flex h-full items-center gap-1" data-astro-cid-nen7h5rs=""> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl?url=sf%3A%2F%2Fsettings" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:gear-six" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:gear-six"><path fill="currentColor" d="M128 80a48 48 0 1 0 48 48a48.05 48.05 0 0 0-48-48m0 80a32 32 0 1 1 32-32a32 32 0 0 1-32 32m109.94-52.79a8 8 0 0 0-3.89-5.4l-29.83-17l-.12-33.62a8 8 0 0 0-2.83-6.08a111.9 111.9 0 0 0-36.72-20.67a8 8 0 0 0-6.46.59L128 41.85L97.88 25a8 8 0 0 0-6.47-.6a112.1 112.1 0 0 0-36.68 20.75a8 8 0 0 0-2.83 6.07l-.15 33.65l-29.83 17a8 8 0 0 0-3.89 5.4a106.5 106.5 0 0 0 0 41.56a8 8 0 0 0 3.89 5.4l29.83 17l.12 33.62a8 8 0 0 0 2.83 6.08a111.9 111.9 0 0 0 36.72 20.67a8 8 0 0 0 6.46-.59L128 214.15L158.12 231a7.9 7.9 0 0 0 3.9 1a8.1 8.1 0 0 0 2.57-.42a112.1 112.1 0 0 0 36.68-20.73a8 8 0 0 0 2.83-6.07l.15-33.65l29.83-17a8 8 0 0 0 3.89-5.4a106.5 106.5 0 0 0-.03-41.52m-15 34.91l-28.57 16.25a8 8 0 0 0-3 3c-.58 1-1.19 2.06-1.81 3.06a7.94 7.94 0 0 0-1.22 4.21l-.15 32.25a95.9 95.9 0 0 1-25.37 14.3L134 199.13a8 8 0 0 0-3.91-1h-3.83a8.1 8.1 0 0 0-4.1 1l-28.84 16.1A96 96 0 0 1 67.88 201l-.11-32.2a8 8 0 0 0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.1 8.1 0 0 0-3-3.06l-28.6-16.29a90.5 90.5 0 0 1 0-28.26l28.52-16.28a8 8 0 0 0 3-3c.58-1 1.19-2.06 1.81-3.06a7.94 7.94 0 0 0 1.22-4.21l.15-32.25a95.9 95.9 0 0 1 25.37-14.3L122 56.87a8 8 0 0 0 4.1 1h3.64a8.1 8.1 0 0 0 4.1-1l28.84-16.1A96 96 0 0 1 188.12 55l.11 32.2a8 8 0 0 0 1.22 4.22c.62 1 1.23 2 1.8 3.06a8.1 8.1 0 0 0 3 3.06l28.6 16.29a90.5 90.5 0 0 1 .05 28.29Z" /></symbol><use href="#ai:ph:gear-six"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Settings</span> </a> <span class="mx-2 h-6 w-px bg-[var(--sf-border-subtle)]" aria-hidden="true" data-astro-cid-nen7h5rs=""></span> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl?url=https%3A%2F%2Fdiscord.gg%2Fg6aHY2Ufhx" title="Want more links?" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:discord-logo" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:discord-logo"><path fill="currentColor" d="M104 140a12 12 0 1 1-12-12a12 12 0 0 1 12 12m60-12a12 12 0 1 0 12 12a12 12 0 0 0-12-12m74.45 64.9l-67 29.71a16.17 16.17 0 0 1-21.71-9.1l-8.11-22q-6.72.45-13.63.46t-13.63-.46l-8.11 22a16.18 16.18 0 0 1-21.71 9.1l-67-29.71a15.93 15.93 0 0 1-9.06-18.51L38 58a16.07 16.07 0 0 1 13-11.86l36.06-5.93a16.22 16.22 0 0 1 18.26 11.88l3.26 12.84Q118.11 64 128 64t19.4.93l3.26-12.84a16.21 16.21 0 0 1 18.26-11.88L205 46.14A16.07 16.07 0 0 1 218 58l29.53 116.38a15.93 15.93 0 0 1-9.08 18.52M232 178.28L202.47 62h-.08l-36.06-6a.17.17 0 0 0-.17 0l-2.83 11.14c5 .94 10 2.06 14.83 3.42A8 8 0 0 1 176 86.31a8 8 0 0 1-2.16-.3A172.3 172.3 0 0 0 128 80a172.3 172.3 0 0 0-45.84 6a8 8 0 1 1-4.32-15.4c4.82-1.36 9.78-2.48 14.82-3.42L89.83 56h-.12l-36.1 5.93a.2.2 0 0 0-.09 0L24 178.33L91 208a.23.23 0 0 0 .22 0L98 189.72a173 173 0 0 1-20.14-4.32a8 8 0 0 1 4.3-15.4a172 172 0 0 0 45.84 6a172 172 0 0 0 45.84-6a8 8 0 0 1 4.32 15.41a173 173 0 0 1-20.16 4.31l6.75 18.28a.22.22 0 0 0 .21 0Z" /></symbol><use href="#ai:ph:discord-logo"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Discord</span> </a> </div> </nav> <button type="button" class="group ml-auto flex min-h-12 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold lg:hidden" id="mobileNavTrigger" aria-controls="mobilenavwrapper" aria-expanded="false" aria-label="Open menu" data-close-label="Close menu" data-astro-cid-nen7h5rs=""> Menu <svg width="20" height="20" viewBox="0 0 256 256" id="hamburger_menu" class="group-aria-expanded:hidden" aria-hidden="true" data-astro-cid-nen7h5rs="true" data-icon="ph:list-bold" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:list-bold"><path fill="currentColor" d="M228 128a12 12 0 0 1-12 12H40a12 12 0 0 1 0-24h176a12 12 0 0 1 12 12M40 76h176a12 12 0 0 0 0-24H40a12 12 0 0 0 0 24m176 104H40a12 12 0 0 0 0 24h176a12 12 0 0 0 0-24" /></symbol><use href="#ai:ph:list-bold"></use>  </svg> <svg width="20" height="20" viewBox="0 0 256 256" id="right_caret" class="hidden group-aria-expanded:block" aria-hidden="true" data-astro-cid-nen7h5rs="true" data-icon="ph:x-bold" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:x-bold"><path fill="currentColor" d="M208.49 191.51a12 12 0 0 1-17 17L128 145l-63.51 63.49a12 12 0 0 1-17-17L111 128L47.51 64.49a12 12 0 0 1 17-17L128 111l63.51-63.52a12 12 0 0 1 17 17L145 128Z" /></symbol><use href="#ai:ph:x-bold"></use>  </svg> </button> </div> </header> <div class="sf-page-container fixed inset-0 z-10">  <nebula-ai-chat class="ai-chat" data-astro-cid-z6qp2nd5="true"> <div class="ai-shell" data-astro-cid-z6qp2nd5=""> <header class="ai-topbar" data-astro-cid-z6qp2nd5=""> <h1 data-astro-cid-z6qp2nd5=""><svg width="24" height="24" viewBox="0 0 256 256" aria-hidden="true" data-astro-cid-z6qp2nd5="true" data-icon="ph:chat-circle-dots-duotone" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:chat-circle-dots-duotone"><g fill="currentColor"><path d="M224 128a96 96 0 0 1-144.07 83.11l-37.39 12.47a8 8 0 0 1-10.12-10.12l12.47-37.39A96 96 0 1 1 224 128" opacity=".2" /><path d="M128 24a104 104 0 0 0-91.82 152.88l-11.35 34.05a16 16 0 0 0 20.24 20.24l34.05-11.35A104 104 0 1 0 128 24m0 192a87.87 87.87 0 0 1-44.06-11.81a8 8 0 0 0-4-1.08a7.9 7.9 0 0 0-2.53.42L40 216l12.47-37.4a8 8 0 0 0-.66-6.54A88 88 0 1 1 128 216m12-88a12 12 0 1 1-12-12a12 12 0 0 1 12 12m-44 0a12 12 0 1 1-12-12a12 12 0 0 1 12 12m88 0a12 12 0 1 1-12-12a12 12 0 0 1 12 12" /></g></symbol><use href="#ai:ph:chat-circle-dots-duotone"></use>  </svg> AI Chat</h1> <label class="ai-agent-toggle" title="When on, the AI may request actions in this tab. Actions need your approval before they run." data-astro-cid-z6qp2nd5=""><input type="checkbox" data-agent-mode="" aria-describedby="ai-agent-mode-hint" title="Actions need your approval before the AI can act in this tab." data-astro-cid-z6qp2nd5="" /> Agent</label> <button type="button" class="ai-btn" data-action="new-chat" aria-label="New chat" title="New chat" data-astro-cid-z6qp2nd5=""> <svg width="16" height="16" viewBox="0 0 256 256" aria-hidden="true" data-astro-cid-z6qp2nd5="true" data-icon="ph:note-pencil" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:note-pencil"><path fill="currentColor" d="m229.66 58.34l-32-32a8 8 0 0 0-11.32 0l-96 96A8 8 0 0 0 88 128v32a8 8 0 0 0 8 8h32a8 8 0 0 0 5.66-2.34l96-96a8 8 0 0 0 0-11.32M124.69 152H104v-20.69l64-64L188.69 88ZM200 76.69L179.31 56L192 43.31L212.69 64ZM224 128v80a16 16 0 0 1-16 16H48a16 16 0 0 1-16-16V48a16 16 0 0 1 16-16h80a8 8 0 0 1 0 16H48v160h160v-80a8 8 0 0 1 16 0" /></symbol><use href="#ai:ph:note-pencil"></use>  </svg> New chat
-</button> </header> <p id="ai-agent-mode-hint" class="ai-agent-hint" data-astro-cid-z6qp2nd5="">Actions need your approval before the AI can act in this tab.</p> <details class="ai-connection" data-connection-details="" open="" data-astro-cid-z6qp2nd5=""> <summary data-astro-cid-z6qp2nd5=""> <svg width="20" height="20" viewBox="0 0 256 256" aria-hidden="true" data-astro-cid-z6qp2nd5="true" data-icon="ph:sliders-horizontal" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:sliders-horizontal"><path fill="currentColor" d="M40 88h33a32 32 0 0 0 62 0h81a8 8 0 0 0 0-16h-81a32 32 0 0 0-62 0H40a8 8 0 0 0 0 16m64-24a16 16 0 1 1-16 16a16 16 0 0 1 16-16m112 104h-17a32 32 0 0 0-62 0H40a8 8 0 0 0 0 16h97a32 32 0 0 0 62 0h17a8 8 0 0 0 0-16m-48 24a16 16 0 1 1 16-16a16 16 0 0 1-16 16" /></symbol><use href="#ai:ph:sliders-horizontal"></use>  </svg>
-Connection
-<span class="ai-next-key" data-astro-cid-z6qp2nd5="">Add an API key</span> <span class="ai-next-model" data-astro-cid-z6qp2nd5="">Choose a model</span> <span class="ai-model-pill" data-model-pill="" title="Active model" data-astro-cid-z6qp2nd5="">No model</span> <svg width="16" height="16" viewBox="0 0 256 256" aria-hidden="true" data-astro-cid-z6qp2nd5="true" data-icon="ph:caret-down-bold" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:caret-down-bold"><path fill="currentColor" d="m216.49 104.49l-80 80a12 12 0 0 1-17 0l-80-80a12 12 0 0 1 17-17L128 159l71.51-71.52a12 12 0 0 1 17 17Z" /></symbol><use href="#ai:ph:caret-down-bold"></use>  </svg> </summary> <div class="ai-connection-body" data-astro-cid-z6qp2nd5=""> <div class="ai-field-grid" data-astro-cid-z6qp2nd5=""> <div class="ai-field" data-astro-cid-z6qp2nd5=""> <label for="ai-base-url" data-astro-cid-z6qp2nd5="">API base URL</label> <input class="sf-input" id="ai-base-url" data-base-url="" type="url" value="https://gpt.crax.lol/v1" maxlength="4096" required="" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ai-base-hint" data-astro-cid-z6qp2nd5="" /> <small id="ai-base-hint" data-astro-cid-z6qp2nd5="">Use crax-gpt or any OpenAI-compatible endpoint with HTTPS and a /v1 path.</small> </div> <div class="ai-field" data-astro-cid-z6qp2nd5=""> <label for="ai-api-key" data-astro-cid-z6qp2nd5="">API key</label> <input class="sf-input" id="ai-api-key" data-api-key="" type="password" placeholder="Paste your API key" maxlength="8192" required="" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="ai-key-hint" data-astro-cid-z6qp2nd5="" /> <small class="ai-partner-line" data-astro-cid-z6qp2nd5="">
-Free API keys at <a href="../browser/index.xsl?url=https%3A%2F%2Fgpt.crax.lol" data-partner-link="" aria-describedby="ai-partner-hint" data-astro-cid-z6qp2nd5="">crax-gpt<svg width="12" height="12" viewBox="0 0 256 256" aria-hidden="true" data-astro-cid-z6qp2nd5="true" data-icon="ph:arrow-up-right-bold" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:arrow-up-right-bold"><path fill="currentColor" d="M204 64v104a12 12 0 0 1-24 0V93L72.49 200.49a12 12 0 0 1-17-17L163 76H88a12 12 0 0 1 0-24h104a12 12 0 0 1 12 12" /></symbol><use href="#ai:ph:arrow-up-right-bold"></use>  </svg></a>.
-<span id="ai-partner-hint" data-astro-cid-z6qp2nd5="">Sign up and link Discord. Provider limits apply.</span> </small> </div> </div> <div class="ai-field" data-astro-cid-z6qp2nd5=""> <label for="ai-model" data-astro-cid-z6qp2nd5="">Model</label> <div class="ai-model-row" data-astro-cid-z6qp2nd5=""> <input class="sf-input" id="ai-model" data-model="" type="text" list="ai-models" placeholder="Choose or enter a model ID" maxlength="256" required="" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-astro-cid-z6qp2nd5="" /> <datalist id="ai-models" data-models="" data-astro-cid-z6qp2nd5=""></datalist> <button type="button" class="ai-btn ai-load" data-action="load-models" data-astro-cid-z6qp2nd5=""> <svg width="16" height="16" viewBox="0 0 256 256" aria-hidden="true" data-astro-cid-z6qp2nd5="true" data-icon="ph:arrows-clockwise" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:arrows-clockwise"><path fill="currentColor" d="M224 48v48a8 8 0 0 1-8 8h-48a8 8 0 0 1 0-16h28.69l-14.63-14.63a79.56 79.56 0 0 0-56.13-23.43h-.45a79.52 79.52 0 0 0-55.89 22.77a8 8 0 0 1-11.18-11.44a96 96 0 0 1 135 .79L208 76.69V48a8 8 0 0 1 16 0m-37.59 135.29a80 80 0 0 1-112.47-.66L59.31 168H88a8 8 0 0 0 0-16H40a8 8 0 0 0-8 8v48a8 8 0 0 0 16 0v-28.69l14.63 14.63A95.43 95.43 0 0 0 130 222.06h.53a95.36 95.36 0 0 0 67.07-27.33a8 8 0 0 0-11.18-11.44Z" /></symbol><use href="#ai:ph:arrows-clockwise"></use>  </svg> Load models
-</button> <button type="button" class="ai-btn ai-btn-primary ai-done" data-chat-done="" data-astro-cid-z6qp2nd5="">
-Go to chat <svg width="16" height="16" viewBox="0 0 256 256" aria-hidden="true" data-astro-cid-z6qp2nd5="true" data-icon="ph:arrow-right-bold" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:arrow-right-bold"><path fill="currentColor" d="m224.49 136.49l-72 72a12 12 0 0 1-17-17L187 140H40a12 12 0 0 1 0-24h147l-51.49-51.52a12 12 0 0 1 17-17l72 72a12 12 0 0 1-.02 17.01" /></symbol><use href="#ai:ph:arrow-right-bold"></use>  </svg> </button> </div> </div> <div class="ai-field" data-astro-cid-z6qp2nd5=""> <label class="ai-remember" data-astro-cid-z6qp2nd5=""><input type="checkbox" data-remember-ai="" aria-describedby="ai-key-hint" data-astro-cid-z6qp2nd5="" /> Remember key, settings &#38; chat on this device</label> <small id="ai-key-hint" data-astro-cid-z6qp2nd5="">Memory only by default. Anyone using this browser profile can read a locally saved key. Turn off Remember to erase saved data.</small> </div> <small data-astro-cid-z6qp2nd5="">Requests go to your provider through Relay. Only use providers and Relay servers you trust.</small> </div> </details> <section class="ai-conversation" aria-label="Conversation" data-astro-cid-z6qp2nd5=""> <div class="ai-thread" data-thread="" role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions text" aria-busy="false" tabindex="0" data-astro-cid-z6qp2nd5=""></div> <div class="ai-empty" data-empty="" data-astro-cid-z6qp2nd5=""> <span class="sf-empty-icon" aria-hidden="true" data-astro-cid-z6qp2nd5=""><svg width="32" height="32" viewBox="0 0 256 256" data-astro-cid-z6qp2nd5="true" data-icon="ph:sparkle-duotone" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:sparkle-duotone"><g fill="currentColor"><path d="m194.82 151.43l-55.09 20.3l-20.3 55.09a7.92 7.92 0 0 1-14.86 0l-20.3-55.09l-55.09-20.3a7.92 7.92 0 0 1 0-14.86l55.09-20.3l20.3-55.09a7.92 7.92 0 0 1 14.86 0l20.3 55.09l55.09 20.3a7.92 7.92 0 0 1 0 14.86" opacity=".2" /><path d="M197.58 129.06L146 110l-19-51.62a15.92 15.92 0 0 0-29.88 0L78 110l-51.62 19a15.92 15.92 0 0 0 0 29.88L78 178l19 51.62a15.92 15.92 0 0 0 29.88 0L146 178l51.62-19a15.92 15.92 0 0 0 0-29.88ZM137 164.22a8 8 0 0 0-4.74 4.74L112 223.85L91.78 169a8 8 0 0 0-4.78-4.78L32.15 144L87 123.78a8 8 0 0 0 4.78-4.78L112 64.15L132.22 119a8 8 0 0 0 4.74 4.74L191.85 144ZM144 40a8 8 0 0 1 8-8h16V16a8 8 0 0 1 16 0v16h16a8 8 0 0 1 0 16h-16v16a8 8 0 0 1-16 0V48h-16a8 8 0 0 1-8-8m104 48a8 8 0 0 1-8 8h-8v8a8 8 0 0 1-16 0v-8h-8a8 8 0 0 1 0-16h8v-8a8 8 0 0 1 16 0v8h8a8 8 0 0 1 8 8" /></g></symbol><use href="#ai:ph:sparkle-duotone"></use>  </svg></span> <h2 class="ai-empty-title" data-astro-cid-z6qp2nd5="">What can I help with?</h2> <p class="ai-empty-sub" data-astro-cid-z6qp2nd5="">Ask a question or paste text to summarize.</p> </div> <p class="ai-status" data-status="" role="status" aria-live="polite" aria-atomic="true" data-astro-cid-z6qp2nd5="">Ready when you are. Add an API key and choose a model.</p> <div class="ai-agent-live" data-agent-live="" hidden="" aria-live="polite" data-astro-cid-z6qp2nd5=""></div> <div class="ai-agent-approval" data-agent-approval="" hidden="" role="alertdialog" aria-labelledby="ai-agent-approval-title" data-astro-cid-z6qp2nd5=""> <p id="ai-agent-approval-title" data-astro-cid-z6qp2nd5="">Approval needed</p> <p data-agent-approval-text="" data-astro-cid-z6qp2nd5=""></p> <p class="ai-approval-risk" data-agent-approval-risk="" data-astro-cid-z6qp2nd5=""></p> <div class="ai-agent-approval-actions" data-astro-cid-z6qp2nd5=""> <button type="button" class="ai-btn ai-btn-primary" data-action="agent-allow-once" data-astro-cid-z6qp2nd5="">Allow once</button> <button type="button" class="ai-btn ai-btn-subtle" data-action="agent-allow-tab" data-astro-cid-z6qp2nd5="">Allow for this tab</button> <button type="button" class="ai-btn ai-btn-subtle" data-action="agent-deny" data-astro-cid-z6qp2nd5="">Deny</button> </div> </div> <form class="ai-composer" data-composer="" data-astro-cid-z6qp2nd5=""> <label for="ai-message" class="ai-sr" data-astro-cid-z6qp2nd5="">Message</label> <div class="ai-composer-box" data-astro-cid-z6qp2nd5=""> <div class="ai-attachments" data-attachments="" hidden="" data-astro-cid-z6qp2nd5=""> <span class="ai-attachment-label" data-astro-cid-z6qp2nd5="">Shared tab image</span> <span class="ai-attachment-thumbs" data-attachment-thumbs="" data-astro-cid-z6qp2nd5=""></span> </div> <textarea id="ai-message" data-message="" rows="2" maxlength="32000" placeholder="Ask anything" enterkeyhint="send" aria-describedby="ai-message-hint" data-astro-cid-z6qp2nd5=""></textarea> <div class="ai-composer-bar" data-astro-cid-z6qp2nd5=""> <small id="ai-message-hint" data-astro-cid-z6qp2nd5="">Enter to send · Shift+Enter for new line</small> <div class="ai-composer-actions" data-astro-cid-z6qp2nd5=""> <button type="button" class="ai-btn ai-btn-subtle" data-action="stop" hidden="" data-astro-cid-z6qp2nd5="">Stop</button> <button type="submit" class="ai-btn ai-btn-primary ai-send" data-send="" aria-label="Send message" title="Send" data-astro-cid-z6qp2nd5=""> <svg width="20" height="20" viewBox="0 0 256 256" aria-hidden="true" data-astro-cid-z6qp2nd5="true" data-icon="ph:arrow-up-bold" xmlns="http://www.w3.org/2000/svg">   <symbol id="ai:ph:arrow-up-bold"><path fill="currentColor" d="M208.49 120.49a12 12 0 0 1-17 0L140 69v147a12 12 0 0 1-24 0V69l-51.51 51.49a12 12 0 0 1-17-17l72-72a12 12 0 0 1 17 0l72 72a12 12 0 0 1 0 17" /></symbol><use href="#ai:ph:arrow-up-bold"></use>  </svg> </button> </div> </div> </div> <p class="ai-disclaimer" data-astro-cid-z6qp2nd5="">By default, Superfission does not save chats; providers may retain requests. AI can make mistakes.</p> </form> </section> <div class="ai-ad" data-astro-cid-z6qp2nd5=""><sf-ad-unit aria-label="Advertisement" data-no-obfuscate="true">  <div class="sf-ad-frame" style="width: 100%; margin: auto; position: relative; z-index: 99998;"> <iframe data-aa="2465870" src="//acceptable.a-ads.com/2465870/?size=Adaptive" title="Advertisement" style="border:0; padding:0; width:100%; height:var(--sf-ad-height, 160px); overflow:hidden; display:block; margin:auto; position:static; inset:auto; background:transparent;"></iframe> </div>  </sf-ad-unit></div> </div> <noscript>AI chat requires JavaScript and a working Relay connection.</noscript> </nebula-ai-chat>  </div> <div id="mobilenavwrapper" class="fixed inset-x-0 top-[var(--chrome-header-height)] bottom-0 z-20" inert="" aria-hidden="true"> <nav id="mobilenav" class="ml-auto flex h-full flex-col gap-2 overflow-y-auto overscroll-contain p-4" aria-label="Main navigation" data-no-obfuscate=""> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:browser" xmlns="http://www.w3.org/2000/svg">   <use href="#ai:ph:browser"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Browser</span> </a> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3 is-current" href="../browser/index.xsl?url=sf%3A%2F%2Fai" aria-current="page" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:chat-circle-dots" xmlns="http://www.w3.org/2000/svg">   <use href="#ai:ph:chat-circle-dots"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">AI Chat</span> </a> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl?url=sf%3A%2F%2Fgames" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:game-controller" xmlns="http://www.w3.org/2000/svg">   <use href="#ai:ph:game-controller"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Games</span> </a> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl?url=sf%3A%2F%2Fextensions" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:puzzle-piece" xmlns="http://www.w3.org/2000/svg">   <use href="#ai:ph:puzzle-piece"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Extensions</span> </a>  <span class="my-2 h-px shrink-0 bg-[var(--sf-border-subtle)]" aria-hidden="true"></span> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl?url=sf%3A%2F%2Fsettings" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:gear-six" xmlns="http://www.w3.org/2000/svg">   <use href="#ai:ph:gear-six"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Settings</span> </a> <a class="chrome-nav-link flex min-h-12 shrink-0 items-center gap-3 px-4 py-2 font-medium lg:h-full lg:gap-2 lg:px-2 lg:text-sm xl:px-3" href="../browser/index.xsl?url=https%3A%2F%2Fdiscord.gg%2Fg6aHY2Ufhx" title="Want more links?" data-astro-cid-kriaj72c=""> <svg width="20" height="20" viewBox="0 0 256 256" class="shrink-0" aria-hidden="true" focusable="false" data-astro-cid-kriaj72c="true" data-icon="ph:discord-logo" xmlns="http://www.w3.org/2000/svg">   <use href="#ai:ph:discord-logo"></use>  </svg> <span class="lg:whitespace-nowrap" data-astro-cid-kriaj72c="">Discord</span> </a> </nav> </div> <video data-astro-transition-persist="astro-crtsh4k5-4" autoplay="" muted="" loop="" id="nebulaVideo" class="pointer-events-none absolute z-0 h-[calc(100%-4rem)] w-full object-cover" aria-hidden="true"> <source data-astro-transition-persist="astro-6f3vmxz7-5" type="video/mp4" id="videosource" /> </video> <img data-astro-transition-persist="astro-tfxavhi7-6" src="" class="pointer-events-none absolute z-0 hidden h-[calc(100%-4rem)] w-full object-cover" id="nebulaImage" alt="" aria-hidden="true" />     
-    </body>
-  </foreignObject>
-  <script><![CDATA[
-(function() {
-  var ns = "http://www.w3.org/1999/xhtml";
-  var body = document.querySelector("body");
-  var head = document.createElementNS(ns, "head");
-  body.prepend(head);
-  Object.defineProperty(document, "head", { get: function() { return head; }, configurable: true });
-  Object.defineProperty(document, "body", { get: function() { return body; }, configurable: true });
-  document.createElement = function(tag, opts) {
-    var node = document.createElementNS(ns, tag, opts);
-    Object.defineProperty(node, "tagName", { get: function() { return node.localName.toUpperCase(); }, configurable: true });
-    return node;
-  };
-  // HTML vendors mount overlays on documentElement, which is SVG here.
-  var root = document.documentElement;
-  if (root && root.namespaceURI === "http://www.w3.org/2000/svg") {
-    var append = root.appendChild.bind(root);
-    var routed = new WeakSet();
-    var virtualTail = false;
-    root.appendChild = function(node) {
-      virtualTail = node.namespaceURI === ns;
-      if (!virtualTail) return append(node);
-      routed.add(node);
-      return body.appendChild(node);
-    };
-    var proto = root, last;
-    while (proto && !last) { last = Object.getOwnPropertyDescriptor(proto, "lastElementChild"); proto = Object.getPrototypeOf(proto); }
-    if (last && last.get) Object.defineProperty(root, "lastElementChild", { configurable: true, get: function() {
-      var tail = body.lastElementChild;
-      return virtualTail && tail && routed.has(tail) ? tail : last.get.call(root);
-    } });
-  }
-  // Parse writes as HTML (XML innerHTML rejects HTML entities/void tags).
-  document.write = function() {
-    var parsed = new DOMParser().parseFromString(Array.prototype.join.call(arguments, ""), "text/html");
-    function mount(source, target) {
-      Array.from(source.childNodes).forEach(function(node) {
-        var copy = document.importNode(node, true);
-        // Imported parser scripts are inert; recreate them in this realm.
-        var scripts = copy.nodeType === 1 ? (copy.localName === "script" ? [copy] : Array.from(copy.querySelectorAll("script"))) : [];
-        scripts.forEach(function(old) {
-          var active = document.createElement("script"); active.async = false;
-          Array.from(old.attributes).forEach(function(attr) { active.setAttribute(attr.name, attr.value); });
-          active.textContent = old.textContent;
-          if (old === copy) copy = active; else old.replaceWith(active);
-        });
-        target.appendChild(copy);
-      });
-    }
-    mount(parsed.head, head); mount(parsed.body, body);
-  };
-  document.writeln = function() { document.write(Array.prototype.join.call(arguments, "") + "\n"); };
-})();;
-
-self.__ddxBase=new URL("../../",location.href).href;
-(function() {
-  var base = new URL(self.__ddxBase);
-  function svgTarget(target) {
-    var url = new URL(target, location.href);
-    if (url.origin !== base.origin) return null;
-    var path = url.pathname.indexOf(base.pathname) === 0 ? url.pathname.slice(base.pathname.length) : url.pathname.slice(1);
-    path = path.replace(/\/index\.(?:html|xsl)$/, '').replace(/\/$/, '');
-    if (path && !/^(?:en_US|jp)(?:\/[^.]*)?$/.test(path)) return null;
-    var result = new URL((path ? path + '/' : '') + 'index.xsl', base);
-    result.search = url.search; result.hash = url.hash;
-    return result;
-  }
-  document.addEventListener('astro:before-preparation', function(event) {
-    if (!event.to || event.formData) return;
-    var target = svgTarget(event.to.href);
-    if (!target) return;
-    // Astro's cancellation fallback uses its original URL object, not a
-    // replacement event.to. Mutate in place before requesting a full load.
-    event.to.href = target.href;
-    event.preventDefault();
-  });
-  document.addEventListener('click', function(event) {
-    var anchor = event.target.closest && event.target.closest('a[href]');
-    if (!anchor || anchor.hasAttribute('download')) return;
-    var href = anchor.getAttribute('href');
-    if (!href || href.charAt(0) === '#') return;
-    var target = svgTarget(href);
-    if (target) anchor.setAttribute('href', target.href);
-  }, true);
-})();;
-
-window.FONT_OBFUSCATION_CONFIG = {
-        enabled: true,
-        defaultFont: "roboto",
-        excludeInputs: false,
-        obfuscateTitle: false,
-        obfuscatePlaceholders: false,
-      };;
-
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="position: fixed; top: 0; left: 0;"><desc id="p-e92342e5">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</desc><script><![CDATA[(function shellRuntime(c) {
+const SVG_NS = "http://www.w3.org/2000/svg";
+function dec(b64) {
+const bin = atob(b64);
+const u = new Uint8Array(bin.length);
+for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i) ^ c.k[i % c.k.length];
+return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+function isXml(type) {
+return /xml/i.test(type);
+}
+function svgOf(plain) {
+const parts = JSON.parse(plain);
+return parts[0] + c.s + parts[1] + "</svg>";
+}
+const marker = "id=\"" + c.m + "\"";
+const routes = new RegExp(c.r);
+const ofetch = window.fetch;
+function wrapped(input, init) {
+const pending = ofetch.apply(window, arguments);
+let url = "";
 try {
-        const markEmbedded = () => {
-          let stored = false;
-          try { stored = !!sessionStorage.getItem('superfission-embed'); } catch {}
-          if (location.hash.includes('nebula-embed') || window.name === 'superfission-embed' || (window.self !== window.top && stored)) {
-            document.documentElement.classList.add('nebula-embedded');
-          }
-        };
-        markEmbedded();
-        document.addEventListener('astro:after-swap', markEmbedded);
-        window.addEventListener('message', (event) => {
-          if (event.origin === location.origin && event.data?.type === 'superfission-embed') {
-            try { sessionStorage.setItem('superfission-embed', '1'); } catch {}
-            markEmbedded();
-          }
-        });
-      } catch {};
-
-try {
-        if (window === window.top) {
-          var sfStaleShown = false;
-          var showStale = function () {
-            if (sfStaleShown) return;
-            sfStaleShown = true;
-            var banner = document.createElement('div');
-            banner.id = 'sf-stale-banner';
-            banner.setAttribute('role', 'alert');
-            banner.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);padding:10px 14px;border:1px solid color-mix(in srgb,var(--border-color,#424c63) 70%,transparent);border-radius:12px;background:var(--navbar-color,#171b24);color:var(--input-text-color,#edf2ff);font:13px/1.4 Roboto,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45)';
-            var text = document.createElement('span');
-            text.textContent = 'Superfission was updated while this page was open. Reload to get the latest version.';
-            var button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = 'Reload';
-            button.style.cssText = 'flex:0 0 auto;padding:6px 12px;border:0;border-radius:8px;background:var(--navbar-link-color,#7cc4ff);color:var(--background-primary,#14171f);font:600 12px Roboto,system-ui,sans-serif;cursor:pointer';
-            button.onclick = function () { location.reload(); };
-            banner.appendChild(text);
-            banner.appendChild(button);
-            (document.body || document.documentElement).appendChild(banner);
-          };
-          window.addEventListener('error', function (event) {
-            var target = event.target;
-            if (!target || target === window) return;
-            var tag = target.tagName ? String(target.tagName).toLowerCase() : '';
-            if (tag === 'script') showStale();
-            else if (tag === 'link' && (target.rel === 'stylesheet' || target.rel === 'modulepreload' || target.rel === 'preload')) showStale();
-          }, true);
-          window.addEventListener('unhandledrejection', function (event) {
-            var reason = event.reason;
-            var message = reason && reason.message ? String(reason.message) : '';
-            if (/dynamically imported module|module script failed|Importing a module/i.test(message)) showStale();
-          });
-        }
-      } catch (e) {};
-
-const privacyOptOut = navigator.doNotTrack === "1" || navigator.globalPrivacyControl;
-  if (!privacyOptOut && !document.getElementById("superfission-analytics")) {
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    const analytics = document.createElement("script");
-    analytics.id = "superfission-analytics";
-    analytics.async = true;
-    analytics.src = "https://www.googletagmanager.com/gtm.js?id=GTM-TXXFV6F3";
-    document.head.appendChild(analytics);
-  };
-
-(function() { "use strict";
-var t="html-guard-attribute",e=["sf-ad-unit","[data-aads-slot]","[data-ad-slot]",".workspace-newtab-ads",".workspace-newtab-ad",".workspace-newtab-ad-footer",".workspace-library-ad",".ai-ad",".settings-ad",".settings-nav-ad"];function r(t,e,r){if(e>r)throw new RangeError("min > max");return Math.floor(t()*(r-e+1))+e}function n(t,e,n){let a="";for(let o=0,s=r(t,e,n);o<s;o++)a+="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"[r(t,0,51)];return a}function a(t,e){for(const r of e)try{if(null!==t.closest(r))return!0}catch{}return!1}function o(o=document,s={}){const c=s.exclude??[...e],u=s.random??Math.random,l=s.commentRange??[5,15],i=s.classRange??[1,8],d=s.attributeRange??[10,55],f=s.idRange??[5,15],m=s.mark??!0,g=function(t){return 9===t.nodeType?t:t.ownerDocument??document}(o),p=m?`*:not([${t}])`:"*";let h=0;for(const e of Array.from(o.querySelectorAll(p))){if(a(e,c))continue;const o=e.parentNode;if(o)for(let t=r(u,...l);t>0;t--){let t="";for(let e=r(u,10,20);e>0;e--)t+=`${n(u,1,5)}\n`;o.insertBefore(g.createComment(t),e)}e.hasAttribute("id")||(e.id=n(u,...f));for(let t=r(u,...i);t>0;t--)e.classList.add(n(u,6,20));for(let t=r(u,...d);t>0;t--)e.setAttribute(n(u,6,12),u()>.5?n(u,1,5):"");m&&e.setAttribute(t,""),h++}for(const t of Array.from(o.querySelectorAll("*")))if(!a(t,c))for(const e of Array.from(t.attributes))if(e.name.startsWith("_"))try{t.setAttribute(e.name.slice(1),e.value),t.removeAttribute(e.name)}catch{}return h}var s=["sf-ad-unit",'[draggable="true"]',"input","textarea","select",'[contenteditable]:not([contenteditable="false"])',"[data-address]","[data-newtab-address]","[data-ai-source]","[data-connection-source]","[data-library]","[data-toolkit]","[data-devtools]","[data-command-palette]","[data-bookmark-pop]","[data-site-info]","[data-media-sessions]","[data-shortcuts-pop]","[data-tab-search]","dialog",'[role="dialog"]','[role="alertdialog"]'].join(",");function c(t){const e=t;if(!e||"function"!=typeof e.closest)return!1;try{return null!==e.closest(s)}catch{return!1}}function u(t,e,r){const n=r.target??document;return n.addEventListener(t,e),()=>n.removeEventListener(t,e)}var l=["log","debug","warn","error","dir","dirxml","assert","table"];var i="html-guard-reload-at";function d(t={}){const e=t.intervalMs??1e3,r=t.thresholdMs??120,n=t.strikes??2,a=t.onDetected??(()=>{!function(t=Date.now()){try{const e=Number(sessionStorage.getItem(i)||0);if(e&&t-e<5e3)return!1;sessionStorage.setItem(i,String(t))}catch{}location.reload()}()}),o=t.probe??(()=>{const t=Date.now();return(0,eval)("debugger"),Date.now()-t});let s=0;const c=setInterval(()=>{try{if(o()<=r)return void(s=0);if(++s<n)return;clearInterval(c),a()}catch{}},e);return()=>clearInterval(c)}var f=null;function m(t={}){if(f)return f;const e=t.root??document,r=[];if(t.obfuscate??!0){const n=()=>{try{o(e)}catch{}};n();const a=setInterval(n,t.obfuscationIntervalMs??2e3);r.push(()=>clearInterval(a))}(t.contextMenu??!0)&&r.push(function(t={}){const e=t.allow??c;return u("contextmenu",t=>{e(t.target)||t.preventDefault()},t)}()),(t.drag??!0)&&r.push(function(t={}){const e=t.allow??c;return u("dragstart",t=>{e(t.target)||t.preventDefault()},t)}()),(t.selection??!0)&&r.push(function(t={}){const e=t.allow??c;return u("selectstart",t=>{e(t.target)||t.preventDefault()},t)}()),(t.shortcuts??!0)&&r.push(function(t={}){return u("keydown",t=>{const e=t,r=String(e.key??"").toUpperCase(),n=e.ctrlKey||e.metaKey;("F12"===r||n&&e.shiftKey&&("I"===r||"J"===r||"C"===r)||n&&!e.shiftKey&&"U"===r)&&t.preventDefault()},t)}()),(t.antiDevTools??!0)&&r.push(d()),t.consoleOutput&&r.push(function(t=console){const e=new Map,r=t;for(const n of l){e.set(n,r[n]);try{r[n]=()=>null}catch{}}return()=>{for(const[t,n]of e)try{r[t]=n}catch{}}}());const n=()=>{for(const t of r)t();f=null};return f=n,n}var g=()=>m({antiDevTools:!1});g(),document.addEventListener("astro:page-load",g);
-})();;
-
-(function() { "use strict";
-document.addEventListener("astro:page-load",()=>{const e=document.querySelector(".sf-page-container > .ai-chat"),t=window.visualViewport;if(!e||!t||!matchMedia("(pointer: coarse)").matches)return;const o=()=>{t.scale>1.01||!t.height||(e.style.setProperty("--ai-viewport-top",`${t.offsetTop}px`),e.style.setProperty("--ai-viewport-bottom",`${t.offsetTop+t.height}px`))},r=new AbortController;t.addEventListener("resize",o,{signal:r.signal}),t.addEventListener("scroll",o,{signal:r.signal}),document.addEventListener("astro:before-swap",()=>r.abort(),{once:!0}),o()});
-})();;
-
-(function() {
-  var ns = "http://www.w3.org/1999/xhtml";
-  var d = document;
-  var b = d.querySelector("body");
-
-  function loadModules() {
-    var mods = [{"src":"../../_astro/Loader.astro_astro_type_script_index_0_lang.BBvYIxs0.js","co":false},{"src":"../../_astro/ClientRouter.astro_astro_type_script_index_0_lang.DI6gs2vU.js","co":false},{"src":"../../_astro/Layout.astro_astro_type_script_index_0_lang.DFAHj17c.js","co":false},{"src":"../../_astro/AIChat.astro_astro_type_script_index_0_lang.E121sjAU.js","co":false},{"src":"../../_astro/MobileNavigation.astro_astro_type_script_index_0_lang.ANnBFVYn.js","co":false},{"src":"../../_astro/AdBlockNotice.astro_astro_type_script_index_0_lang.D2ET9hfk.js","co":false}];
-    var remaining = mods.length;
-    var pageReady = false;
-    d.addEventListener("astro:page-load", function() { pageReady = true; }, { once: true });
-    mods.forEach(function(m) {
-      var s = d.createElementNS(ns, "script");
-      s.setAttribute("type", "module");
-      s.setAttribute("src", m.src);
-      if (m.co) s.setAttribute("crossorigin", "");
-      s.onload = s.onerror = function() {
-        s.onload = s.onerror = null;
-        if (--remaining) return;
-        d.dispatchEvent(new Event("DOMContentLoaded"));
-        if (!pageReady && d.readyState === "complete") d.dispatchEvent(new Event("astro:page-load"));
-      };
-      b.appendChild(s);
-      function resume() {
-        if (!s.onload) return;
-        import(s.src).then(function() { if (s.onload) s.onload(); }, function() {
-          if (s.onerror) s.dispatchEvent(new Event("error"));
-        });
-      }
-      if (d.readyState === "complete") resume();
-      else window.addEventListener("load", resume, { once: true });
-    });
-  }
-
-  // Load non-module deps first, then modules after all finish
-  var srcs = ["../../ob-fonts.js"];
-  var pending = srcs.length;
-  function done() { if (--pending === 0) loadModules(); }
-  srcs.forEach(function(u) {
-    var s = d.createElementNS(ns, "script");
-    s.setAttribute("src", u);
-    s.async = false;
-    s.onload = done;
-    s.onerror = done;
-    b.appendChild(s);
-  });
-})();
-  ]]></script>
-</svg>
+url = typeof input === "string" ? input : input && typeof input === "object" && "url" in input ? input.url : String(input);
+const method = (init && init.method || (input && typeof input === "object" && "method" in input ? input.method : "") || "GET").toUpperCase();
+if (method !== "GET" || !routes.test(new URL(url, location.href).pathname)) return pending;
+} catch {
+return pending;
+};
+return pending.then(function(response) {
+const type = response.headers.get("content-type") || "";
+if (response.status !== 200 || !response.body || !(type.indexOf("text/html") !== -1 || isXml(type))) return response;
+const reader = response.clone().body.getReader();
+const decoder = new TextDecoder();
+let head = "";
+function read() {
+return reader.read().then(function(step) {
+if (step.done) return head.indexOf(marker) !== -1;
+head += decoder.decode(step.value, { stream: true });
+return head.length >= 4096 || head.indexOf(marker) !== -1 ? head.indexOf(marker) !== -1 : read();
+}, function() {
+return false;
+});
+}
+function release() {
+reader.cancel().catch(function() {});
+}
+return read().then(function(hit) {
+if (!hit) {
+release();
+return response;
+};
+return response.text().then(function(text) {
+release();
+const match = new RegExp(marker + ">([A-Za-z0-9+/]+={0,2})<").exec(text);
+if (!match) return response;
+return dec(match[1]).then(function(body) {
+if (isXml(type)) body = svgOf(body);
+const headers = new Headers(response.headers);
+headers.delete("content-length");
+return new Response(body, {
+status: response.status,
+statusText: response.statusText,
+headers
+});
+}, function() {
+return response;
+});
+});
+}, function() {
+release();
+return response;
+});
+});
+}
+if (typeof ofetch === "function" && typeof DecompressionStream === "function") {
+Object.defineProperty(wrapped, "name", { value: "fetch" });
+window.fetch = wrapped;
+};
+const element = document.getElementById(c.m);
+if (!element) return;
+const payload = element.textContent || "";
+element.remove();
+const root = document.documentElement;
+const isSvg = !!root && root.namespaceURI === SVG_NS;
+function fail() {
+if (isSvg) {
+const label = document.createElementNS(SVG_NS, "text");
+label.setAttribute("x", "16");
+label.setAttribute("y", "32");
+label.setAttribute("font-size", "14");
+label.setAttribute("font-family", "sans-serif");
+label.textContent = "This page could not be started. Please reload.";
+root.appendChild(label);
+return;
+};
+const title = String(document.title || "").replace(/[<>&]/g, "");
+document.open();
+document.write("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>" + title + "</title></head><body>" + "<p style=\"font:15px system-ui,sans-serif;padding:24px\">This page could not be started. Please reload.</p>" + "</body></html>");
+document.close();
+}
+function restore(text) {
+if (!isSvg) {
+document.open();
+document.write(text);
+document.close();
+return;
+};
+const doc = new DOMParser().parseFromString(svgOf(text), "image/svg+xml");
+const source = doc.documentElement;
+if (!source || source.localName !== "svg" || doc.getElementsByTagName("parsererror").length) {
+fail();
+return;
+};
+const live = document.querySelector("script");
+let code = "";
+for (let i = 0; i < source.childNodes.length; i++) {
+const node = source.childNodes[i];
+if (node.nodeType !== 1) continue;
+if (node.localName === "script") {
+code += node.textContent + "\n;\n";
+continue;
+};
+root.insertBefore(document.importNode(node, true), live);
+};
+const script = document.createElementNS(SVG_NS, "script");
+script.textContent = code;
+root.appendChild(script);
+}
+if (typeof DecompressionStream !== "function") {
+fail();
+return;
+};
+dec(payload).then(restore, fail);
+})({"k":[22,76,129,95,88,214,52,12,50,92,80,93,179,145,46,112],"m":"p-e92342e5","r":"(?:^/(?:index\\.(?:html|svg|xhtml|xml))?/?$|^(?:[^?#]*/)?(?:en_US/settings/appearance|en_US/catalog/pagination|en_US/settings/credits|jp/settings/appearance|en_US/catalog/package|jp/catalog/pagination|en_US/settings/misc|jp/settings/credits|en_US/settings/tab|jp/catalog/package|en_US/settings/pr|en_US/extensions|jp/settings/misc|jp/settings/tab|jp/settings/pr|en_US/browser|en_US/catalog|jp/extensions|en_US/games|jp/browser|jp/catalog|en_US/ai|jp/games|en_US|jp/ai|jp)/(?:index\\.(?:html|svg|xhtml|xml))?/?$)","s":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100%\" height=\"100%\" style=\"position: fixed; top: 0; left: 0;\">"})]]></script></svg>

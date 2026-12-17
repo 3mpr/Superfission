@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Superfission",
   "short_name": "Superfission",
-  "description": "A stunning and sleek web proxy with support for hundreds of popular sites.",
+  "description": "A sleek, tabbed web workspace with themes, extensions and built-in tools.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
