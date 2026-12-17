@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 import { appBrowserUrl, browserDestUrl, browserLinkDestination, sfDestUrl } from './browserLink.ts';
 import { initSuperfissionBrowserLinks } from './browserLinks.ts';
 
-const DISCORD = 'https://discord.gg/g6aHY2Ufhx';
+const DISCORD = 'https://discord.gg/k9RrTTG6DJ';
 
 test('external destinations are encoded into the browser workspace link', () => {
 	for (const lang of ['en_US', 'de_DE', '']) {
@@ -65,7 +65,7 @@ test('the Superfission logo replaces the old Nebula mark', () => {
 test('header and mobile Discord links open through the workspace without full reloads', () => {
 	for (const file of ['../components/Header.astro', '../components/MobileNavigation.astro']) {
 		const source = readFileSync(new URL(file, import.meta.url), 'utf8');
-		assert.match(source, /browserDestUrl\(lang, "https:\/\/discord\.gg\/g6aHY2Ufhx"\)/);
+		assert.match(source, new RegExp(`browserDestUrl\\(lang, "${DISCORD.replace(/[.]/g, "\\.").replaceAll("/", "\\/")}"\\)`));
 		assert.doesNotMatch(source, /target="_blank"/);
 		assert.doesNotMatch(source, /\breload\b/);
 		assert.doesNotMatch(source, /route="https:\/\/discord\.gg/);

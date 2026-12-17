@@ -1121,3 +1121,14 @@ test("agent mode ignores script-dispatched (untrusted) approval clicks", async (
         assert.ok(contents(app).includes("Understood."));
     } finally { app.close(); }
 });
+
+test("ads flank the chat in side rails and never sit in the conversation", () => {
+    // The composer stays unobstructed: the scrolling shell holds no ad unit.
+    const start = component.indexOf('<div class="ai-shell">');
+    const end = component.indexOf('<div class="ai-ad ai-rail"><AdUnit /></div>', start);
+    assert.ok(start !== -1 && end !== -1, "the chat is wrapped by its ad rails");
+    assert.doesNotMatch(component.slice(start, end), /<AdUnit \/>/, "the conversation shell holds no ad");
+    assert.equal((component.match(/class="ai-ad ai-rail"><AdUnit \/>/g) || []).length, 2, "one rail on each side of the chat");
+    assert.match(component, /\.ai-rail \{ display: none;/, "rails are hidden unless the tab has room for them");
+    assert.match(component, /@container \(min-width: 64rem\) \{[\s\S]*?\.ai-rail \{ display: flex; \}/, "rails appear only beside a wide chat");
+});

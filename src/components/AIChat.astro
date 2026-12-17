@@ -18,103 +18,108 @@ const agentInputTitle = isJp
 ---
 
 <nebula-ai-chat class="ai-chat">
-    <div class="ai-shell">
-        <header class="ai-topbar">
-            <h1><Icon name="ph:chat-circle-dots-duotone" size="24" aria-hidden="true" /> AI Chat</h1>
-            <label class="ai-agent-toggle" title={agentToggleTitle}><input type="checkbox" data-agent-mode aria-describedby="ai-agent-mode-hint" title={agentInputTitle} /> Agent</label>
-            <button type="button" class="ai-btn" data-action="new-chat" aria-label="New chat" title="New chat">
-                <Icon name="ph:note-pencil" size="16" aria-hidden="true" /> New chat
-            </button>
-        </header>
-        <p id="ai-agent-mode-hint" class="ai-agent-hint">{agentInputTitle}</p>
+    <div class="ai-layout">
+        {/* Ad rails flank the chat and only appear when the tab is wide
+            enough to keep the conversation and its composer unobstructed. */}
+        <div class="ai-ad ai-rail"><AdUnit /></div>
+        <div class="ai-shell">
+            <header class="ai-topbar">
+                <h1><Icon name="ph:chat-circle-dots-duotone" size="24" aria-hidden="true" /> AI Chat</h1>
+                <label class="ai-agent-toggle" title={agentToggleTitle}><input type="checkbox" data-agent-mode aria-describedby="ai-agent-mode-hint" title={agentInputTitle} /> Agent</label>
+                <button type="button" class="ai-btn" data-action="new-chat" aria-label="New chat" title="New chat">
+                    <Icon name="ph:note-pencil" size="16" aria-hidden="true" /> New chat
+                </button>
+            </header>
+            <p id="ai-agent-mode-hint" class="ai-agent-hint">{agentInputTitle}</p>
 
-        <details class="ai-connection" data-connection-details open>
-            <summary>
-                <Icon name="ph:sliders-horizontal" size="20" aria-hidden="true" />
-                Connection
-                <span class="ai-next-key">Add an API key</span>
-                <span class="ai-next-model">Choose a model</span>
-                <span class="ai-model-pill" data-model-pill title="Active model">No model</span>
-                <Icon name="ph:caret-down-bold" size="16" aria-hidden="true" />
-            </summary>
-            <div class="ai-connection-body">
-                <div class="ai-field-grid">
-                    <div class="ai-field">
-                        <label for="ai-base-url">API base URL</label>
-                        <input class="sf-input" id="ai-base-url" data-base-url type="url" value={AI_PARTNER.apiBase} maxlength="4096" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ai-base-hint" />
-                        <small id="ai-base-hint">Use {AI_PARTNER.name} or any OpenAI-compatible endpoint with HTTPS and a /v1 path.</small>
+            <details class="ai-connection" data-connection-details open>
+                <summary>
+                    <Icon name="ph:sliders-horizontal" size="20" aria-hidden="true" />
+                    Connection
+                    <span class="ai-next-key">Add an API key</span>
+                    <span class="ai-next-model">Choose a model</span>
+                    <span class="ai-model-pill" data-model-pill title="Active model">No model</span>
+                    <Icon name="ph:caret-down-bold" size="16" aria-hidden="true" />
+                </summary>
+                <div class="ai-connection-body">
+                    <div class="ai-field-grid">
+                        <div class="ai-field">
+                            <label for="ai-base-url">API base URL</label>
+                            <input class="sf-input" id="ai-base-url" data-base-url type="url" value={AI_PARTNER.apiBase} maxlength="4096" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ai-base-hint" />
+                            <small id="ai-base-hint">Use {AI_PARTNER.name} or any OpenAI-compatible endpoint with HTTPS and a /v1 path.</small>
+                        </div>
+                        <div class="ai-field">
+                            <label for="ai-api-key">API key</label>
+                            <input class="sf-input" id="ai-api-key" data-api-key type="password" placeholder="Paste your API key" maxlength="8192" required autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="ai-key-hint" />
+                            <small class="ai-partner-line">
+                                Free API keys at <a href={partnerBrowserUrl(lang)} data-partner-link aria-describedby="ai-partner-hint">{AI_PARTNER.name}<Icon name="ph:arrow-up-right-bold" size="12" aria-hidden="true" /></a>.
+                                <span id="ai-partner-hint">Sign up and link Discord. Provider limits apply.</span>
+                            </small>
+                        </div>
                     </div>
                     <div class="ai-field">
-                        <label for="ai-api-key">API key</label>
-                        <input class="sf-input" id="ai-api-key" data-api-key type="password" placeholder="Paste your API key" maxlength="8192" required autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="ai-key-hint" />
-                        <small class="ai-partner-line">
-                            Free API keys at <a href={partnerBrowserUrl(lang)} data-partner-link aria-describedby="ai-partner-hint">{AI_PARTNER.name}<Icon name="ph:arrow-up-right-bold" size="12" aria-hidden="true" /></a>.
-                            <span id="ai-partner-hint">Sign up and link Discord. Provider limits apply.</span>
-                        </small>
-                    </div>
-                </div>
-                <div class="ai-field">
-                    <label for="ai-model">Model</label>
-                    <div class="ai-model-row">
-                        <input class="sf-input" id="ai-model" data-model type="text" list="ai-models" placeholder="Choose or enter a model ID" maxlength="256" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
-                        <datalist id="ai-models" data-models></datalist>
-                        <button type="button" class="ai-btn ai-load" data-action="load-models">
-                            <Icon name="ph:arrows-clockwise" size="16" aria-hidden="true" /> Load models
-                        </button>
-                        <button type="button" class="ai-btn ai-btn-primary ai-done" data-chat-done>
-                            Go to chat <Icon name="ph:arrow-right-bold" size="16" aria-hidden="true" />
-                        </button>
-                    </div>
-                </div>
-                <div class="ai-field">
-                    <label class="ai-remember"><input type="checkbox" data-remember-ai aria-describedby="ai-key-hint" /> Remember key, settings &amp; chat on this device</label>
-                    <small id="ai-key-hint">Memory only by default. Anyone using this browser profile can read a locally saved key. Turn off Remember to erase saved data.</small>
-                </div>
-                <small>Requests go to your provider through Relay. Only use providers and Relay servers you trust.</small>
-            </div>
-        </details>
-
-        <section class="ai-conversation" aria-label="Conversation">
-            <div class="ai-thread" data-thread role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions text" aria-busy="false" tabindex="0"></div>
-            <div class="ai-empty" data-empty>
-                <span class="sf-empty-icon" aria-hidden="true"><Icon name="ph:sparkle-duotone" size="32" /></span>
-                <h2 class="ai-empty-title">What can I help with?</h2>
-                <p class="ai-empty-sub">Ask a question or paste text to summarize.</p>
-            </div>
-            <p class="ai-status" data-status role="status" aria-live="polite" aria-atomic="true">Ready when you are. Add an API key and choose a model.</p>
-            <div class="ai-agent-live" data-agent-live hidden aria-live="polite"></div>
-            <div class="ai-agent-approval" data-agent-approval hidden role="alertdialog" aria-labelledby="ai-agent-approval-title">
-                <p id="ai-agent-approval-title">Approval needed</p>
-                <p data-agent-approval-text></p>
-                <p class="ai-approval-risk" data-agent-approval-risk></p>
-                <div class="ai-agent-approval-actions">
-                    <button type="button" class="ai-btn ai-btn-primary" data-action="agent-allow-once">Allow once</button>
-                    <button type="button" class="ai-btn ai-btn-subtle" data-action="agent-allow-tab">Allow for this tab</button>
-                    <button type="button" class="ai-btn ai-btn-subtle" data-action="agent-deny">Deny</button>
-                </div>
-            </div>
-            <form class="ai-composer" data-composer>
-                <label for="ai-message" class="ai-sr">Message</label>
-                <div class="ai-composer-box">
-                    <div class="ai-attachments" data-attachments hidden>
-                        <span class="ai-attachment-label">Shared tab image</span>
-                        <span class="ai-attachment-thumbs" data-attachment-thumbs></span>
-                    </div>
-                    <textarea id="ai-message" data-message rows="2" maxlength="32000" placeholder="Ask anything" enterkeyhint="send" aria-describedby="ai-message-hint"></textarea>
-                    <div class="ai-composer-bar">
-                        <small id="ai-message-hint">Enter to send · Shift+Enter for new line</small>
-                        <div class="ai-composer-actions">
-                            <button type="button" class="ai-btn ai-btn-subtle" data-action="stop" hidden>Stop</button>
-                            <button type="submit" class="ai-btn ai-btn-primary ai-send" data-send aria-label="Send message" title="Send">
-                                <Icon name="ph:arrow-up-bold" size="20" aria-hidden="true" />
+                        <label for="ai-model">Model</label>
+                        <div class="ai-model-row">
+                            <input class="sf-input" id="ai-model" data-model type="text" list="ai-models" placeholder="Choose or enter a model ID" maxlength="256" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+                            <datalist id="ai-models" data-models></datalist>
+                            <button type="button" class="ai-btn ai-load" data-action="load-models">
+                                <Icon name="ph:arrows-clockwise" size="16" aria-hidden="true" /> Load models
+                            </button>
+                            <button type="button" class="ai-btn ai-btn-primary ai-done" data-chat-done>
+                                Go to chat <Icon name="ph:arrow-right-bold" size="16" aria-hidden="true" />
                             </button>
                         </div>
                     </div>
+                    <div class="ai-field">
+                        <label class="ai-remember"><input type="checkbox" data-remember-ai aria-describedby="ai-key-hint" /> Remember key, settings &amp; chat on this device</label>
+                        <small id="ai-key-hint">Memory only by default. Anyone using this browser profile can read a locally saved key. Turn off Remember to erase saved data.</small>
+                    </div>
+                    <small>Requests go to your provider through Relay. Only use providers and Relay servers you trust.</small>
                 </div>
-                <p class="ai-disclaimer">By default, Superfission does not save chats; providers may retain requests. AI can make mistakes.</p>
-            </form>
-        </section>
-        <div class="ai-ad"><AdUnit /></div>
+            </details>
+
+            <section class="ai-conversation" aria-label="Conversation">
+                <div class="ai-thread" data-thread role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions text" aria-busy="false" tabindex="0"></div>
+                <div class="ai-empty" data-empty>
+                    <span class="sf-empty-icon" aria-hidden="true"><Icon name="ph:sparkle-duotone" size="32" /></span>
+                    <h2 class="ai-empty-title">What can I help with?</h2>
+                    <p class="ai-empty-sub">Ask a question or paste text to summarize.</p>
+                </div>
+                <p class="ai-status" data-status role="status" aria-live="polite" aria-atomic="true">Ready when you are. Add an API key and choose a model.</p>
+                <div class="ai-agent-live" data-agent-live hidden aria-live="polite"></div>
+                <div class="ai-agent-approval" data-agent-approval hidden role="alertdialog" aria-labelledby="ai-agent-approval-title">
+                    <p id="ai-agent-approval-title">Approval needed</p>
+                    <p data-agent-approval-text></p>
+                    <p class="ai-approval-risk" data-agent-approval-risk></p>
+                    <div class="ai-agent-approval-actions">
+                        <button type="button" class="ai-btn ai-btn-primary" data-action="agent-allow-once">Allow once</button>
+                        <button type="button" class="ai-btn ai-btn-subtle" data-action="agent-allow-tab">Allow for this tab</button>
+                        <button type="button" class="ai-btn ai-btn-subtle" data-action="agent-deny">Deny</button>
+                    </div>
+                </div>
+                <form class="ai-composer" data-composer>
+                    <label for="ai-message" class="ai-sr">Message</label>
+                    <div class="ai-composer-box">
+                        <div class="ai-attachments" data-attachments hidden>
+                            <span class="ai-attachment-label">Shared tab image</span>
+                            <span class="ai-attachment-thumbs" data-attachment-thumbs></span>
+                        </div>
+                        <textarea id="ai-message" data-message rows="2" maxlength="32000" placeholder="Ask anything" enterkeyhint="send" aria-describedby="ai-message-hint"></textarea>
+                        <div class="ai-composer-bar">
+                            <small id="ai-message-hint">Enter to send · Shift+Enter for new line</small>
+                            <div class="ai-composer-actions">
+                                <button type="button" class="ai-btn ai-btn-subtle" data-action="stop" hidden>Stop</button>
+                                <button type="submit" class="ai-btn ai-btn-primary ai-send" data-send aria-label="Send message" title="Send">
+                                    <Icon name="ph:arrow-up-bold" size="20" aria-hidden="true" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="ai-disclaimer">By default, Superfission does not save chats; providers may retain requests. AI can make mistakes.</p>
+                </form>
+            </section>
+        </div>
+        <div class="ai-ad ai-rail"><AdUnit /></div>
     </div>
     <noscript>AI chat requires JavaScript and a working Relay connection.</noscript>
 </nebula-ai-chat>
@@ -165,8 +170,19 @@ const agentInputTitle = isJp
         background: var(--background-primary);
     }
     :global(nebula-browser) .ai-chat { --ai-header: 0px; }
-    .ai-shell { display: flex; flex-direction: column; max-width: 50rem; height: 100%; margin-inline: auto; padding: 0 16px max(8px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
-    .ai-ad { flex: none; padding-block: 8px 0; }
+    /* The chat owns the middle column. Ad rails take the sides only when the
+       tab is wide enough to hold them without narrowing the conversation. */
+    .ai-layout { display: grid; grid-template-columns: minmax(0, 50rem); grid-template-rows: minmax(0, 1fr); justify-content: center; height: 100%; }
+    .ai-shell { display: flex; flex-direction: column; min-width: 0; height: 100%; padding: 0 16px max(8px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+    .ai-rail { display: none; flex-direction: column; justify-content: center; min-height: 0; }
+    .ai-rail :global(sf-ad-unit) { --sf-ad-height: min(37.5rem, calc(100cqh - 2rem)); }
+    @container (min-width: 64rem) {
+        .ai-layout { grid-template-columns: 9rem minmax(0, 1fr) 9rem; column-gap: 1.5rem; padding-inline: 1rem; }
+        .ai-rail { display: flex; }
+    }
+    @container (min-width: 78rem) {
+        .ai-layout { grid-template-columns: 10rem minmax(0, 50rem) 10rem; }
+    }
     :global(nebula-browser) .ai-shell { padding-bottom: 8px; }
     .ai-chat :global([data-icon]) { flex: none; width: 1.25em; height: 1.25em; fill: currentColor; stroke: none; }
     .ai-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
