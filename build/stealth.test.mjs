@@ -186,7 +186,10 @@ test('the published static build is hardened end to end', { skip: !STATIC_DIST }
 	}
 	for (const file of ['index.html', 'en_US/index.html', 'en_US/index.svg', 'en_US/index.svgz', 'jp/settings/pr/index.xhtml']) {
 		const shipped = file.endsWith('.svgz') ? '' : await readFile(join(root, file), 'utf8');
-		if (shipped) assert.match(shipped, /id="p-[0-9a-f]{8}">/, `${file} ships as a shell`);
+		if (shipped) {
+			assert.match(shipped, /id="p-[0-9a-f]{8}">/, `${file} ships as a shell`);
+			assert.doesNotMatch(shipped, /games|settings|catalog|extensions|localhost/, `${file} does not list the site's pages`);
+		}
 		const restored = readRouteDocument(join(root, file));
 		assert.match(restored, /id="?stylesheet"?|data-action="?home"?/, `${file} restores the app`);
 	}

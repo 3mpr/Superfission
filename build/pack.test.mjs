@@ -60,9 +60,13 @@ test('route pattern only matches our own route documents', () => {
 	for (const path of ['/', '/index.html', '/en_US/', '/en_US/index.html', '/en_US/games/index.svg', '/jp/settings/pr/index.xhtml', '/pkg/dist/en_US/games/index.html']) {
 		assert.ok(pattern.test(path), `matches ${path}`);
 	}
-	for (const path of ['/loading/index.html', '/sw.js', '/_astro/app.abcd1234.js', '/study/science/a/b/abc', '/en_USx/index.html', '/en_US/games/other.html']) {
+	for (const path of ['/loading/index.html', '/sw.js', '/_astro/app.abcd1234.js', '/study/science/a/b/abc', '/en_USx/index.html', '/en_US/games/other.html', '/en_US/GAMES/index.html']) {
 		assert.ok(!pattern.test(path), `ignores ${path}`);
 	}
+	// The pattern travels inside every shell: it names the locale folders
+	// only, never the site's pages.
+	assert.doesNotMatch(routePattern(['', 'en_US', 'en_US/games', 'jp/settings/pr', 'jp/catalog/package']), /games|settings|catalog|package/);
+	assert.match(routePattern(['', 'en_US', 'jp']), /en_US\|jp/);
 });
 
 test('HTML shell hides the document, keeps page identity and restores it exactly', () => {
@@ -100,6 +104,8 @@ test('HTML shell hides the document, keeps page identity and restores it exactly
 test('shell reads the compressor\'s unquoted attributes too', () => {
 	const config = derivePackConfig(SEED, ['en_US']);
 	const { html: shell } = packHtmlDocument(MINIFIED, config);
+	assert.doesNotMatch(packHtmlDocument(MINIFIED.replace('<title>', '<meta property="og:url" content="http://localhost:4321/en_US/">'), config).html, /localhost/, 'the dev server address is not published');
+	assert.match(packHtmlDocument(MINIFIED.replace('<title>', '<meta property="og:url" content="https://example.test/en_US/">'), config).html, /property="og:url" content="https:\/\/example\.test\/en_US\/"/, 'a real og:url is kept');
 	assert.equal(unpackShellDocument(shell, config), MINIFIED);
 	assert.match(shell, /<html lang="en">/);
 	assert.match(shell, /<meta name=description content="A sleek, tabbed web workspace\.">/, 'metas are copied verbatim');

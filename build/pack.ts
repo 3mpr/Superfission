@@ -50,19 +50,20 @@ export function derivePackConfig(
 	return { key, marker, routeSource: routePattern(routes) };
 }
 
-/** Regex source that matches the request paths of the packed routes. */
+/**
+ * Regex source matching the request paths of the packed routes (with an
+ * optional rehost prefix). It is built from the shape of the routes, not
+ * their names: only the top-level locale folders appear in a shell, so the
+ * shell never lists the site's pages.
+ */
 export function routePattern(routes: readonly string[]): string {
-	const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const tail = `(?:index\\.(?:html|svg|xhtml|xml))?/?$`;
-	const prefixed = routes
-		.filter((r) => r.length > 0)
-		.map((r) => escape(r))
-		.sort((a, b) => b.length - a.length);
-	const root = `^/${tail}`;
-	const nested = prefixed.length
-		? `|^(?:[^?#]*/)?(?:${prefixed.join("|")})/${tail}`
+	const tops = [...new Set(routes.filter((r) => r.length > 0).map((r) => r.split("/")[0]!))];
+	if (tops.some((top) => !/^[A-Za-z0-9_-]+$/.test(top))) throw new Error("[pack] unexpected route layout");
+	const document = `(?:index\\.(?:html|svg|xhtml|xml))?/?$`;
+	const nested = tops.length
+		? `|^(?:[^?#]*/)?(?:${tops.map((top) => top.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?:/[a-z0-9_-]+)*/${document}`
 		: "";
-	return `(?:${root}${nested})`;
+	return `(?:^/${document}${nested})`;
 }
 
 /** XOR with the build key, then base64: opaque to a keyword scan, trivial to undo at runtime. */
@@ -312,6 +313,8 @@ export function packHtmlDocument(html: string, config: PackConfig): PackResult {
 		// Drop encoding, framework and router hints; keep everything a browser
 		// or a crawler reads while the page is still loading.
 		if (attrs.charset !== undefined || name === "generator" || name.startsWith("astro")) continue;
+		// A build without a site URL leaves the dev server address here.
+		if (name === "og:url" && /\/\/(?:localhost|127\.0\.0\.1)(?::|\/|$)/.test(attrs.content)) continue;
 		if (name === "theme-color") {
 			theme = attrs.content;
 			hasTheme = true;
