@@ -15,6 +15,8 @@
 // * The tab: the restored document carries the static page's title until
 //   the visitor interacts, so a page that is only loaded, rendered and
 //   read never names the application.
+// * The away cover: after the application has started, the window losing
+//   focus, or its tab being hidden, covers it with the static page again.
 //  * SVG routes (index.svg and its derived formats): a small SVG carrying
 //    the original document inline as an encrypted payload. The browser
 //    reparses it, imports its nodes in order and runs its script block,
@@ -25,7 +27,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { renderDecoyPage, SITE_NAME, SITE_TAGLINE } from "./decoy";
+import { BLOG_FAVICON, renderDecoyPage, renderFallbackPaper, SITE_NAME, SITE_TAGLINE } from "./decoy";
 import { NEBULA_SCRUB_WORDS } from "./scrub";
 
 export interface PackConfig {
@@ -145,7 +147,7 @@ const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
  * no syntax a transpiler would rewrite with a helper function. Exported so
  * tests can execute the very code a browser runs.
  */
-export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; b: string; p: string; a: string; g: boolean }): void {
+export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; b: string; p: string; a: string; g: boolean; f: string; i: string; c: boolean }): void {
 	const SVG_NS = "http://www.w3.org/2000/svg";
 	// Undo the key, then inflate. Resolves to the original text.
 	function unpack(u: Uint8Array): Promise<string> {
@@ -317,7 +319,7 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; 
 	}
 	// The tab keeps the static page's title until the visitor takes part, so
 	// a page that is merely loaded never names the application.
-	const rest = isSvg ? "" : document.title;
+	const rest = document.title;
 	const own = [""];
 	const TITLE = /<title(?:\s[^>]*)?>[^<]*<\/title>/i;
 	function restore(body: string): void {
@@ -365,6 +367,128 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; 
 	// The first pointer, key, wheel or touch returns the application's title,
 	// unless the application has chosen a title of its own by then.
 	const EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"];
+	// The away cover. While the window is not the one in use, because it lost
+	// focus or its tab is hidden, the application is covered by the static
+	// page: a glance at the screen, or a picture of it, shows the study blog.
+	// The cover goes away as soon as the visitor returns or touches the page.
+	const page = "<!DOCTYPE html>" + document.documentElement.outerHTML;
+	// Joined from parts, which the build cannot fold back together, so the
+	// shell never carries these two names itself.
+	const XHTML = ["http://www.w3.org/", "1999", "/xhtml"].join("");
+	const BOX = ["foreign", "Object"].join("");
+	let veil: Element | null = null;
+	let away = false;
+	let keptTitle = "";
+	const keptIcon: (string | null)[] = [null];
+	// A still copy of the static page: nothing in it runs, loads or leads
+	// somewhere else. An SVG route has no page of its own and shows a
+	// one-page summary of the site instead.
+	function still(): string {
+		if (isSvg) return c.f;
+		try {
+			const copy = new DOMParser().parseFromString(page, "text/html");
+			copy.documentElement.classList.remove("js");
+			for (const node of copy.querySelectorAll("script, iframe, link")) node.remove();
+			return "<!DOCTYPE html>" + copy.documentElement.outerHTML;
+		} catch {
+			return c.f;
+		}
+	}
+	function cover(): void {
+		if (!veil) {
+			const sheet = document.createElementNS(XHTML, "iframe");
+			sheet.setAttribute("tabindex", "-1");
+			sheet.setAttribute("sandbox", "");
+			sheet.setAttribute("aria-hidden", "true");
+			sheet.style.cssText = "display:block;width:100%;height:100%;border:0;pointer-events:none";
+			sheet.srcdoc = still();
+			if (isSvg) {
+				veil = document.createElementNS(SVG_NS, "g");
+				const back = document.createElementNS(SVG_NS, "rect");
+				back.setAttribute("width", "100%");
+				back.setAttribute("height", "100%");
+				back.setAttribute("fill", "#14171f");
+				const box = document.createElementNS(SVG_NS, BOX);
+				box.setAttribute("x", "0");
+				box.setAttribute("y", "0");
+				box.setAttribute("width", "100%");
+				box.setAttribute("height", "100%");
+				box.appendChild(sheet);
+				veil.appendChild(back);
+				veil.appendChild(box);
+			} else {
+				veil = document.createElement("div");
+				// A popover places the cover in the top layer, above any dialog the application has open.
+				veil.setAttribute("popover", "manual");
+				veil.setAttribute("aria-hidden", "true");
+				veil.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;margin:0;padding:0;border:0;overflow:hidden;background:#14171f;z-index:2147483647";
+				veil.appendChild(sheet);
+			}
+		}
+		// The application may have replaced its content since the cover was
+		// last used, so it is put back in place every time.
+		if (!veil.isConnected) (isSvg ? document.documentElement : document.body || document.documentElement).appendChild(veil);
+		veil.style.display = "block";
+		try {
+			if (!isSvg && typeof (veil as HTMLElement).showPopover === "function") (veil as HTMLElement).showPopover();
+		} catch {
+			// Without the top layer the cover is still a full-page element.
+		}
+		// The tab then reads as the study blog too, unless a cloak of the
+		// application's own is in place or it has a title of its own.
+		if (!isSvg && rest && own[0] && (document.title === own[0] || document.title.indexOf(own[0]) === 0)) {
+			keptTitle = document.title;
+			document.title = rest;
+		}
+		const icon = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
+		if (!isSvg && icon && c.i && /\/favicon\.svg$/.test(icon.href)) {
+			keptIcon[0] = icon.href;
+			icon.href = c.i;
+		}
+	}
+	function uncover(): void {
+		if (!veil) return;
+		try {
+			if (!isSvg && typeof (veil as HTMLElement).hidePopover === "function") (veil as HTMLElement).hidePopover();
+		} catch {
+			// It was never placed in the top layer.
+		}
+		veil.style.display = "none";
+		if (keptTitle && document.title === rest) document.title = keptTitle;
+		const icon = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
+		if (icon && keptIcon[0] !== null && icon.href === c.i) icon.href = keptIcon[0]!;
+		keptTitle = "";
+		keptIcon[0] = null;
+	}
+	function left(): void {
+		if (away) return;
+		away = true;
+		cover();
+	}
+	function returned(): void {
+		if (!away) return;
+		away = false;
+		uncover();
+	}
+	// Focus that merely moved into one of the application's own frames is
+	// not a visitor leaving: the document still holds that focus.
+	function blurred(): void {
+		window.setTimeout(function () {
+			if (document.visibilityState === "hidden" || !document.hasFocus()) left();
+		}, 0);
+	}
+	function changed(): void {
+		if (document.visibilityState === "hidden") left();
+		else if (document.hasFocus()) returned();
+	}
+	function watch(): void {
+		window.addEventListener("blur", blurred);
+		window.addEventListener("focus", returned);
+		document.addEventListener("visibilitychange", changed);
+		for (let i = 0; i < EVENTS.length; i++) window.addEventListener(EVENTS[i]!, returned, true);
+		// A page that starts in the background, or without focus, is covered from the start.
+		if (document.visibilityState === "hidden" || !document.hasFocus()) left();
+	}
 	function show(): void {
 		for (let i = 0; i < EVENTS.length; i++) window.removeEventListener(EVENTS[i]!, show, true);
 		if (rest && document.title === rest) document.title = own[0];
@@ -428,6 +552,7 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; 
 				restore(parts[1]);
 				titleBack(c.g);
 			}
+			if (c.c) watch();
 		},
 		function () {
 			fail();
@@ -461,7 +586,10 @@ export function runtimeSource(config: PackConfig, options: RuntimeOptions = {}):
 		b: keyedSource(BOT_PATTERN_SOURCE, config.key),
 		p: PAYLOAD_FILE,
 		a: keyedSource(AUTOMATION_SOURCE, config.key),
-		g: options.gate === true
+		g: options.gate === true,
+		f: renderFallbackPaper(),
+		i: BLOG_FAVICON,
+		c: options.cover !== false
 	});
 	return `(${body})(${json})`;
 }
@@ -476,6 +604,8 @@ export const AUTOMATION_SOURCE = "webdriver|userAgentData|brands|brand|headless"
 export interface RuntimeOptions {
 	/** Keep the static page on screen until the visitor interacts. */
 	readonly gate?: boolean;
+	/** Cover the application with the static page whenever the window is not in use. Default true. */
+	readonly cover?: boolean;
 }
 
 /**
@@ -520,6 +650,8 @@ export interface HtmlPackContext {
 	readonly unremarkable?: RegExp;
 	/** Keep the static page on screen until the visitor interacts. */
 	readonly gate?: boolean;
+	/** Cover the application with the static page whenever the window is not in use. */
+	readonly cover?: boolean;
 }
 
 export interface HtmlPackResult {
@@ -567,7 +699,7 @@ export function packHtmlDocument(html: string, config: PackConfig, context: Html
 		routes: context.routes,
 		ad,
 		preloads: preloads.join(""),
-		runtime: runtimeSource(config, { gate: context.gate }),
+		runtime: runtimeSource(config, { gate: context.gate, cover: context.cover }),
 		unremarkable: context.unremarkable,
 		gate: context.gate
 	});
@@ -580,7 +712,7 @@ export function packHtmlDocument(html: string, config: PackConfig, context: Html
  * reproduced byte for byte from the shell. The shell's own title element
  * is the only readable text in the file and stays outside the payload.
  */
-export function packSvgDocument(svg: string, config: PackConfig): { html: string; bytes: number } {
+export function packSvgDocument(svg: string, config: PackConfig, options: RuntimeOptions = {}): { html: string; bytes: number } {
 	const open = svg.indexOf(SVG_OPEN);
 	if (open === -1 || !svg.trimEnd().endsWith(SVG_CLOSE))
 		throw new Error("[pack] unexpected SVG route layout");
@@ -590,7 +722,7 @@ export function packSvgDocument(svg: string, config: PackConfig): { html: string
 	const parts = JSON.stringify([svg.slice(0, open), svg.slice(open + SVG_OPEN.length, end)]);
 	const payload = encryptPayload(parts, config.key);
 	if (!B64_RE.test(payload)) throw new Error("[pack] payload is not base64");
-	const runtime = runtimeSource(config);
+	const runtime = runtimeSource(config, options);
 	if (runtime.includes("]]>") || runtime.includes("</script")) throw new Error("[pack] runtime is not embeddable");
 	// The readable title names the site the way the static pages do, so a
 	// scanner that reads the file without running it finds a study blog and

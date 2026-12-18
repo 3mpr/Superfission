@@ -37,7 +37,7 @@ const USER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36
 const CRAWLER = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 // Quoted attributes keep this document valid XHTML as well, so the same
 // markup can stand in for an SVG route.
-const ORIGINAL = `<!DOCTYPE html><html lang="en"><head><script>self.__ddxBase=new URL("../",location.href).href</script><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><meta name="generator" content="Astro v9.9.9"><meta name="astro-view-transitions-enabled" content="true"><meta name="description" content="A sleek, tabbed web workspace."><meta name="theme-color" content="#14171f"><title>Superfission</title><link href="../nebula.css" rel="stylesheet" id="stylesheet"><link href="../_astro/app.abcd1234.js" rel="modulepreload"><script type="module" src="../_astro/app.abcd1234.js"></script></head><body class="min-h-full"><script>window.inlineRan = (window.inlineRan || 0) + 1</script><nebula-browser><div data-tabs=""><button type="button" data-action="home" title="Cloak tab">Home</button><a href="./en_US/games/index.html">Games</a></div><sf-ad-unit aria-label="Advertisement"><div class="sf-ad-frame"><iframe data-aa="2465870" src="//acceptable.a-ads.com/2465870/?size=Adaptive" title="Advertisement"></iframe></div></sf-ad-unit></nebula-browser><img src="./cloaks/google.png" alt=""></body></html>`;
+const ORIGINAL = `<!DOCTYPE html><html lang="en"><head><script>self.__ddxBase=new URL("../",location.href).href</script><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><meta name="generator" content="Astro v9.9.9"><meta name="astro-view-transitions-enabled" content="true"><meta name="description" content="A sleek, tabbed web workspace."><meta name="theme-color" content="#14171f"><title>Superfission</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" id="favicon"><link href="../nebula.css" rel="stylesheet" id="stylesheet"><link href="../_astro/app.abcd1234.js" rel="modulepreload"><script type="module" src="../_astro/app.abcd1234.js"></script></head><body class="min-h-full"><script>window.inlineRan = (window.inlineRan || 0) + 1</script><nebula-browser><div data-tabs=""><button type="button" data-action="home" title="Cloak tab">Home</button><a href="./en_US/games/index.html">Games</a></div><sf-ad-unit aria-label="Advertisement"><div class="sf-ad-frame"><iframe data-aa="2465870" src="//acceptable.a-ads.com/2465870/?size=Adaptive" title="Advertisement"></iframe></div></sf-ad-unit></nebula-browser><img src="./cloaks/google.png" alt=""></body></html>`;
 // The compressor strips attribute quotes; the packer must read both forms.
 const MINIFIED = '<!DOCTYPE html><html lang=en><head><meta charset=UTF-8><meta name=description content="A sleek, tabbed web workspace."><title>Minified</title><link href=../nebula.css rel=stylesheet id=stylesheet><script type=module src=../_astro/app.abcd1234.js></script></head><body><p>x</p></body></html>';
 
@@ -203,13 +203,21 @@ function lendStreamApis(window) {
 }
 
 // jsdom's constructor ignores the userAgent option, so the page's navigator
-// is given the requested identity directly, plus any automation traits.
-function open(shell, url, agent, traits = {}) {
+// is given the requested identity directly, plus any automation traits. The
+// page is in use and on screen unless a test says otherwise.
+function open(shell, url, agent, traits = {}, page = {}) {
 	const dom = new JSDOM(shell, { url, runScripts: 'outside-only' });
 	Object.defineProperty(dom.window.navigator, 'userAgent', { configurable: true, value: agent });
 	for (const [trait, value] of Object.entries(traits)) Object.defineProperty(dom.window.navigator, trait, { configurable: true, value });
+	focus(dom, page.focused !== false);
+	Object.defineProperty(dom.window.document, 'visibilityState', { configurable: true, get: () => (page.hidden ? 'hidden' : 'visible') });
 	return dom;
 }
+// Whether the window holding the page is the one in use.
+function focus(dom, focused) {
+	Object.defineProperty(dom.window.document, 'hasFocus', { configurable: true, value: () => focused });
+}
+const tick = () => new Promise((resolve) => setTimeout(resolve, 25));
 
 async function settle(predicate, timeout = 5000) {
 	const end = Date.now() + timeout;
@@ -419,6 +427,138 @@ test('categorisation crawlers and HTTP libraries are recognised as crawlers', ()
 	// The list itself stays unreadable in the page once it is stored keyed.
 	const source = runtimeSource(derivePackConfig(SEED, ROUTES));
 	assert.doesNotMatch(source, /nutch|scrapy|wget|curl|heritrix|googleother|meta-externalagent|skpchrome/i);
+});
+
+// The away cover: the window holding the application lost focus, or its tab
+// is hidden, so the application gives way to the study blog.
+const coverOf = (document) => document.querySelector('body > div[popover]');
+
+async function started(shell, payload, url, page) {
+	const dom = open(shell, url, USER, {}, page);
+	servePayload(dom, payload, []);
+	const written = [];
+	dom.window.document.open = dom.window.document.close = () => {};
+	dom.window.document.write = (text) => void written.push(text);
+	// The application's own icon link, as the restored document carries it.
+	const icon = dom.window.document.querySelector('link[rel="icon"]');
+	icon.id = 'favicon';
+	icon.href = '/favicon.svg';
+	dom.window.eval(runtimeOf(shell));
+	await settle(() => written.length === 1);
+	return dom;
+}
+
+test('leaving the window covers the application with the study blog until the visitor returns', async () => {
+	const { shell, payload } = packHtml();
+	const dom = await started(shell, payload, 'https://example.test/en_US/ai/index.html');
+	const { window } = dom;
+	const { document } = window;
+	try {
+		assert.equal(coverOf(document), null, 'a page in use is not covered');
+		// The visitor has used the application, so its own title is back.
+		window.dispatchEvent(new window.Event('pointerdown'));
+		assert.equal(document.title, 'Superfission');
+
+		// The visitor switches to another window or tab.
+		focus(dom, false);
+		window.dispatchEvent(new window.Event('blur'));
+		await tick();
+		const cover = coverOf(document);
+		assert.ok(cover, 'the application is covered');
+		assert.equal(cover.getAttribute('popover'), 'manual', 'the cover sits above any dialog the application has open');
+		assert.equal(cover.style.display, 'block');
+		assert.match(cover.style.cssText, /position:\s*fixed;[^]*inset:\s*0(?:px)?;[^]*width:\s*100vw;[^]*height:\s*100d?vh/, 'and fills the window');
+		const sheet = cover.querySelector('iframe');
+		assert.equal(sheet.getAttribute('sandbox'), '', 'nothing in the cover runs');
+		assert.equal(sheet.style.pointerEvents, 'none', 'a touch on the cover reaches the page, which can then dismiss it');
+		const copy = sheet.srcdoc;
+		assert.match(copy, /^<!DOCTYPE html><html lang="en">/, 'the cover is the static page of this route');
+		assert.match(copy, /<h1>Completing the Square, and Where the Quadratic Formula Comes From<\/h1>/);
+		assert.doesNotMatch(copy, /<script|<iframe|a-ads\.com|modulepreload|<link/, 'without scripts, ads or preloads');
+		assert.doesNotMatch(copy, /<html[^>]*class="[^"]*\bjs\b/, 'and shown, not hidden');
+		assert.equal(document.title, REST_TITLE, 'the tab reads as the study blog');
+		assert.ok(document.getElementById('favicon').href.startsWith('data:image/svg+xml'), 'and shows the study blog icon');
+
+		// Back in the window: everything is as it was.
+		window.dispatchEvent(new window.Event('focus'));
+		assert.equal(cover.style.display, 'none');
+		assert.equal(document.title, 'Superfission');
+		assert.ok(document.getElementById('favicon').href.endsWith('/favicon.svg'));
+		assert.equal(coverOf(document), cover, 'the cover is kept for the next time');
+	} finally {
+		window.close();
+	}
+});
+
+test('focus that only moves into one of the application\'s own frames is not a visitor leaving', async () => {
+	const { shell, payload } = packHtml();
+	const dom = await started(shell, payload, 'https://example.test/en_US/ai/index.html');
+	const { window } = dom;
+	try {
+		// Clicking into a framed page fires blur on the window; the document still holds the focus.
+		window.dispatchEvent(new window.Event('blur'));
+		await tick();
+		assert.equal(coverOf(window.document), null, 'the application stays in view');
+	} finally {
+		window.close();
+	}
+});
+
+test('a page that starts in the background is covered until it is touched', async () => {
+	const { shell, payload } = packHtml();
+	const dom = await started(shell, payload, 'https://example.test/en_US/ai/index.html', { focused: false });
+	const { window } = dom;
+	try {
+		const cover = coverOf(window.document);
+		assert.ok(cover && cover.style.display === 'block', 'covered from the start');
+		window.dispatchEvent(new window.Event('pointerdown'));
+		assert.equal(cover.style.display, 'none', 'the first touch brings the application back');
+	} finally {
+		window.close();
+	}
+});
+
+test('a title the application chose itself is kept when the window is left', async () => {
+	const { shell, payload } = packHtml();
+	const dom = await started(shell, payload, 'https://example.test/en_US/ai/index.html');
+	const { window } = dom;
+	try {
+		window.document.title = 'Google';
+		focus(dom, false);
+		window.dispatchEvent(new window.Event('blur'));
+		await tick();
+		assert.ok(coverOf(window.document), 'the application is covered');
+		assert.equal(window.document.title, 'Google', 'a saved cloak is not replaced by the study blog title');
+	} finally {
+		window.close();
+	}
+});
+
+test('an SVG route is covered by a one-page version of the study blog', async () => {
+	const config = derivePackConfig(SEED, ['en_US']);
+	const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="position: fixed; top: 0; left: 0;"><foreignObject x="0" y="0" width="100%" height="100%"><body xmlns="http://www.w3.org/1999/xhtml"><p id="x">hi</p></body></foreignObject><script><![CDATA[window.booted = true;]]></script></svg>';
+	const shell = packSvgDocument(svg, config).html;
+	const dom = new JSDOM(shell, { contentType: 'image/svg+xml', url: 'https://example.test/en_US/index.svg', runScripts: 'outside-only', userAgent: USER });
+	const { window } = dom;
+	const { document } = window;
+	lendStreamApis(window);
+	try {
+		window.eval(runtimeOf(shell));
+		await settle(() => !!document.querySelector('foreignObject > body'));
+		assert.equal(document.documentElement.namespaceURI, 'http://www.w3.org/2000/svg');
+		Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false });
+		window.dispatchEvent(new window.Event('blur'));
+		await tick();
+		const cover = document.documentElement.lastElementChild;
+		assert.equal(cover.localName, 'g', 'the cover is the last thing drawn');
+		assert.ok(cover.querySelector('rect[fill="#14171f"]'), 'over an opaque background');
+		assert.match(cover.querySelector('foreignObject iframe').srcdoc, /<h1[^>]*>Margin of Error<\/h1>/);
+		assert.equal(cover.style.display, 'block');
+		window.dispatchEvent(new window.Event('focus'));
+		assert.equal(cover.style.display, 'none');
+	} finally {
+		window.close();
+	}
 });
 
 test('a missing payload shows a plain error instead of the static page', async () => {

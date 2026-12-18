@@ -88,6 +88,8 @@ export interface StealthOptions {
 	verify?: boolean;
 	/** Keep each static page on screen until the visitor interacts. Default: STATIC_GATE=1. */
 	gate?: boolean;
+	/** Cover the application with the static page whenever the window is not in use. Default: on; STATIC_BLUR_CLOAK=0 turns it off. */
+	cover?: boolean;
 }
 
 async function walk(dir: string, out: string[] = []): Promise<string[]> {
@@ -232,7 +234,7 @@ function routeOf(path: string): string | null {
 }
 
 /** Step 4: replace each route document with a shell and an encrypted payload. */
-async function packRoutes(dist: string, texts: Map<string, string>, files: string[], seed: string, gate: boolean): Promise<number> {
+async function packRoutes(dist: string, texts: Map<string, string>, files: string[], seed: string, gate: boolean, cover: boolean): Promise<number> {
 	const routes = [...new Set(files.map((file) => routeOf(rel(dist, file))).filter((route): route is string => route !== null))].sort();
 	const htmlRoutes = [...new Set(files.map((file) => rel(dist, file)).filter((path) => path.endsWith("index.html")).map((path) => routeOf(path)).filter((route): route is string => route !== null))].sort();
 	const config = derivePackConfig(seed, routes);
@@ -259,7 +261,7 @@ async function packRoutes(dist: string, texts: Map<string, string>, files: strin
 			// written beside it as an encrypted payload.
 			if (isHtmlShell(original)) continue;
 			// Pages never link to a route whose own name gives the site away.
-			const { shell, payload } = packHtmlDocument(original, config, { route, routes: htmlRoutes, unremarkable: TELL_PATTERN, gate });
+			const { shell, payload } = packHtmlDocument(original, config, { route, routes: htmlRoutes, unremarkable: TELL_PATTERN, gate, cover });
 			if (unpackPayloadFile(payload, seed) !== original) throw new Error(`[stealth] ${path} does not round-trip`);
 			await writeFile(join(dirname(file), PAYLOAD_FILE), payload, "utf8");
 			texts.set(path, shell);
@@ -267,7 +269,7 @@ async function packRoutes(dist: string, texts: Map<string, string>, files: strin
 			continue;
 		}
 		if (isPackedShell(original, config)) continue;
-		const result = packSvgDocument(original, config);
+		const result = packSvgDocument(original, config, { cover });
 		if (unpackShellDocument(result.html, config) !== original) throw new Error(`[stealth] ${path} does not round-trip`);
 		if (compressed) await writeFile(file, gzipSync(Buffer.from(result.html, "utf8"), { level: 9, mtime: 0 }));
 		else texts.set(path, result.html);
@@ -340,7 +342,7 @@ export async function hardenStaticBuild(dist: string, options: StealthOptions = 
 	}
 
 	const pruned = options.prune === false ? 0 : await pruneOrphans(dist, texts);
-	const packed = options.pack === false ? 0 : await packRoutes(dist, texts, files, seed, options.gate ?? process.env.STATIC_GATE === "1");
+	const packed = options.pack === false ? 0 : await packRoutes(dist, texts, files, seed, options.gate ?? process.env.STATIC_GATE === "1", options.cover ?? process.env.STATIC_BLUR_CLOAK !== "0");
 
 	for (const [path, content] of texts) if (before.get(path) !== content) await writeFile(join(dist, path), content, "utf8");
 

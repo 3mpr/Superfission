@@ -9,6 +9,7 @@ const ttf2woff2 = _ttf2woff2.default || _ttf2woff2;
 import { cssContent } from "./css";
 import { runtime } from "./runtime";
 import { glyphSeed, parseGlyphHardening, perturbGlyph } from "./glyph";
+import { pinFontTimes } from "./ttf";
 
 export function fontObfuscationPlugin() {
   return {
@@ -193,11 +194,8 @@ export function fontObfuscationPlugin() {
           ascender: baseFont.ascender || 800,
           descender: baseFont.descender || -200,
           glyphs: glyphs,
-          // Pin the head-table timestamp so the emitted font is byte-identical
-          // across builds (opentype.js defaults to Date.now()). Combined with
-          // the seeded shuffle this makes the whole obf asset set deterministic
-          // → stable filenames stay cache-valid across rebuilds.
-          createdTimestamp: 0,
+          // opentype.js only honours a non-zero createdTimestamp, so the
+          // head table is put right after the font is written (see ttf.ts).
         } as any);
         try {
           if (font.tables && font.tables.head) {
@@ -206,7 +204,9 @@ export function fontObfuscationPlugin() {
           }
         } catch {}
 
-        const ttfBuffer = Buffer.from(font.toArrayBuffer());
+        // The writer stamps the current time into the font; take it out so
+        // the bytes depend on the content alone.
+        const ttfBuffer = pinFontTimes(Buffer.from(font.toArrayBuffer()));
         const woff2Buffer = ttf2woff2(ttfBuffer);
 
         this.emitFile({

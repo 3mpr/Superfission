@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import opentype from "opentype.js";
 import { fontObfuscationPlugin } from "./index.ts";
 import { parseGlyphHardening, perturbGlyph } from "./glyph.ts";
+import { fontChecksumOk } from "./ttf.ts";
 
 // node --import tsx --test build/font/glyphs.test.mjs
 
@@ -47,12 +48,23 @@ const parse = (buffer) => {
 
 const box = (glyph) => glyph.path.getBoundingBox();
 
+// Where the table directory of a font records its head table.
+function headRecord(ttf) {
+	for (let i = 0; i < ttf.readUInt16BE(4); i++) {
+		const record = 12 + i * 16;
+		if (ttf.toString("latin1", record, record + 4) === "head") return record;
+	}
+	throw new Error("the font has no head table");
+}
+
 test('every letter shape in the obfuscated font is bent, and the font is identical from build to build', async () => {
 	const first = await build();
 	const second = await build();
 	assert.ok(first.get("roboto-obf.woff2").length > 1000, "the web font is emitted");
 	assert.ok(first.get("roboto-obf.ttf").equals(second.get("roboto-obf.ttf")), "rebuilding gives the same bytes, so cached fonts stay valid");
-	assert.ok(first.get("roboto-obf.ttf").equals(first.get("roboto-obf.ttf")), "a build is self-consistent");
+	const ttf = first.get("roboto-obf.ttf");
+	assert.ok(fontChecksumOk(ttf), "the font's whole-file checksum is valid");
+	assert.equal(ttf.readUInt32BE(ttf.readUInt32BE(headRecord(ttf) + 8) + 20), 0, "the font carries no time of writing");
 
 	const base = parse(await readFile(new URL("./Roboto-Regular.ttf", import.meta.url)));
 	const font = parse(first.get("roboto-obf.ttf"));
