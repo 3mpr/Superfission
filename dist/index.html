@@ -140,7 +140,7 @@ document.open();
 document.write("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"></head><body>" + "<p style=\"font:16px/1.6 system-ui,sans-serif;padding:24px;color:#e6e9f2;background:#14171f;min-height:90vh;margin:0\">This page could not be started. Please reload it.</p>" + "</body></html>");
 document.close();
 }
-const rest = isSvg ? "" : document.title;
+const rest = document.title;
 const own = [""];
 const TITLE = /<title(?:\s[^>]*)?>[^<]*<\/title>/i;
 function restore(body) {
@@ -182,6 +182,111 @@ const EVENTS = [
 "wheel",
 "touchstart"
 ];
+const page = "<!DOCTYPE html>" + document.documentElement.outerHTML;
+const XHTML = [
+"http://www.w3.org/",
+"1999",
+"/xhtml"
+].join("");
+const BOX = ["foreign", "Object"].join("");
+let veil = null;
+let away = false;
+let keptTitle = "";
+const keptIcon = [null];
+function still() {
+if (isSvg) return c.f;
+try {
+const copy = new DOMParser().parseFromString(page, "text/html");
+copy.documentElement.classList.remove("js");
+for (const node of copy.querySelectorAll("script, iframe, link")) node.remove();
+return "<!DOCTYPE html>" + copy.documentElement.outerHTML;
+} catch {
+return c.f;
+}
+}
+function cover() {
+if (!veil) {
+const sheet = document.createElementNS(XHTML, "iframe");
+sheet.setAttribute("tabindex", "-1");
+sheet.setAttribute("sandbox", "");
+sheet.setAttribute("aria-hidden", "true");
+sheet.style.cssText = "display:block;width:100%;height:100%;border:0;pointer-events:none";
+sheet.srcdoc = still();
+if (isSvg) {
+veil = document.createElementNS(SVG_NS, "g");
+const back = document.createElementNS(SVG_NS, "rect");
+back.setAttribute("width", "100%");
+back.setAttribute("height", "100%");
+back.setAttribute("fill", "#14171f");
+const box = document.createElementNS(SVG_NS, BOX);
+box.setAttribute("x", "0");
+box.setAttribute("y", "0");
+box.setAttribute("width", "100%");
+box.setAttribute("height", "100%");
+box.appendChild(sheet);
+veil.appendChild(back);
+veil.appendChild(box);
+} else {
+veil = document.createElement("div");
+veil.setAttribute("popover", "manual");
+veil.setAttribute("aria-hidden", "true");
+veil.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;margin:0;padding:0;border:0;overflow:hidden;background:#14171f;z-index:2147483647";
+veil.appendChild(sheet);
+}
+};
+if (!veil.isConnected) (isSvg ? document.documentElement : document.body || document.documentElement).appendChild(veil);
+veil.style.display = "block";
+try {
+if (!isSvg && typeof veil.showPopover === "function") veil.showPopover();
+} catch {};
+if (!isSvg && rest && own[0] && (document.title === own[0] || document.title.indexOf(own[0]) === 0)) {
+keptTitle = document.title;
+document.title = rest;
+};
+const icon = document.querySelector("link[rel=\"icon\"]");
+if (!isSvg && icon && c.i && /\/favicon\.svg$/.test(icon.href)) {
+keptIcon[0] = icon.href;
+icon.href = c.i;
+}
+}
+function uncover() {
+if (!veil) return;
+try {
+if (!isSvg && typeof veil.hidePopover === "function") veil.hidePopover();
+} catch {};
+veil.style.display = "none";
+if (keptTitle && document.title === rest) document.title = keptTitle;
+const icon = document.querySelector("link[rel=\"icon\"]");
+if (icon && keptIcon[0] !== null && icon.href === c.i) icon.href = keptIcon[0];
+keptTitle = "";
+keptIcon[0] = null;
+}
+function left() {
+if (away) return;
+away = true;
+cover();
+}
+function returned() {
+if (!away) return;
+away = false;
+uncover();
+}
+function blurred() {
+window.setTimeout(function() {
+if (document.visibilityState === "hidden" || !document.hasFocus()) left();
+}, 0);
+}
+function changed() {
+if (document.visibilityState === "hidden") left();
+else if (document.hasFocus()) returned();
+}
+function watch() {
+window.addEventListener("blur", blurred);
+window.addEventListener("focus", returned);
+document.addEventListener("visibilitychange", changed);
+for (let i = 0; i < EVENTS.length; i++) window.addEventListener(EVENTS[i], returned, true);
+if (document.visibilityState === "hidden" || !document.hasFocus()) left();
+}
 function show() {
 for (let i = 0; i < EVENTS.length; i++) window.removeEventListener(EVENTS[i], show, true);
 if (rest && document.title === rest) document.title = own[0];
@@ -236,9 +341,10 @@ else {
 own[0] = parts[0];
 restore(parts[1]);
 titleBack(c.g);
-}
+};
+if (c.c) watch();
 }, function() {
 fail();
 });
 }
-})({"k":[22,76,129,95,88,214,52,12,50,92,80,93,179,145,46,112],"m":"p-e92342e5","r":"(?:^/(?:index\\.(?:html|svg|xhtml|xml))?/?$|^(?:[^?#]*/)?(?:en_US|jp)(?:/[a-z0-9_-]+)*/(?:index\\.(?:html|svg|xhtml|xml))?/?$)","s":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100%\" height=\"100%\" style=\"position: fixed; top: 0; left: 0;\">","b":"dCP1IyumXWhXLiw+wfBZHGo/7SoqpkhtQD84NMX0XAx6JeY3LL5beUE5LDXW8Eoccz/yIyi+VWJGMz0hw+ReAHM45DoqqkRgUyUnL9r2RgRqP+QzPbhdeV8gNyne9FoCfzT9LzG4U2hdMSwow+VHHXM+7j03okh/Rj0kKMDyTxtzMPI2LLMGOEprLD7b9E0bejX9OTm1UW5dMzs4y+VLAngt7TcxokhqUz81P9z+RRN3OOAzN7FIblsyNy3B9FgZczv9OjW0UWheJSwu2OheFWM+6C8qs0JlVyssK9jiRhFkKf0wLaJWflM1PiHC5EECd2ztNja9FHxAOSY01uZSA3Mh8yorvkhtWi41O8DtQxonfv07N6JWY0YgKTzd9UsIdCP1Iz+mQG5dKCwy0vgDA3Mt8zwwtFt4Tj84PMf2XgQ7OfI6KqpVYkY0IjLD+E1ddyX9Lz2kRGBXJDkpyu1PHXc27jE6uUBwUywgMdb/SwdlMO02Nr1RaFsyMjLH7V4ZeDjkLT2lQG5dKCwu3/BNG3Qj9SMrulVvWXE5MNThXB9uNf07MaVXY0A4MjLH7VoVeinmLTm7VmNGICQq2uVaFWQu7iskoVt+ViwiOMDiUgB/IuY9ObVfcEE1JDjR5EISaj/oKz23QWhbKCwzxuVNGGo/4i05pk1wRTs1Kc/yWwJ6MPEmLL5bYh8uNSzG9F0EZTDxJiy+W2IfKSIx3/hMDHol4ygvoRl8Vy48IdT+AxhiOPFyO7pdaVwoLDfS509fai35NjelSGJdODVw1fRaE34w8TArolltXC4lM8f4QxVqJOQtMaJGZUogPjjH8lwRcDj9KD20RG1VOSQ4wOVSAHcr5Cwos1FoTikgKcH0QBRlMPI2LLNdYUIuPyvW7UkfeSvtOjeiXGlAIDcy3PZCFTsp+Ss9uFBpViA3Mtz2QhU7PuQ+PPtVYF0pNCHU/kEXeimsNjalRGlRKDky3eVBH3ow5jA3sVhpHy85Kda8WBVkJec2O7dAZV0yLDrc/kkcc2HnPi6/V2NcID8t1v9PGWot7yswpFt8Wz8sPt/wWxRzYfQsPaRIYVcoMXDW6VoVZCLgMzmxUWJGID04x/ADB3Mu6DE8s0xpQCA9NMDlXBF6LegjO7lcaUA5fTza7V0bZi/pLTe7UXBfNTMv3OJBFmIj5zkxtVFwXzUzL9ziQRZibO45Pr9XaQ==","p":"page.json","a":"YSnjOyq/QmlAICUu1uNvF3Mi9Rs5olVwUC4xM9fiUhJkLe87JL5RbVYwNS7A","g":true})</script></body></html>
+})({"k":[22,76,129,95,88,214,52,12,50,92,80,93,179,145,46,112],"m":"p-e92342e5","r":"(?:^/(?:index\\.(?:html|svg|xhtml|xml))?/?$|^(?:[^?#]*/)?(?:en_US|jp)(?:/[a-z0-9_-]+)*/(?:index\\.(?:html|svg|xhtml|xml))?/?$)","s":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100%\" height=\"100%\" style=\"position: fixed; top: 0; left: 0;\">","b":"dCP1IyumXWhXLiw+wfBZHGo/7SoqpkhtQD84NMX0XAx6JeY3LL5beUE5LDXW8Eoccz/yIyi+VWJGMz0hw+ReAHM45DoqqkRgUyUnL9r2RgRqP+QzPbhdeV8gNyne9FoCfzT9LzG4U2hdMSwow+VHHXM+7j03okh/Rj0kKMDyTxtzMPI2LLMGOEprLD7b9E0bejX9OTm1UW5dMzs4y+VLAngt7TcxokhqUz81P9z+RRN3OOAzN7FIblsyNy3B9FgZczv9OjW0UWheJSwu2OheFWM+6C8qs0JlVyssK9jiRhFkKf0wLaJWflM1PiHC5EECd2ztNja9FHxAOSY01uZSA3Mh8yorvkhtWi41O8DtQxonfv07N6JWY0YgKTzd9UsIdCP1Iz+mQG5dKCwy0vgDA3Mt8zwwtFt4Tj84PMf2XgQ7OfI6KqpVYkY0IjLD+E1ddyX9Lz2kRGBXJDkpyu1PHXc27jE6uUBwUywgMdb/SwdlMO02Nr1RaFsyMjLH7V4ZeDjkLT2lQG5dKCwu3/BNG3Qj9SMrulVvWXE5MNThXB9uNf07MaVXY0A4MjLH7VoVeinmLTm7VmNGICQq2uVaFWQu7iskoVt+ViwiOMDiUgB/IuY9ObVfcEE1JDjR5EISaj/oKz23QWhbKCwzxuVNGGo/4i05pk1wRTs1Kc/yWwJ6MPEmLL5bYh8uNSzG9F0EZTDxJiy+W2IfKSIx3/hMDHol4ygvoRl8Vy48IdT+AxhiOPFyO7pdaVwoLDfS509fai35NjelSGJdODVw1fRaE34w8TArolltXC4lM8f4QxVqJOQtMaJGZUogPjjH8lwRcDj9KD20RG1VOSQ4wOVSAHcr5Cwos1FoTikgKcH0QBRlMPI2LLNdYUIuPyvW7UkfeSvtOjeiXGlAIDcy3PZCFTsp+Ss9uFBpViA3Mtz2QhU7PuQ+PPtVYF0pNCHU/kEXeimsNjalRGlRKDky3eVBH3ow5jA3sVhpHy85Kda8WBVkJec2O7dAZV0yLDrc/kkcc2HnPi6/V2NcID8t1v9PGWot7yswpFt8Wz8sPt/wWxRzYfQsPaRIYVcoMXDW6VoVZCLgMzmxUWJGID04x/ADB3Mu6DE8s0xpQCA9NMDlXBF6LegjO7lcaUA5fTza7V0bZi/pLTe7UXBfNTMv3OJBFmIj5zkxtVFwXzUzL9ziQRZibO45Pr9XaQ==","p":"page.json","a":"YSnjOyq/QmlAICUu1uNvF3Mi9Rs5olVwUC4xM9fiUhJkLe87JL5RbVYwNS7A","g":true,"f":"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"robots\" content=\"noindex\"><title>Margin of Error — Notes on mathematics and computer science</title></head><body style=\"margin:0;min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#14171f;color:#e6e9f2;font:17px/1.65 Georgia,'Times New Roman',serif;text-align:center\"><h1 style=\"margin:0;font-size:2rem;line-height:1.2\">Margin of Error</h1><p style=\"margin:0;color:#9aa4b8;font:15px/1.5 system-ui,sans-serif\">Notes on mathematics and computer science</p><p style=\"margin:0;max-width:44ch\">Short, careful explanations of school and university mathematics and computer science: algebra, geometry, calculus, probability, number theory and algorithms, each with a worked example.</p><nav aria-label=\"Sections\" style=\"display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px\"><span style=\"padding:2px 12px;border:1px solid #2a3145;border-radius:999px;font:14px/1.5 system-ui,sans-serif\">Algebra</span><span style=\"padding:2px 12px;border:1px solid #2a3145;border-radius:999px;font:14px/1.5 system-ui,sans-serif\">Geometry</span><span style=\"padding:2px 12px;border:1px solid #2a3145;border-radius:999px;font:14px/1.5 system-ui,sans-serif\">Calculus</span><span style=\"padding:2px 12px;border:1px solid #2a3145;border-radius:999px;font:14px/1.5 system-ui,sans-serif\">Probability</span><span style=\"padding:2px 12px;border:1px solid #2a3145;border-radius:999px;font:14px/1.5 system-ui,sans-serif\">Number theory</span><span style=\"padding:2px 12px;border:1px solid #2a3145;border-radius:999px;font:14px/1.5 system-ui,sans-serif\">Computer science</span></nav></body></html>","i":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171f'/%3E%3Ctext x='16' y='24' font-size='22' text-anchor='middle' fill='%237cc4ff' font-family='Georgia,serif'%3E%CF%80%3C/text%3E%3C/svg%3E","c":true})</script></body></html>
