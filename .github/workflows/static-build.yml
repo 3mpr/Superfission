@@ -29,6 +29,8 @@ env:
   FORCE_COLOR: '1'
   # Build every format emitted by build/staticFormats.ts.
   STATIC_FORMATS: svgz svg.gz xml svg xhtml xsl
+  # The published build keeps the static page on screen until the visitor interacts.
+  STATIC_GATE: '1'
 
 jobs:
   static:
