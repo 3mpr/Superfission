@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import { gzipSync } from 'node:zlib';
 import { convertHtmlToSvg } from './svg.ts';
-import { hardenStaticBuild, tellSurvey, verifyOutput } from './stealth.ts';
+import { hardenStaticBuild, LLMS_FILE, tellSurvey, verifyOutput } from './stealth.ts';
 import { isHtmlShell, PAYLOAD_FILE, readRouteDocument, unpackShellText } from './pack.ts';
 import { NEBULA_SCRUB_WORDS } from './scrub.ts';
 
@@ -134,6 +134,9 @@ test('hardenStaticBuild removes every purpose word from the served surface', asy
 		assert.match(shell, /<link rel="modulepreload" href="[^"]*\.js">/, "the application's scripts are preloaded for browsers");
 		assert.doesNotMatch(shell, /astro-view-transitions|generator|localhost/, 'no router, framework or build-machine hints');
 		assert.equal(JSON.parse(await fx.read(files.find((f) => f === PAYLOAD_FILE))).d.length > 100, true, 'the payload is an opaque JSON document');
+		// The same study blog, summarised for language-model crawlers.
+		assert.match(await fx.read(LLMS_FILE), /^# Margin of Error\n\n> Short, careful explanations/);
+		assert.doesNotMatch(await fx.read(LLMS_FILE), /nebula|superfission|proxy|cloak|games/i, 'llms.txt names nothing about the application');
 		const loading = await fx.read('loading/index.html');
 		assert.match(loading, /class="loading"/, 'the script-free loading page is left alone');
 		assert.ok(!isHtmlShell(loading) && !loading.includes('id="p-'), 'and never packed');
@@ -212,6 +215,11 @@ test('the published static build is hardened end to end', { skip: !STATIC_DIST }
 		const shipped = await readFile(join(root, file), 'utf8');
 		assert.ok(isHtmlShell(shipped), `${file} ships as a static page`);
 		assert.match(shipped, /<title>[^<]*Margin of Error[^<]*<\/title>/, `${file} reads as the blog`);
+		// ...and tells every categorisation service what kind of site it is.
+		assert.match(shipped, /<meta name="classification" content="Education">/, `${file} carries classification metadata`);
+		assert.match(shipped, /<meta name="rating" content="General">/, `${file} carries a content rating`);
+		assert.match(shipped, /<script type="application\/ld\+json">\{"@context":"https:\/\/schema\.org"/, `${file} carries structured data`);
+		assert.match(shipped, /<nav aria-label="Sections">[\s\S]*?<a href="[^"]*">Computer science<\/a>/, `${file} presents computing as one of its subjects`);
 		assert.doesNotMatch(shipped, /nebula|superfission|proxy|cloak|scramjet|wisp|unblock|games|relay|localhost/i, `${file} names nothing about the application`);
 		assert.ok(files.includes(file.replace(/index\.html$/, PAYLOAD_FILE)), `${file} has its encrypted payload`);
 		const restored = readRouteDocument(join(root, file));
@@ -222,10 +230,20 @@ test('the published static build is hardened end to end', { skip: !STATIC_DIST }
 		if (shipped) {
 			assert.match(shipped, /id="p-[0-9a-f]{8}">/, `${file} ships as a shell`);
 			assert.doesNotMatch(shipped, /games|settings|catalog|extensions|localhost/, `${file} does not list the site's pages`);
+			assert.match(shipped, /^<svg[^>]*><title>Margin of Error — Notes on mathematics and computer science<\/title>/, `${file} names the study blog and nothing else`);
 		}
 		const restored = readRouteDocument(join(root, file));
 		assert.match(restored, /id="?stylesheet"?|data-action="?home"?/, `${file} restores the app`);
 	}
+	// Crawler-facing side files agree with the pages.
+	const robots = await readFile(join(root, 'robots.txt'), 'utf8');
+	assert.match(robots, /^User-Agent: \*\nAllow: \/\n/, 'crawlers are invited to read the static pages');
+	assert.equal((robots.match(/^Disallow: .*$/gm) ?? []).join(''), `Disallow: /*${PAYLOAD_FILE}`, 'only the application payload is kept from them');
+	const llms = await readFile(join(root, LLMS_FILE), 'utf8');
+	assert.match(llms, /^# Margin of Error\n\n> Short, careful explanations/, 'llms.txt summarises the study blog');
+	assert.match(llms, /## Sections\n- Algebra\n- Geometry\n- Calculus\n- Probability\n- Number theory\n- Computer science\n/);
+	assert.doesNotMatch(llms, /nebula|superfission|proxy|cloak|scramjet|wisp|unblock|games|relay|localhost/i, 'llms.txt names nothing about the application');
+	assert.match(await readFile(join(root, 'manifest.webmanifest'), 'utf8'), /"categories": \[[^\]]*"education"/, 'the manifest lists the site under education');
 	const scripts = files.filter((file) => file.endsWith('.js'));
 	assert.ok(scripts.length > 20);
 	for (const file of scripts) {

@@ -12,11 +12,19 @@
 //      calls; the runtime values never change, so stored settings, chrome.*
 //      shims and external protocols keep working (see strings.ts).
 //   4. The markup of every route: inline scripts, class names, visible text.
-//      An HTML route becomes a static mathematics blog page with the real
+//      An HTML route becomes a static study blog page with the real
 //      document beside it as an encrypted payload; an SVG route keeps it
-//      inline. The browser restores the real document before anything runs
-//      (see pack.ts), while crawlers are left on the static page.
+//      inline behind a title that names the blog. The browser restores the
+//      real document before anything runs (see pack.ts), while crawlers are
+//      left on the static page.
 //   5. Unreferenced chunks left behind by the build. Deleted.
+//
+// What a filter should see instead is decided in decoy.ts: mathematics and
+// computer science articles, classification metadata, structured data,
+// subject tags and links to established reference sites, so that a service
+// which categorises the site by its content files it under education or
+// technology. This pass adds llms.txt, a plain summary of the same site for
+// language-model crawlers.
 //
 // The pass ends with a verification that fails the build if a scrub word is
 // still present anywhere in the output.
@@ -25,6 +33,7 @@ import { readdir, readFile, writeFile, rename, rm, mkdir } from "node:fs/promise
 import { join, dirname, basename, relative, sep } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { applyIdentifierRenames, encodeTellStrings, planIdentifierRenames, type SourceFile } from "./strings";
+import { renderLlmsText } from "./decoy";
 import {
 	derivePackConfig,
 	isHtmlShell,
@@ -58,6 +67,9 @@ const JS_RE = /\.[cm]?js$/i;
 const COMPRESSED_RE = /\.(?:svgz|svg\.gz)$/;
 const ROUTE_DOC_RE = /(?:^|\/)index\.(?:html|svg|svgz|svg\.gz|xml|xhtml|xsl)$/;
 const CHUNK_RE = /^(.+)\.([A-Za-z0-9_-]{8,})\.([a-z0-9]+)$/;
+
+/** Site summary for language-model crawlers, written beside the static pages. */
+export const LLMS_FILE = "llms.txt";
 
 export interface StealthReport {
 	renamed: Record<string, string>;
@@ -259,6 +271,9 @@ async function packRoutes(dist: string, texts: Map<string, string>, files: strin
 		else texts.set(path, result.html);
 		packed++;
 	}
+	// A plain summary of the static site for language-model crawlers, in the
+	// same words as the pages. It is checked with them below.
+	texts.set(LLMS_FILE, renderLlmsText(htmlRoutes, TELL_PATTERN));
 	return packed;
 }
 

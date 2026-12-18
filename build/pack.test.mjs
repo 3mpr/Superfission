@@ -25,7 +25,9 @@ import {
 	unpackShellDocument,
 	unpackShellText
 } from './pack.ts';
-import { routeLink, renderDecoyPage, SITE_NAME } from './decoy.ts';
+import { routeLink, renderDecoyPage, renderLlmsText, SITE_NAME } from './decoy.ts';
+import { NEBULA_SCRUB_WORDS } from './scrub.ts';
+import { TELL_PATTERN } from './stealth.ts';
 
 // node --import tsx --test build/pack.test.mjs
 
@@ -163,6 +165,9 @@ test('SVG shell hides the whole route and restores it byte for byte', () => {
 		assert.ok(!shell.includes(fragment), `SVG shell hides ${fragment}`);
 	}
 	assert.match(shell, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="100%" height="100%" style="position: fixed; top: 0; left: 0;">/);
+	// The only readable text in the file names the study blog, never the application.
+	assert.match(shell, /^<svg[^>]*><title>Margin of Error — Notes on mathematics and computer science<\/title><desc id="p-[0-9a-f]{8}">/);
+	assert.doesNotMatch(shell.slice(0, shell.indexOf('<desc')), /nebula|superfission/i);
 	assert.match(shell, /<desc id="p-[0-9a-f]{8}">[A-Za-z0-9+/=]+<\/desc><script><!\[CDATA\[/);
 	assert.ok(shell.endsWith(']]></script></svg>'));
 });
@@ -277,6 +282,60 @@ test('a crawler is left on the static page and never loads the application', asy
 	for (const agent of [USER, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FB4A;FBAV/456.0.0.44.85;FBBV/587327647;FBDV/iPhone14,3;FBMD/iPhone;FBSN/iOS;FBSV/17.0;FBSS/3;FBID/phone;FBLC/en_US;FBOP/5]', 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36 WhatsApp/2.24.12.21 A', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 YaBrowser/7.1/Mozilla/5.0']) {
 		assert.ok(!new RegExp(BOT_PATTERN_SOURCE, 'i').test(agent), `not a crawler: ${agent.slice(0, 60)}`);
 	}
+	// Ordinary desktop and phone browsers, including the engines named in the list.
+	for (const agent of [
+		'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+		'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0',
+		'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+		'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+		'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+		'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36 GSA/14.45.19.29.arm64',
+		'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Chromium/126.0.0.0',
+		'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
+		'Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+		'Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) 94.0.4606.31/7.0 TV Safari/537.36'
+	]) {
+		assert.ok(!new RegExp(BOT_PATTERN_SOURCE, 'i').test(agent), `not a crawler: ${agent.slice(0, 70)}`);
+	}
+});
+
+test('categorisation crawlers and HTTP libraries are recognised as crawlers', () => {
+	const pattern = new RegExp(BOT_PATTERN_SOURCE, 'i');
+	// Filter vendors, URL categorisation services and the tools such crawlers are built on.
+	for (const agent of [
+		'curl/8.5.0',
+		'Wget/1.21.3',
+		'Scrapy/2.11.1 (+https://scrapy.org)',
+		'Mozilla/5.0 (compatible; Nutch; +http://nutch.apache.org/Bot.html)',
+		'python-requests/2.31.0',
+		'Python-urllib/3.11',
+		'Go-http-client/1.1',
+		'Java/17.0.9',
+		'axios/1.6.2',
+		'node-fetch',
+		'PostmanRuntime/7.36.0',
+		'Mozilla/5.0 (compatible;heritrix/3.4.0-20200301 +http://webarchive.org.uk)',
+		'Mozilla/5.0 (compatible; NetcraftSurveyAgent/1.0; +info@netcraft.com)',
+		'Mozilla/5.0 (compatible; GoogleOther)',
+		'GoogleOther',
+		'Google-Extended',
+		'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.6478.126 Mobile Safari/537.36 (compatible; Google-Read-Aloud; +https://developers.google.com/search/docs/crawling-indexing/robots/google-robot)',
+		'Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)',
+		'Google-Site-Verification',
+		'ClaudeBot/1.0; +claudebot@anthropic.com',
+		'Claude-User/1.0; +Claude-User@anthropic.com',
+		'Mozilla/5.0 (Apple; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Anthropic/1.0.0',
+		'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)',
+		'meta-webindexer/1.1',
+		'MistralAI-User/1.0',
+		'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.1938.76 Safari/537.36 Edg/116.0.1938.76 SKPChromeVE-SafeBrowser/104.0.5112.40 Safari/537.36',
+		'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 MicrosoftOffice/16.0'
+	]) {
+		assert.ok(pattern.test(agent), `a crawler: ${agent.slice(0, 60)}`);
+	}
+	// The list itself stays unreadable in the page once it is stored keyed.
+	const source = runtimeSource(derivePackConfig(SEED, ROUTES));
+	assert.doesNotMatch(source, /nutch|scrapy|wget|curl|heritrix|googleother|meta-externalagent|skpchrome/i);
 });
 
 test('a missing payload shows a plain error instead of the static page', async () => {
@@ -433,9 +492,127 @@ test('the static page renders without JavaScript and shows its ads', () => {
 		assert.ok(document.querySelector('article.post h1').textContent.length > 10);
 		assert.ok(document.querySelector('a.brand').textContent === SITE_NAME);
 		assert.ok(document.querySelector('.layout').textContent.includes('the'), 'the article text is real content');
-		assert.equal(document.scripts.length, 2, 'the one-line hiding script and the bootstrap');
+		assert.equal(document.scripts.length, 3, 'the one-line hiding script, the structured data and the bootstrap');
 		assert.equal(document.scripts[0].textContent, 'document.documentElement.classList.add("js")');
+		assert.equal(document.scripts[1].type, 'application/ld+json', 'structured data is data, not code');
+		assert.equal(document.scripts[2].type, 'module');
+		assert.ok(document.scripts[1].parentElement === document.body && document.scripts[1].nextElementSibling === document.scripts[2], 'the structured data sits at the end of the body, before the bootstrap');
 	} finally {
 		dom.window.close();
 	}
+});
+
+// Every page is also read by services that decide what kind of site this is.
+// They should find teaching material about mathematics and computing, and
+// nothing that names the application.
+const ALL_ROUTES = ['', ...Array.from({ length: 64 }, (_, i) => `en_US/topic${i}`)];
+const renderAll = () => ALL_ROUTES.map((route) => renderDecoyPage({ route, routes: ALL_ROUTES, unremarkable: TELL_PATTERN, ad: '', preloads: '', runtime: '' }));
+const REFERENCE_HOSTS = /^(?:creativecommons\.org|docs\.python\.org|developer\.mozilla\.org|en\.wikipedia\.org|mathworld\.wolfram\.com|ocw\.mit\.edu|purl\.org|www\.khanacademy\.org)$/;
+
+test('every static page reads as teaching material and names nothing about the application', () => {
+	const titles = new Set();
+	for (const page of renderAll()) {
+		const lower = page.toLowerCase();
+		for (const word of NEBULA_SCRUB_WORDS) assert.ok(!lower.includes(word), `no scrub word "${word}"`);
+		assert.doesNotMatch(page, new RegExp(TELL_PATTERN.source, 'i'), 'no purpose word');
+		assert.doesNotMatch(page, /generator|astro-view-transitions|localhost/i);
+		// Classification metadata: what the page is about and for whom.
+		assert.match(page, /<meta name="keywords" content="[^"]{40,}">/);
+		assert.match(page, /<meta name="classification" content="Education">/);
+		assert.match(page, /<meta name="page-topic" content="Mathematics and computer science">/);
+		assert.match(page, /<meta name="audience" content="students, teachers, self-learners">/);
+		assert.match(page, /<meta name="rating" content="General">/);
+		assert.match(page, /<meta http-equiv="PICS-Label" content='\(PICS-1\.1 "http:\/\/www\.icra\.org[^']*l gen true[^']*\)'>/);
+		assert.match(page, /<link rel="schema\.DC" href="https:\/\/purl\.org\/dc\/elements\/1\.1\/">/);
+		assert.match(page, /<meta name="DC\.type" content="Text">/);
+		assert.match(page, /<link rel="license" href="https:\/\/creativecommons\.org\/licenses\/by-nc-sa\/4\.0\/" title="[^"]+">/);
+		// Structured data parses and describes a study blog.
+		const block = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(page);
+		assert.ok(block, 'the page carries structured data');
+		assert.ok(!block[1].includes('<'), 'the block cannot close its own element');
+		const data = JSON.parse(block[1]);
+		assert.equal(data['@context'], 'https://schema.org');
+		titles.add(/<title>([^<]*)<\/title>/.exec(page)[1]);
+		// External links lead to established reference and teaching sites only.
+		for (const [, href] of page.matchAll(/href="(https?:[^"]+)"/g)) {
+			assert.match(href, /^https:\/\//, `${href} is served securely`);
+			assert.match(new URL(href).host, REFERENCE_HOSTS, `${href} is a reference site`);
+		}
+	}
+	// Each route keeps its own article: all of them are distinct and complete.
+	assert.ok(titles.size > 20, `${titles.size} distinct pages`);
+});
+
+test('an article page carries its subject tags, further reading and teaching metadata', () => {
+	const page = renderDecoyPage({ route: 'en_US/notes', routes: ['en_US/notes', 'en_US/ai', 'jp'], unremarkable: TELL_PATTERN, ad: '', preloads: '', runtime: '' });
+	const dom = new JSDOM(page);
+	const { document } = dom.window;
+	try {
+		const heading = document.querySelector('article.post h1').textContent;
+		// Links this page may produce: its own routes and the site index, relative to itself.
+		const ON_SITE = ['', 'en_US/notes', 'en_US/ai', 'jp'].map((target) => routeLink('en_US/notes', target));
+		const data = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent);
+		assert.ok(data['@type'].includes('BlogPosting') && data['@type'].includes('LearningResource'));
+		assert.equal(data.headline, heading);
+		assert.equal(data.learningResourceType, 'Study notes');
+		assert.deepEqual(data.educationalLevel, ['High school', 'University']);
+		assert.equal(data.audience['@type'], 'EducationalAudience');
+		assert.equal(data.publisher.name, SITE_NAME);
+		assert.equal(data.license, 'https://creativecommons.org/licenses/by-nc-sa/4.0/');
+		assert.ok(/\d{4}-\d{2}-\d{2}/.test(data.datePublished) && !Number.isNaN(Date.parse(data.datePublished)));
+		// Tags and further reading are real lists; tags lead to pages of this site.
+		const tags = [...document.querySelectorAll('article.post ul.taglist a')].map((a) => a.textContent);
+		assert.ok(tags.length >= 3, 'the article is tagged');
+		assert.deepEqual(data.keywords.split(', '), tags);
+		const tagLinks = [...document.querySelectorAll('article.post ul.taglist a')].map((a) => a.getAttribute('href'));
+		for (const href of tagLinks) assert.ok(ON_SITE.includes(href), `${href} stays on the site`);
+		const reading = [...document.querySelectorAll('ul.reading a')];
+		assert.ok(reading.length >= 2, 'further reading is listed');
+		for (const a of reading) assert.match(new URL(a.getAttribute('href')).host, REFERENCE_HOSTS);
+		assert.deepEqual(data.about.map((thing) => thing.sameAs), reading.map((a) => a.getAttribute('href')));
+		// The sidebar tag cloud links only to routes with neutral names.
+		const cloud = [...document.querySelectorAll('aside.side ul.taglist a')].map((a) => a.getAttribute('href'));
+		assert.ok(cloud.length >= 20, 'a subject tag cloud');
+		assert.ok(cloud.every((href) => ON_SITE.includes(href)), 'a section without its own page falls back to the index');
+		assert.ok(document.querySelector('nav[aria-label="Sections"]').textContent.includes('Computer science'), 'computing is a section of the site');
+	} finally {
+		dom.window.close();
+	}
+});
+
+test('the site root is described as a study blog with sections and outside resources', () => {
+	const page = renderDecoyPage({ route: '', routes: ['', 'en_US/ai', 'en_US/browser'], unremarkable: TELL_PATTERN, ad: '', preloads: '', runtime: '' });
+	const dom = new JSDOM(page);
+	const { document } = dom.window;
+	try {
+		const data = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent);
+		const types = data['@graph'].map((node) => node['@type']);
+		assert.deepEqual(types, ['WebSite', 'Blog']);
+		assert.ok(data['@graph'][1].blogPost.length >= 2, 'the blog lists its posts');
+		assert.match(data['@graph'][1].about.map((thing) => thing.name).join(','), /Mathematics.*Computer science/);
+		const resources = [...document.querySelectorAll('article.post > p:last-of-type a')].map((a) => a.getAttribute('href'));
+		assert.deepEqual(resources, ['https://www.khanacademy.org/', 'https://ocw.mit.edu/'], 'the index points readers to free teaching resources');
+		assert.match(document.querySelector('article.post > p:first-of-type').textContent, /mathematics and computer science/);
+	} finally {
+		dom.window.close();
+	}
+});
+
+test('llms.txt summarises the same study blog for language-model crawlers', () => {
+	const routes = ['', 'en_US/ai', 'en_US/browser', 'en_US/games', 'jp'];
+	const text = renderLlmsText(routes, TELL_PATTERN);
+	const lower = text.toLowerCase();
+	for (const word of NEBULA_SCRUB_WORDS) assert.ok(!lower.includes(word), `no scrub word "${word}"`);
+	assert.doesNotMatch(text, new RegExp(TELL_PATTERN.source, 'i'));
+	assert.ok(text.startsWith(`# ${SITE_NAME}\n`));
+	assert.match(text, /## Sections\n- Algebra\n- Geometry\n- Calculus\n- Probability\n- Number theory\n- Computer science\n/);
+	const links = [...text.matchAll(/\]\(([^)]+)\)/g)].map(([, link]) => link);
+	for (const link of links) {
+		if (/^https:\/\//.test(link)) {
+			assert.match(new URL(link).host, REFERENCE_HOSTS);
+			continue;
+		}
+		assert.ok(['en_US/ai/index.html', 'en_US/browser/index.html', 'jp/index.html'].includes(link), `${link} is a page with a neutral name`);
+	}
+	assert.ok(links.length >= routes.length - 2 + 2, 'every linkable page and resource is listed');
 });

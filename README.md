@@ -139,6 +139,19 @@ To set it up, push this workflow to GitHub and ensure **Actions** are enabled fo
 - **Vocabulary scrub.** The engine-name scrub from earlier releases still runs first. The pass ends by scanning the output and fails the build if a scrub word survived.
 
 Set `STATIC_STEALTH=0` to publish the plain static tree, for example while debugging a build problem. `NEBULA_SCRUB_SEED` changes every generated name and encryption key. The pass never touches `dist/loading/index.html`, service worker registration, the relay endpoints or the ad tags. The static pages link only to routes with neutral names, and the blog text lives in `build/decoy.ts`.
+### Categorisation signals
+
+Removing tells keeps the static pages from being classed by what the application does. The same pages also say what the site is instead, so that a web filter or URL categorisation service which reads the content files it under **education** or **technology**:
+
+- **Teaching content.** The static site ("Margin of Error") covers mathematics and computer science. Every route is an article with a worked example, each article carries subject tags and a further-reading list, and the sidebar is a tag cloud of study topics.
+- **Classification metadata.** Every static page declares `keywords`, `classification` (Education), `page-topic`, `audience` and a `General` rating, adds a PICS content-rating label for the filters that still read one, Dublin Core metadata, and a Creative Commons BY-NC-SA licence link.
+- **Structured data.** Article pages ship JSON-LD as `BlogPosting` plus `LearningResource` (free study notes for high school and university, audience students and teachers). The index is a `WebSite` and `Blog` about mathematics and computer science.
+- **Reference links.** Further-reading links lead to Wikipedia, MathWorld, MDN and the Python documentation, and the index names Khan Academy and MIT OpenCourseWare, which ties the site to established education and technology domains.
+- **Crawler-facing files.** The static `robots.txt` allows everything except the encrypted `page.json` payloads; static builds previously disallowed the whole site, which left categorisation crawlers nothing to read. The SVG route shells open with a `<title>` that names the study blog, `llms.txt` summarises the site for language-model crawlers, and the web app manifest lists education and developer categories.
+- **Crawler list.** More visitors are left on the static page: the HTTP libraries classification crawlers are built on (`curl`, `Wget`, Scrapy, Nutch, python-requests, Go and Java clients) and newer search and AI crawlers (GoogleOther, Google-Extended, ClaudeBot, meta-externalagent and others).
+
+The server build keeps deciding `robots.txt` per request, and none of this changes what a browser restores.
+
 ---
 
 ## Contributors

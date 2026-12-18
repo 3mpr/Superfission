@@ -21,7 +21,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { renderDecoyPage } from "./decoy";
+import { renderDecoyPage, SITE_NAME, SITE_TAGLINE } from "./decoy";
 import { NEBULA_SCRUB_WORDS } from "./scrub";
 
 export interface PackConfig {
@@ -44,10 +44,12 @@ export const PAYLOAD_FILE = "page.json";
  * User-agent fragments of crawlers, link-preview fetchers and monitoring
  * tools. They are shown the static page and never load the application.
  * Only unambiguous markers are listed: in-app browsers used by people never
- * match.
+ * match. The list covers search, social and AI crawlers, site monitors, and
+ * the HTTP libraries such crawlers are built on, so anything that fetches
+ * the site automatically is left on the static page.
  */
 export const BOT_PATTERN_SOURCE =
-	"bot|spider|crawl|slurp|archiver|lighthouse|headless|phantom|puppeteer|playwright|selenium|gtmetrix|pingdom|uptimerobot|statuscake|site24x7|checkly|facebookexternalhit|facebookcatalog|bingpreview|embedly|skypeuripreview|vkshare|outbrain|quora link preview|semrush|ahrefs|mj12|dotbot|yandexbot|gptbot|oai-searchbot|chatgpt-user|anthropic-ai|perplexity|amazonbot|applenews|linkedinbot|pinterestbot|slackbot|slack-imgproxy|discordbot|telegrambot|twitterbot|wordpress|pingback|sitebulb|siteaudit";
+	"bot|spider|crawl|slurp|archiver|lighthouse|headless|phantom|puppeteer|playwright|selenium|gtmetrix|pingdom|uptimerobot|statuscake|site24x7|checkly|facebookexternalhit|facebookcatalog|bingpreview|embedly|skypeuripreview|vkshare|outbrain|quora link preview|semrush|ahrefs|mj12|dotbot|yandexbot|gptbot|oai-searchbot|chatgpt-user|anthropic-ai|perplexity|amazonbot|applenews|linkedinbot|pinterestbot|slackbot|slack-imgproxy|discordbot|telegrambot|twitterbot|wordpress|pingback|sitebulb|siteaudit|nutch|scrapy|wget|curl|python-requests|python-urllib|libwww-perl|go-http-client|java/|axios|node-fetch|postmanruntime|heritrix|netcraft|webpagetest|pagespeed|uptrends|siteimprove|googleother|google-extended|google-read-aloud|google-inspectiontool|google-site-verification|google-favicon|openai|anthropic|claude-user|meta-externalagent|meta-webindexer|mistralai|cohere-ai|skpchrome|microsoftoffice|microsoft office";
 
 const SVG_OPEN =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="position: fixed; top: 0; left: 0;">';
@@ -469,7 +471,8 @@ export function packHtmlDocument(html: string, config: PackConfig, context: Html
 /**
  * Replace an SVG route document with its packed shell. The payload holds the
  * complete body of the original document, so the unpacked file can be
- * reproduced byte for byte from the shell.
+ * reproduced byte for byte from the shell. The shell's own title element
+ * is the only readable text in the file and stays outside the payload.
  */
 export function packSvgDocument(svg: string, config: PackConfig): { html: string; bytes: number } {
 	const open = svg.indexOf(SVG_OPEN);
@@ -483,8 +486,13 @@ export function packSvgDocument(svg: string, config: PackConfig): { html: string
 	if (!B64_RE.test(payload)) throw new Error("[pack] payload is not base64");
 	const runtime = runtimeSource(config);
 	if (runtime.includes("]]>") || runtime.includes("</script")) throw new Error("[pack] runtime is not embeddable");
+	// The readable title names the site the way the static pages do, so a
+	// scanner that reads the file without running it finds a study blog and
+	// not only an opaque payload. An SVG title is never rendered.
+	const title = `${SITE_NAME} — ${SITE_TAGLINE}`.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 	const shell =
 		SVG_OPEN +
+		`<title>${title}</title>` +
 		`<desc id="${config.marker}">${payload}</desc>` +
 		`<script><![CDATA[${runtime}]]></script>` +
 		SVG_CLOSE;
