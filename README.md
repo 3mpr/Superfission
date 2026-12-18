@@ -162,6 +162,20 @@ A classifier that renders the page in a browser instead of reading its source me
 
 A sandbox that behaves like a visitor (an ordinary user agent, no automation flags, real clicks) still reaches the application, whose interface then names the product as it always has. SVG route shells (`index.svg` and its formats) cannot show the static page and always start immediately.
 
+### Optical character recognition
+
+The obfuscated font already keeps text out of the page source: the source holds other characters, and only the font turns them back into letters on screen. A service that reads a *picture* of the page instead still sees ordinary letter shapes, so the generated font now bends them (`build/font/glyph.ts`). Each letter keeps its size, weight and spacing, but its outline is warped by a fixed, seeded amount, so the text reads normally and looks slightly hand-drawn. The warp is identical from build to build, so cached fonts stay valid.
+
+Three environment variables set how far this goes, and all can be set on a build without code changes:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `FONT_OCR_LEVEL` | `2` | Strength of the outline warp. `0` restores the stock shapes. |
+| `FONT_OCR_JITTER` | `0` | Raises or lowers each letter off the baseline, as a fraction of the em. |
+| `FONT_OCR_TRACKING` | `1` | Fraction of each letter's width kept. Below `1` sets letters closer together; word gaps are not changed. |
+
+A stronger setting such as `FONT_OCR_LEVEL=3 FONT_OCR_JITTER=0.12 FONT_OCR_TRACKING=0.7` makes the text look cramped and bouncy. In a local test with the Tesseract engine it made roughly every second character unreadable at both 1x and 2x screen scales, where the default setting changed nothing and plain text was read perfectly. This was measured against Tesseract only: it has not been tested against Securly or any other filter, and the more capable engines may read the bent text as easily as people do.
+
 ---
 
 ## Contributors

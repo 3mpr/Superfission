@@ -8,6 +8,7 @@ const ttf2woff2 = _ttf2woff2.default || _ttf2woff2;
 
 import { cssContent } from "./css";
 import { runtime } from "./runtime";
+import { glyphSeed, parseGlyphHardening, perturbGlyph } from "./glyph";
 
 export function fontObfuscationPlugin() {
   return {
@@ -93,6 +94,14 @@ export function fontObfuscationPlugin() {
         return unique.slice(0, count);
       }
 
+      // How far each letter shape is bent to put optical character
+      // recognition off (see glyph.ts). Chosen from the environment so a
+      // build can pick a stronger or plainer setting without code changes.
+      const hardening = parseGlyphHardening();
+      console.log(
+        `Glyph hardening: warp ${hardening.level}, baseline jitter ${hardening.jitter}, tracking ${hardening.tracking}`,
+      );
+
       for (const fontConfig of availableFonts) {
         if (!fs.existsSync(fontConfig.path)) {
           console.log(`Font not found: ${fontConfig.path}, skipping...`);
@@ -158,11 +167,20 @@ export function fontObfuscationPlugin() {
             continue;
           }
 
+          // Words stay apart: only letters are set closer together.
+          const tracking = outputChar === " " ? 1 : hardening.tracking;
           const g = new opentype.Glyph({
             name: `glyph_${inputChar.codePointAt(0)}`,
             unicode: inputChar.codePointAt(0),
-            advanceWidth: sourceGlyph.advanceWidth,
-            path: sourceGlyph.path,
+            advanceWidth: Math.round(
+              sourceGlyph.advanceWidth * tracking,
+            ),
+            path: perturbGlyph(
+              sourceGlyph.path,
+              hardening,
+              glyphSeed(outputChar),
+              baseFont.unitsPerEm || 1000,
+            ),
           });
 
           glyphs.push(g);
