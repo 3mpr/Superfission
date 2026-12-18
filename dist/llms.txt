@@ -1,0 +1,43 @@
+# Margin of Error
+
+> Short, careful explanations of school and university mathematics and computer science: algebra, geometry, calculus, probability, number theory and algorithms, each with a worked example.
+
+Margin of Error publishes study notes for students, teachers and self-learners. Every page is plain HTML and reads without running any script.
+
+## Sections
+- Algebra
+- Geometry
+- Calculus
+- Probability
+- Number theory
+- Computer science
+
+## Articles
+- [Why Proof by Induction Actually Works](en_US/index.html): A careful explanation of mathematical induction with two worked examples and the intuition behind the inductive step.
+- [Completing the Square, and Where the Quadratic Formula Comes From](en_US/ai/index.html): Every quadratic can be turned into a perfect square. Doing that once, carefully, derives the quadratic formula.
+- [The Pythagorean Theorem: A Proof by Rearrangement](en_US/browser/index.html): Four triangles and two squares show why a squared plus b squared equals c squared, with no algebra beyond expanding a bracket.
+- [Derivatives From First Principles](en_US/catalog/index.html): What the difference quotient measures, how to simplify it for x squared, and why the result is the slope of the tangent line.
+- [Integration by Parts, Explained Slowly](en_US/catalog/package/index.html): The rule comes straight from the product rule for derivatives. A worked example shows how to choose the two pieces.
+- [Euclid's Proof That There Are Infinitely Many Primes](en_US/catalog/pagination/index.html): A two-thousand-year-old argument, still the shortest known, that no list of prime numbers can ever be complete.
+- [Clock Arithmetic: A Friendly Introduction to Modular Arithmetic](en_US/extensions/index.html): Remainders turn out to behave like a number system of their own, with addition, multiplication and some surprising theorems.
+- [Three Trigonometric Identities You Should Be Able to Derive](en_US/settings/appearance/index.html): The Pythagorean identity, the angle addition formulas and the double angle formulas, each from a single picture or line of algebra.
+- [What a Determinant Measures](en_US/settings/credits/index.html): The determinant of a matrix is a signed area. Once you see that, the rule for two by two matrices writes itself.
+- [Euler's Formula and the Most Beautiful Equation](en_US/settings/misc/index.html): How the exponential function, imaginary numbers and trigonometry turn out to be three views of one thing.
+- [Expected Value, Explained With a Pair of Dice](en_US/settings/pr/index.html): The long-run average of a random quantity, why it need not be a value that can actually occur, and how to compute it.
+- [Sequences, Series and the Idea of a Limit](en_US/settings/tab/index.html): What it means for a sequence to settle down, and how a repeating decimal, a paradox and a geometric series are all the same idea.
+- [Vectors, Dot Products and the Angle Between Two Lines](jp/index.html): A single formula that turns geometry into arithmetic: the dot product, its meaning, and how to test for a right angle.
+- [The Mean, the Median and When to Use Each](jp/ai/index.html): Two ways of describing the centre of a set of numbers, and why one of them hardly moves when a single extreme value is added.
+- [Logarithms Are Just Exponents, Backwards](jp/browser/index.html): The definition of a logarithm in one sentence, the three rules that follow from it, and a practical example from chemistry.
+- [How Binary Numbers Work](jp/catalog/index.html): Why computers count in base two, how to convert between binary and decimal, and how a few bits grow into bytes, hexadecimal and negative numbers.
+- [Big-O Notation: Counting Steps Instead of Seconds](jp/catalog/package/index.html): How computer scientists describe how fast an algorithm is without mentioning any particular computer, from constant time to the rates that make a problem hopeless.
+- [Recursion: Functions That Call Themselves](jp/catalog/pagination/index.html): A function that solves a problem by solving a smaller copy of the same problem needs only two parts: a base case and a recursive step. They are the same two parts as a proof by induction.
+- [Two Ways to Sort: Bubble Sort and Merge Sort](jp/extensions/index.html): A simple sorting method compared with a clever one. Counting the comparisons shows why one takes time proportional to n squared and the other to n log n.
+- [Boolean Logic: AND, OR, NOT and the Circuits They Build](jp/settings/appearance/index.html): The algebra of true and false values that George Boole set out in the 1800s, its three basic operations, De Morgan's laws, and how the same rules describe logic gates.
+- [Why 0.1 + 0.2 Is Not 0.3](jp/settings/credits/index.html): Computers store fractions in binary, and one tenth has no exact binary form. What every programmer should know about rounding error in floating-point arithmetic.
+- [Why Proof by Induction Actually Works](jp/settings/misc/index.html): A careful explanation of mathematical induction with two worked examples and the intuition behind the inductive step.
+- [Completing the Square, and Where the Quadratic Formula Comes From](jp/settings/pr/index.html): Every quadratic can be turned into a perfect square. Doing that once, carefully, derives the quadratic formula.
+- [The Pythagorean Theorem: A Proof by Rearrangement](jp/settings/tab/index.html): Four triangles and two squares show why a squared plus b squared equals c squared, with no algebra beyond expanding a bracket.
+
+## Further study
+- [Khan Academy](https://www.khanacademy.org/)
+- [MIT OpenCourseWare](https://ocw.mit.edu/)

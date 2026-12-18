@@ -6,6 +6,7 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "categories": ["education", "productivity", "developer"],
   "background_color": "#202124",
   "theme_color": "#202124",
   "icons": [
