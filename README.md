@@ -152,6 +152,16 @@ Removing tells keeps the static pages from being classed by what the application
 
 The server build keeps deciding `robots.txt` per request, and none of this changes what a browser restores.
 
+### Dynamic analysis
+
+A classifier that renders the page in a browser instead of reading its source meets the same static site:
+
+- **Automated browsers.** Besides the user-agent list, a browser that reports itself as automation-driven (`navigator.webdriver`) or carries a headless brand in its client hints is left on the static page, so rendering sandboxes built on WebDriver tools see the study blog instead of the application.
+- **The tab title.** A browser that does start the application gets it with the static page's title: the application's own title is left out of the restored markup and returns on the visitor's first pointer, key, wheel or touch input. A page that is only loaded, rendered and read never shows the application's name in its title, and a title the application chooses meanwhile (a saved cloak) is kept.
+- **The gate (opt-in).** `STATIC_GATE=1` builds keep the static page on screen until the visitor interacts. The first pointer, key, wheel or touch input starts the application, and a click on the static page starts it instead of following a link. Without the flag the application starts as before.
+
+A sandbox that behaves like a visitor (an ordinary user agent, no automation flags, real clicks) still reaches the application, whose interface then names the product as it always has. SVG route shells (`index.svg` and its formats) cannot show the static page and always start immediately.
+
 ---
 
 ## Contributors

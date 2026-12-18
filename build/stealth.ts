@@ -86,6 +86,8 @@ export interface StealthOptions {
 	prune?: boolean;
 	/** Verify the output and throw when a scrub word survives. Default true. */
 	verify?: boolean;
+	/** Keep each static page on screen until the visitor interacts. Default: STATIC_GATE=1. */
+	gate?: boolean;
 }
 
 async function walk(dir: string, out: string[] = []): Promise<string[]> {
@@ -230,7 +232,7 @@ function routeOf(path: string): string | null {
 }
 
 /** Step 4: replace each route document with a shell and an encrypted payload. */
-async function packRoutes(dist: string, texts: Map<string, string>, files: string[], seed: string): Promise<number> {
+async function packRoutes(dist: string, texts: Map<string, string>, files: string[], seed: string, gate: boolean): Promise<number> {
 	const routes = [...new Set(files.map((file) => routeOf(rel(dist, file))).filter((route): route is string => route !== null))].sort();
 	const htmlRoutes = [...new Set(files.map((file) => rel(dist, file)).filter((path) => path.endsWith("index.html")).map((path) => routeOf(path)).filter((route): route is string => route !== null))].sort();
 	const config = derivePackConfig(seed, routes);
@@ -257,7 +259,7 @@ async function packRoutes(dist: string, texts: Map<string, string>, files: strin
 			// written beside it as an encrypted payload.
 			if (isHtmlShell(original)) continue;
 			// Pages never link to a route whose own name gives the site away.
-			const { shell, payload } = packHtmlDocument(original, config, { route, routes: htmlRoutes, unremarkable: TELL_PATTERN });
+			const { shell, payload } = packHtmlDocument(original, config, { route, routes: htmlRoutes, unremarkable: TELL_PATTERN, gate });
 			if (unpackPayloadFile(payload, seed) !== original) throw new Error(`[stealth] ${path} does not round-trip`);
 			await writeFile(join(dirname(file), PAYLOAD_FILE), payload, "utf8");
 			texts.set(path, shell);
@@ -338,7 +340,7 @@ export async function hardenStaticBuild(dist: string, options: StealthOptions = 
 	}
 
 	const pruned = options.prune === false ? 0 : await pruneOrphans(dist, texts);
-	const packed = options.pack === false ? 0 : await packRoutes(dist, texts, files, seed);
+	const packed = options.pack === false ? 0 : await packRoutes(dist, texts, files, seed, options.gate ?? process.env.STATIC_GATE === "1");
 
 	for (const [path, content] of texts) if (before.get(path) !== content) await writeFile(join(dist, path), content, "utf8");
 

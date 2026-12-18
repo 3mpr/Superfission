@@ -9,8 +9,12 @@
 //    the first line of the document, fetches and decrypts the payload and
 //    restores the real document through the HTML parser, so scripts, the ad
 //    units and analytics are parser-inserted exactly as they are in the
-//    plain build. Crawlers that announce themselves in their user agent are
+//    plain build. Crawlers that announce themselves in their user agent,
+//    and browsers that automation tools and headless builds drive, are
 //    left on the static page.
+// * The tab: the restored document carries the static page's title until
+//   the visitor interacts, so a page that is only loaded, rendered and
+//   read never names the application.
 //  * SVG routes (index.svg and its derived formats): a small SVG carrying
 //    the original document inline as an encrypted payload. The browser
 //    reparses it, imports its nodes in order and runs its script block,
@@ -141,7 +145,7 @@ const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
  * no syntax a transpiler would rewrite with a helper function. Exported so
  * tests can execute the very code a browser runs.
  */
-export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; b: string; p: string }): void {
+export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; b: string; p: string; a: string; g: boolean }): void {
 	const SVG_NS = "http://www.w3.org/2000/svg";
 	// Undo the key, then inflate. Resolves to the original text.
 	function unpack(u: Uint8Array): Promise<string> {
@@ -170,9 +174,24 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; 
 	function svgOf(parts: string[]): string {
 		return parts[0] + c.s + parts[1] + "</svg>";
 	}
-	// Crawlers, link previews and monitors are left on the static page and
-	// never load the application.
-	if (new RegExp(keyed(c.b), "i").test(navigator.userAgent)) {
+	// Everything a browser reveals about being driven automatically instead
+	// of being used: automation tools and headless builds answer to these
+	// properties, and no visitor's browser does. The names are stored keyed.
+	function automated(): boolean {
+		try {
+			const names = keyed(c.a).replace(/\u0000/g, "").split("|");
+			if (navigator[names[0]!] === true) return true;
+			const data = navigator[names[1]!];
+			const marks = data && data[names[2]!];
+			for (let i = 0; marks && i < marks.length; i++) if (new RegExp(names[4]!, "i").test(marks[i][names[3]!])) return true;
+		} catch {
+			// A browser without these properties is an ordinary one.
+		}
+		return false;
+	}
+	// Crawlers, link previews, monitors and automated browsers are left on
+	// the static page and never load the application.
+	if (new RegExp(keyed(c.b), "i").test(navigator.userAgent) || automated()) {
 		document.documentElement.classList.remove("js");
 		return;
 	}
@@ -266,7 +285,18 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; 
 	}
 	const root = document.documentElement;
 	const isSvg = !!root && root.namespaceURI === SVG_NS;
+	// While the gate holds, the static page stays on screen and its links
+	// lead nowhere: the first sign of a visitor starts the application.
+	// Until then this does nothing.
+	let held = false;
+	function dismiss(): void {
+		if (!held) return;
+		held = false;
+		for (let i = 0; i < EVENTS.length; i++) window.removeEventListener(EVENTS[i]!, begin, true);
+		window.removeEventListener("click", hold, true);
+	}
 	function fail(): void {
+		dismiss();
 		if (isSvg) {
 			const label = document.createElementNS(SVG_NS, "text");
 			label.setAttribute("x", "16");
@@ -285,13 +315,28 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; 
 		);
 		document.close();
 	}
+	// The tab keeps the static page's title until the visitor takes part, so
+	// a page that is merely loaded never names the application.
+	const rest = isSvg ? "" : document.title;
+	const own = [""];
+	const TITLE = /<title(?:\s[^>]*)?>[^<]*<\/title>/i;
 	function restore(body: string): void {
 		if (!isSvg) {
+			dismiss();
 			// Through the real parser: every script, the ad units and the
 			// analytics load exactly as they do from the plain document.
 			document.open();
-			document.write(body);
+			// The application's own title is left out of the markup; see titleBack().
+			const titled = TITLE.test(body);
+			document.write(
+				rest && titled
+					? body.replace(TITLE, function () {
+							return "<title>" + rest.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</title>";
+						})
+					: body
+			);
 			document.close();
+			if (rest && !titled) document.title = rest;
 			return;
 		}
 		// Rebuild the original SVG document: same nodes, same order, and its
@@ -317,12 +362,47 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; 
 		script.textContent = code;
 		root.appendChild(script);
 	}
-	if (typeof DecompressionStream !== "function") {
-		fail();
+	// The first pointer, key, wheel or touch returns the application's title,
+	// unless the application has chosen a title of its own by then.
+	const EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"];
+	function show(): void {
+		for (let i = 0; i < EVENTS.length; i++) window.removeEventListener(EVENTS[i]!, show, true);
+		if (rest && document.title === rest) document.title = own[0];
+	}
+	function titleBack(interacted: boolean): void {
+		if (!interacted) {
+			for (let i = 0; i < EVENTS.length; i++) window.addEventListener(EVENTS[i]!, show, true);
+			return;
+		}
+		show();
+	}
+	// The gate: the static page stays on screen until the visitor interacts.
+	let started = false;
+	function begin(): void {
+		if (started) return;
+		started = true;
+		boot();
+	}
+	// A click on the static page starts the application instead of
+	// following a link away from it.
+	function hold(event: Event): void {
+		event.preventDefault();
+		begin();
+	}
+	if (!isSvg && c.g) {
+		held = true;
+		for (let i = 0; i < EVENTS.length; i++) window.addEventListener(EVENTS[i]!, begin, true);
+		window.addEventListener("click", hold, true);
 		return;
 	}
-	const element = document.getElementById(c.m);
-	let pending: Promise<string>;
+	boot();
+	function boot(): void {
+		if (typeof DecompressionStream !== "function") {
+			fail();
+			return;
+		}
+		const element = document.getElementById(c.m);
+		let pending: Promise<string>;
 	if (element) {
 		const b64 = element.textContent || "";
 		element.remove();
@@ -344,18 +424,20 @@ export function shellRuntime(c: { k: number[]; m: string; r: string; s: string; 
 			// page title and the document, so the title travels encrypted too.
 			if (isSvg) restore(text);
 			else {
-				if (parts[0]) document.title = parts[0];
+				own[0] = parts[0];
 				restore(parts[1]);
+				titleBack(c.g);
 			}
 		},
 		function () {
 			fail();
 		}
 	);
+	}
 }
 
 /** Serialize the runtime as compact, dependency-free JavaScript. */
-export function runtimeSource(config: PackConfig): string {
+export function runtimeSource(config: PackConfig, options: RuntimeOptions = {}): string {
 	// esbuild's keepNames appends `__name(fn,"fn");` metadata statements that
 	// only exist in the build process; they are pure bookkeeping, so drop them
 	// and refuse to ship anything else that still needs a helper.
@@ -371,21 +453,42 @@ export function runtimeSource(config: PackConfig): string {
 		.filter(Boolean)
 		.join("\n");
 	if (/\b__\w+\(/.test(body)) throw new Error("[pack] shell runtime references a transpiler helper");
-	// The keyed crawler list is plain base64; on the rare occasion its
-	// letters happen to spell a scrub word, append an alternative that can
-	// never match so the encoded form changes.
-	let bots = xorBase64(BOT_PATTERN_SOURCE, config.key);
-	for (let n = 1; NEBULA_SCRUB_WORDS.some((word) => bots.toLowerCase().includes(word)); n++)
-		bots = xorBase64(`${BOT_PATTERN_SOURCE}|${"\u0000".repeat(n)}`, config.key);
 	const json = JSON.stringify({
 		k: config.key,
 		m: config.marker,
 		r: config.routeSource,
 		s: SVG_OPEN,
-		b: bots,
-		p: PAYLOAD_FILE
+		b: keyedSource(BOT_PATTERN_SOURCE, config.key),
+		p: PAYLOAD_FILE,
+		a: keyedSource(AUTOMATION_SOURCE, config.key),
+		g: options.gate === true
 	});
 	return `(${body})(${json})`;
+}
+
+/**
+ * Property names that reveal an automated browser, in the order the runtime
+ * reads them: the automation flag, the client-hints object, its brand list,
+ * a brand's name, and the word headless builds carry in theirs.
+ */
+export const AUTOMATION_SOURCE = "webdriver|userAgentData|brands|brand|headless";
+
+export interface RuntimeOptions {
+	/** Keep the static page on screen until the visitor interacts. */
+	readonly gate?: boolean;
+}
+
+/**
+ * A string stored keyed: plain base64 of the XORed text, chosen so its
+ * letters never spell a scrub word.
+ */
+function keyedSource(text: string, key: readonly number[]): string {
+	// On the rare occasion they do, append an alternative that can never
+	// match so the encoded form changes.
+	let out = xorBase64(text, key);
+	for (let n = 1; NEBULA_SCRUB_WORDS.some((word) => out.toLowerCase().includes(word)); n++)
+		out = xorBase64(`${text}|${"\u0000".repeat(n)}`, key);
+	return out;
 }
 
 const META_RE = /<meta\s(?:[^>]*?)>/gi;
@@ -415,6 +518,8 @@ export interface HtmlPackContext {
 	readonly routes: readonly string[];
 	/** Routes matching this are never linked from a static page. */
 	readonly unremarkable?: RegExp;
+	/** Keep the static page on screen until the visitor interacts. */
+	readonly gate?: boolean;
 }
 
 export interface HtmlPackResult {
@@ -462,8 +567,9 @@ export function packHtmlDocument(html: string, config: PackConfig, context: Html
 		routes: context.routes,
 		ad,
 		preloads: preloads.join(""),
-		runtime: runtimeSource(config),
-		unremarkable: context.unremarkable
+		runtime: runtimeSource(config, { gate: context.gate }),
+		unremarkable: context.unremarkable,
+		gate: context.gate
 	});
 	return { shell, payload };
 }

@@ -41,6 +41,8 @@ const ORIGINAL = `<!DOCTYPE html><html lang="en"><head><script>self.__ddxBase=ne
 // The compressor strips attribute quotes; the packer must read both forms.
 const MINIFIED = '<!DOCTYPE html><html lang=en><head><meta charset=UTF-8><meta name=description content="A sleek, tabbed web workspace."><title>Minified</title><link href=../nebula.css rel=stylesheet id=stylesheet><script type=module src=../_astro/app.abcd1234.js></script></head><body><p>x</p></body></html>';
 
+// The static page shown beside the route en_US/ai carries this article.
+const REST_TITLE = 'Completing the Square, and Where the Quadratic Formula Comes From — Margin of Error';
 const packHtml = (html = ORIGINAL, route = 'en_US/ai') => {
 	const config = derivePackConfig(SEED, ROUTES);
 	const result = packHtmlDocument(html, config, { route, routes: ROUTES });
@@ -181,6 +183,7 @@ test('shell runtime is plain, self-contained JavaScript', () => {
 	assert.match(source, /document\.open\(\)/, 'the HTML flow restores the document through the real parser');
 	// The crawler list is not readable in the page.
 	assert.doesNotMatch(source, /spider|headless|googlebot|crawl/i);
+	assert.doesNotMatch(source, /webdriver|userAgentData|brands/i, 'the automation checks are not readable in the page');
 	assert.ok(BOT_PATTERN_SOURCE.length > 100);
 });
 
@@ -200,10 +203,11 @@ function lendStreamApis(window) {
 }
 
 // jsdom's constructor ignores the userAgent option, so the page's navigator
-// is given the requested identity directly.
-function open(shell, url, agent) {
+// is given the requested identity directly, plus any automation traits.
+function open(shell, url, agent, traits = {}) {
 	const dom = new JSDOM(shell, { url, runScripts: 'outside-only' });
 	Object.defineProperty(dom.window.navigator, 'userAgent', { configurable: true, value: agent });
+	for (const [trait, value] of Object.entries(traits)) Object.defineProperty(dom.window.navigator, trait, { configurable: true, value });
 	return dom;
 }
 
@@ -241,8 +245,87 @@ test('a browser hides the static page and restores the application from the payl
 	assert.ok(window.document.documentElement.classList.contains('js'), 'the static page stays hidden while the application loads');
 	await settle(() => calls.length === 3);
 	assert.deepEqual(requested, ['/en_US/ai/' + PAYLOAD_FILE], 'only the payload file is requested');
-	assert.deepEqual(calls, ['open', ['write', ORIGINAL], 'close']);
-	assert.equal(window.document.title, 'Superfission', 'the real page title travels inside the payload');
+	assert.deepEqual(calls, ['open', ['write', ORIGINAL.replace('<title>Superfission</title>', `<title>${REST_TITLE}</title>`)], 'close'], 'the application is restored with the static page\'s title standing in for its own');
+	assert.equal(window.document.title, REST_TITLE, 'the tab keeps the static page\'s title while nobody interacts');
+	window.dispatchEvent(new window.Event('pointerdown'));
+	assert.equal(window.document.title, 'Superfission', 'the first interaction returns the application\'s title');
+	window.close();
+});
+
+test('a visitor\'s own tab title is kept when the application has already chosen one', async () => {
+	const { shell, payload } = packHtml();
+	const dom = open(shell, 'https://example.test/en_US/ai/index.html', USER);
+	const { window } = dom;
+	servePayload(dom, payload, []);
+	window.document.open = window.document.close = () => {};
+	const written = [];
+	window.document.write = (text) => void written.push(text);
+	window.eval(runtimeOf(shell));
+	await settle(() => written.length === 1);
+	// A saved cloak names the tab during startup; it must survive the first click.
+	window.document.title = 'Google';
+	window.dispatchEvent(new window.Event('keydown'));
+	assert.equal(window.document.title, 'Google', 'the cloak is not replaced by the application\'s title');
+	window.close();
+});
+
+test('an automated browser is left on the static page and never loads the application', async () => {
+	// Automation tools set the first trait; headless builds carry the second.
+	for (const traits of [{ webdriver: true }, { userAgentData: { brands: [{ brand: 'Chromium', version: '126' }, { brand: 'HeadlessChrome', version: '126' }] } }]) {
+		const { shell, payload } = packHtml();
+		const dom = open(shell, 'https://example.test/en_US/ai/', USER, traits);
+		const requested = [];
+		servePayload(dom, payload, requested);
+		const written = [];
+		dom.window.document.write = (text) => void written.push(text);
+		dom.window.eval(runtimeOf(shell));
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		assert.deepEqual(requested, [], `${Object.keys(traits)}: nothing is fetched`);
+		assert.deepEqual(written, [], `${Object.keys(traits)}: the document is not replaced`);
+		dom.window.close();
+	}
+	// An ordinary browser has neither, and starts as usual.
+	for (const traits of [{}, { webdriver: false }, { webdriver: undefined }, { userAgentData: { brands: [{ brand: 'Google Chrome', version: '126' }] } }]) {
+		const { shell, payload } = packHtml();
+		const dom = open(shell, 'https://example.test/en_US/ai/', USER, traits);
+		const requested = [];
+		servePayload(dom, payload, requested);
+		const written = [];
+		dom.window.document.open = dom.window.document.close = () => {};
+		dom.window.document.write = (text) => void written.push(text);
+		dom.window.eval(runtimeOf(shell));
+		await settle(() => written.length === 1);
+		assert.deepEqual(requested, ['/en_US/ai/' + PAYLOAD_FILE], `${JSON.stringify(traits)}: the application starts`);
+		dom.window.close();
+	}
+});
+
+test('the gate keeps the static page on screen until the visitor interacts', async () => {
+	const { shell, payload } = packHtmlDocument(ORIGINAL, derivePackConfig(SEED, ROUTES), { route: 'en_US/ai', routes: ROUTES, gate: true });
+	assert.ok(isHtmlShell(shell));
+	assert.ok(!shell.includes('classList.add("js")'), 'the static page is shown, not hidden');
+	assert.match(shell, /<h1>[^<]+<\/h1>/);
+	const dom = open(shell, 'https://example.test/en_US/ai/index.html', USER);
+	const { window } = dom;
+	const requested = [];
+	servePayload(dom, payload, requested);
+	const written = [];
+	window.document.open = window.document.close = () => {};
+	window.document.write = (text) => void written.push(text);
+	window.eval(runtimeOf(shell));
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.deepEqual(requested, [], 'nothing is fetched while nobody interacts');
+	// A click on the page is held back: it starts the application instead of following a link away.
+	const first = new window.Event('click', { cancelable: true });
+	window.document.querySelector('a.brand').dispatchEvent(first);
+	assert.equal(first.defaultPrevented, true, 'links on the static page lead nowhere while the gate holds');
+	await settle(() => written.length === 1);
+	assert.deepEqual(requested, ['/en_US/ai/' + PAYLOAD_FILE], 'the click starts the application');
+	assert.equal(written[0], ORIGINAL.replace('<title>Superfission</title>', `<title>${REST_TITLE}</title>`));
+	assert.equal(window.document.title, 'Superfission', 'a visitor who has interacted sees the application\'s title at once');
+	const later = new window.Event('click', { cancelable: true });
+	window.document.body.dispatchEvent(later);
+	assert.equal(later.defaultPrevented, false, 'once the application has started, clicks are its own');
 	window.close();
 });
 
@@ -257,7 +340,7 @@ test('a directory address resolves the payload beside the page', async () => {
 	dom.window.eval(runtimeOf(shell));
 	await settle(() => restored.length === 1);
 	assert.deepEqual(requested, ['/en_US/ai/' + PAYLOAD_FILE]);
-	assert.equal(restored[0], ORIGINAL);
+	assert.equal(restored[0], ORIGINAL.replace('<title>Superfission</title>', `<title>${REST_TITLE}</title>`), 'the tab keeps the static page title until the visitor interacts');
 	dom.window.close();
 });
 
